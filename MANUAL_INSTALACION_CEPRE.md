@@ -13,7 +13,7 @@
 
 > **Cambios en la versión 1.3:** sincronización automática de las hojas DATA y PAGOS con el Drive de CEPRE UNU virtual (6.16.11).
 
-> **Cambios en la versión 1.4:** documentos escaneados de exonerados y becas (constancias y resoluciones): carpeta, respaldo, límite de subida de PHP y limpieza diaria (6.16.12).
+> **Cambios en la versión 1.4:** documentos escaneados de exonerados y becas (constancias y resoluciones): carpeta, respaldo, límite de subida de PHP y limpieza diaria (6.16.12). `actualizar-sistema` e `instalar-entorno` cierran los procesos de Node del proyecto antes de reinstalar las dependencias JS y reintentan una vez si `npm ci` falla (6.16.8).
 
 ---
 
@@ -527,7 +527,7 @@ Para actualizar **sin perder datos** no se usa `instalar-entorno`, que borra la 
    - respalda la base en `storage\app\respaldos` si `mysqldump` está en el PATH; si no, pide confirmar que ya se respaldó;
    - instala las dependencias PHP;
    - aplica solo las migraciones nuevas (`migrate --force`);
-   - reinstala las dependencias JS y compila los assets;
+   - cierra los procesos de Node del proyecto (por ejemplo, un `npm run dev` olvidado), reinstala las dependencias JS (con un reintento si falla) y compila los assets;
    - limpia las cachés de Laravel.
 4. Iniciar el sistema con `iniciar-red-local.bat`.
 
@@ -543,6 +543,7 @@ Si `git pull` avisa de cambios locales en `iniciar-red-local.bat` (por la IP y e
 | El script avisa que la IP no pertenece al equipo | La IP del `.bat` no coincide con la del adaptador | Corregir `IP` en el `.bat` o fijar la IP del equipo (6.16.4). |
 | La página carga sin estilos o en blanco | Assets no compilados, compilados con una versión anterior o existe `public/hot` | Ejecutar `.\iniciar-red-local.bat -Compilar`. |
 | `Unable to locate file in Vite manifest` | La compilación es de una versión anterior | Ejecutar `actualizar-sistema.bat` o `.\iniciar-red-local.bat -Compilar`. |
+| `npm ci` falla con `EPERM: operation not permitted, unlink ...node_modules\...` (por ejemplo `lightningcss.win32-x64-msvc.node`) | Un programa tiene abierto un archivo de `node_modules`: un `npm run dev` olvidado, VS Code u otro editor con el proyecto abierto, o el antivirus | El script ya cierra los procesos de Node del proyecto y reintenta. Si sigue: cerrar VS Code, las consolas con `npm run dev` y la ventana de `iniciar-red-local`, y volver a ejecutar `actualizar-sistema.bat`. Si persiste, reiniciar la PC y ejecutarlo antes de abrir otros programas. No iniciar el sistema hasta que termine: las migraciones ya se aplicaron, pero faltan los assets. |
 | La compilación falla con `Could not load resources/js/routes/...` | Caché de rutas de una versión anterior | Los scripts ya limpian las cachés antes de compilar; si se compila a mano, ejecutar antes `php artisan optimize:clear`. |
 | `Se requiere Node.js 20.19+ o 22.12+` | Node.js antiguo | Instalar Node.js 22 LTS, cerrar y volver a abrir la consola, y repetir. |
 | Error 500 al ingresar | MySQL detenido o datos `DB_*` incorrectos | Iniciar MySQL y revisar el `.env`. Ver `storage/logs`. |

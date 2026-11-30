@@ -91,6 +91,48 @@ function Assert-NodeCompatible {
     Write-Host "Node.js:        $version"
 }
 
+function Stop-NodeDelProyecto {
+    # Un "npm run dev" olvidado (Vite) deja abiertos archivos de node_modules, como el
+    # binario de lightningcss, y npm ci no puede borrarlos (EPERM en Windows). Se cierran
+    # solo los procesos de Node que usan esta carpeta.
+    $carpeta = $PSScriptRoot.TrimEnd('\')
+    $procesos = @(Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($carpeta, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
+    if ($procesos.Count -eq 0) {
+        return
+    }
+    Write-Host "Cerrando $($procesos.Count) proceso(s) de Node de este proyecto (por ejemplo, npm run dev)..." -ForegroundColor Yellow
+    foreach ($proceso in $procesos) {
+        Stop-Process -Id $proceso.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+    Start-Sleep -Seconds 2
+}
+
+function Install-PaquetesJs {
+    # npm ci borra node_modules y reinstala las versiones exactas de package-lock.json.
+    # Si un archivo sigue abierto (VS Code, otra consola o el antivirus), se reintenta
+    # una vez y, si vuelve a fallar, se explica que hacer.
+    Stop-NodeDelProyecto
+    & npm ci
+    if ($LASTEXITCODE -eq 0) {
+        return
+    }
+    Write-Warning 'npm ci fallo. Se reintenta en 5 segundos...'
+    Stop-NodeDelProyecto
+    Start-Sleep -Seconds 5
+    & npm ci
+    if ($LASTEXITCODE -eq 0) {
+        return
+    }
+    throw (@(
+        'Fallo el comando: npm ci',
+        'Si el error dice EPERM u "operation not permitted", algun programa tiene abierto un archivo de node_modules:',
+        '  1. cierre VS Code u otro editor con el proyecto, las consolas con "npm run dev" y la ventana de iniciar-red-local;',
+        '  2. vuelva a ejecutar este script;',
+        '  3. si sigue fallando, reinicie la PC y ejecutelo antes de abrir otros programas (el antivirus tambien puede bloquearlo).'
+    ) -join [Environment]::NewLine)
+}
+
 # 1. Requisitos ---------------------------------------------------------------
 Write-Paso 'Verificando requisitos'
 Assert-NodeCompatible
@@ -181,7 +223,7 @@ if (-not (Test-Path 'public\storage')) {
 
 # 7. Frontend -----------------------------------------------------------------
 Write-Paso 'Instalando dependencias JS y compilando assets'
-Invoke-Comando 'npm' @('ci')
+Install-PaquetesJs
 Invoke-Comando 'npm' @('run', 'build')
 if (Test-Path 'public\hot') {
     Remove-Item 'public\hot' -Force
