@@ -33,6 +33,7 @@ use App\Models\TipoDocumento;
 use App\Models\Turno;
 use App\Models\Ubigeo;
 use App\Models\Usuario;
+use App\Support\Inscripcion\DocumentoBeneficio;
 use Database\Seeders\CarreraSeeder;
 use Database\Seeders\ColegioSeeder;
 use Database\Seeders\ConceptoPagoSeeder;
@@ -51,9 +52,11 @@ use Database\Seeders\TipoDocumentoSeeder;
 use Database\Seeders\TurnoSeeder;
 use Database\Seeders\UbigeoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use Tests\Support\AsistentePrueba;
@@ -1436,7 +1439,8 @@ test('a payment that does not exist or is already used cannot start an inscripci
     Carbon\Carbon::setTestNow();
 });
 
-test('a scholarship asks for the resolution number', function () {
+test('a scholarship asks for the resolution number and its scanned copy', function () {
+    Storage::fake('local');
     $usuario = Usuario::factory()->create();
     otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
     sembrarConfiguracionAcademicaParaInscripcion();
@@ -1456,40 +1460,197 @@ test('a scholarship asks for the resolution number', function () {
         ->assertHasErrors('pagoForm.numero_documento_beneficio')
         ->set('pagoForm.numero_documento_beneficio', 'R-123-2026')
         ->call('confirmarPasoPago')
+        ->assertHasErrors('documentoBeneficio')
+        ->assertSet('pasoActual', 1)
+        ->set('documentoBeneficio', UploadedFile::fake()->create('resolucion.pdf', 300, 'application/pdf'))
+        ->assertHasNoErrors()
+        ->call('confirmarPasoPago')
         ->assertHasNoErrors()
         ->assertSet('pasoActual', 2);
 
     Carbon\Carbon::setTestNow();
 });
 
-test('parentesco unu inscribes with a zero payment and keeps the constancia number', function () {
+function reglaParentescoPrueba(): ReglaPago
+{
+    return ReglaPago::query()->whereHas('conceptoPago', fn ($query) => $query->where('codigo_cpg', 'PAR_UNU'))->firstOrFail();
+}
+
+test('parentesco unu inscribes without a payment, exonerated and with its scanned constancia', function () {
+    Storage::fake('local');
     $usuario = Usuario::factory()->create();
     otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
     sembrarConfiguracionAcademicaParaInscripcion();
     Carbon\Carbon::setTestNow('2026-04-15 10:00:00');
 
     $persona = crearPersonaParaPostulacion('46027801');
-    $parentesco = crearReglaPagoPrueba('PAR_T', 0, documento: 'N° DE CONSTANCIA');
-    crearPagoLibrePrueba('46027801', 0, '452', 'PARENTESCO UNU');
+    $parentesco = reglaParentescoPrueba();
 
     $this->actingAs($usuario);
 
     $componente = AsistentePrueba::personal(test())
+        ->set('pagoForm.sin_pago', true)
+        ->assertSet('pagoForm.id_regla_pago', (string) $parentesco->id_rpa)
         ->set('pagoForm.numero_documento', '46027801')
-        ->set('pagoForm.numero_operacion', '452')
-        ->call('buscarPagosPasoPago')
-        ->set('pagoForm.id_regla_pago', (string) $parentesco->id_rpa)
-        ->set('pagoForm.numero_documento_beneficio', '452')
+        ->set('pagoForm.numero_documento_beneficio', '020-2026')
         ->call('confirmarPasoPago')
-        ->assertHasNoErrors();
+        ->assertHasErrors('documentoBeneficio')
+        ->assertSet('pagoValidado', false)
+        ->set('documentoBeneficio', UploadedFile::fake()->create('constancia.pdf', 600, 'application/pdf'))
+        ->call('confirmarPasoPago')
+        ->assertHasNoErrors()
+        ->assertDispatched('toast', message: 'Exoneración validada. Continúe con los datos del postulante.')
+        ->assertSet('pasoActual', 2)
+        ->assertSet('personaForm.numero_documento', '46027801');
 
     completarInscripcionDePrueba($componente, $persona)->assertRedirect(route('inscripciones.index'));
 
+    $inscripcion = Inscripcion::query()->sole();
     $obligacion = InscripcionObligacionPago::query()->sole();
 
-    expect($obligacion->estado_iop)->toBe(EstadoObligacionPago::Pagado)
-        ->and($obligacion->numero_documento_beneficio_iop)->toBe('452')
-        ->and(Inscripcion::query()->sole()->estado_ins)->toBe(EstadoInscripcion::Activo);
+    expect($inscripcion->estado_ins)->toBe(EstadoInscripcion::Activo)
+        ->and($obligacion->id_regla_pago)->toBe($parentesco->id_rpa)
+        ->and($obligacion->estado_iop)->toBe(EstadoObligacionPago::Exonerado)
+        ->and((float) $obligacion->saldo_iop)->toBe(0.0)
+        ->and($obligacion->pagos()->count())->toBe(0)
+        ->and($obligacion->numero_documento_beneficio_iop)->toBe('020-2026')
+        ->and($obligacion->archivo_documento_beneficio_iop)->toBe("beneficios/2026-I/{$inscripcion->codigo_ins}-{$obligacion->id_iop}.pdf")
+        ->and(Storage::disk('local')->files(DocumentoBeneficio::TEMPORALES))->toBe([]);
+
+    Storage::disk('local')->assertExists($obligacion->archivo_documento_beneficio_iop);
+
+    Carbon\Carbon::setTestNow();
+});
+
+test('a modality without cost cannot be validated with a payment', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
+    sembrarConfiguracionAcademicaParaInscripcion();
+    Carbon\Carbon::setTestNow('2026-04-15 10:00:00');
+
+    crearPagoLibrePrueba('46027803', 0, '452', 'ADMISIÓN');
+
+    $this->actingAs($usuario);
+
+    AsistentePrueba::personal(test())
+        ->set('pagoForm.numero_documento', '46027803')
+        ->set('pagoForm.numero_operacion', '452')
+        ->call('buscarPagosPasoPago')
+        ->set('pagoForm.id_regla_pago', (string) reglaParentescoPrueba()->id_rpa)
+        ->set('pagoForm.numero_documento_beneficio', '020-2026')
+        ->call('confirmarPasoPago')
+        ->assertHasErrors('pagoForm.id_regla_pago')
+        ->assertSet('pagoValidado', false);
+
+    Carbon\Carbon::setTestNow();
+});
+
+test('a constancia already used by another postulante cannot exonerate again', function () {
+    Storage::fake('local');
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
+    sembrarConfiguracionAcademicaParaInscripcion();
+    Carbon\Carbon::setTestNow('2026-04-15 10:00:00');
+
+    $parentesco = reglaParentescoPrueba();
+    $hermano = crearPersonaParaPostulacion('46027804');
+    $postulacion = postulacionDePrueba();
+    $previa = Inscripcion::query()->create([
+        'codigo_ins' => 'PREVIA-0001',
+        'id_persona' => $hermano->id_per,
+        'id_proceso' => $parentesco->id_proceso,
+        'id_sede' => $postulacion->id_sede,
+        'id_modalidad_admision' => $postulacion->id_modalidad_admision,
+        'id_carrera' => $postulacion->id_carrera,
+        'id_turno' => $postulacion->id_turno,
+        'fecha_inscripcion_ins' => now(),
+        'estado_ins' => EstadoInscripcion::Activo->value,
+    ]);
+    (new InscripcionObligacionPago([
+        'id_inscripcion' => $previa->id_ins,
+        'id_regla_pago' => $parentesco->id_rpa,
+        'monto_total_iop' => 0,
+        'numero_cuotas_iop' => 1,
+        'numero_documento_beneficio_iop' => '020-2026',
+        'estado_iop' => EstadoObligacionPago::Exonerado->value,
+    ]))->forceFill(['monto_pagado_iop' => 0, 'saldo_iop' => 0])->save();
+
+    $this->actingAs($usuario);
+
+    AsistentePrueba::personal(test())
+        ->set('pagoForm.sin_pago', true)
+        ->set('pagoForm.numero_documento', '46027805')
+        ->set('pagoForm.numero_documento_beneficio', '020-2026')
+        ->set('documentoBeneficio', UploadedFile::fake()->create('constancia.pdf', 600, 'application/pdf'))
+        ->call('confirmarPasoPago')
+        ->assertSet('pasoActual', 1)
+        ->respuesta()
+        ->assertSessionHasErrors(['pagoForm.numero_documento_beneficio' => 'La constancia 020-2026 ya se usó en la inscripción PREVIA-0001 de otro postulante.']);
+
+    Carbon\Carbon::setTestNow();
+});
+
+test('the scanned document of the wizard must be a pdf or an image', function () {
+    Storage::fake('local');
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
+    sembrarConfiguracionAcademicaParaInscripcion();
+    Carbon\Carbon::setTestNow('2026-04-15 10:00:00');
+
+    $this->actingAs($usuario);
+
+    AsistentePrueba::personal(test())
+        ->set('pagoForm.sin_pago', true)
+        ->set('documentoBeneficio', UploadedFile::fake()->create('constancia.txt', 10, 'text/plain'))
+        ->assertSet('documentoBeneficio', null)
+        ->respuesta()
+        ->assertSessionHasErrors(['documentoBeneficio' => 'El documento debe ser PDF, JPG o PNG.']);
+
+    expect(Storage::disk('local')->allFiles())->toBe([]);
+
+    Carbon\Carbon::setTestNow();
+});
+
+test('switching between with payment and without cost discards the uploaded document', function () {
+    Storage::fake('local');
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
+    sembrarConfiguracionAcademicaParaInscripcion();
+    Carbon\Carbon::setTestNow('2026-04-15 10:00:00');
+
+    $this->actingAs($usuario);
+
+    $componente = AsistentePrueba::personal(test())
+        ->set('pagoForm.sin_pago', true)
+        ->set('pagoForm.numero_documento_beneficio', '020-2026')
+        ->set('documentoBeneficio', UploadedFile::fake()->create('constancia.pdf', 600, 'application/pdf'))
+        ->set('pagoForm.sin_pago', false)
+        ->assertSet('documentoBeneficio', null)
+        ->assertSet('pagoForm.numero_documento_beneficio', '');
+
+    expect(Storage::disk('local')->files(DocumentoBeneficio::TEMPORALES))->toBe([]);
+
+    Carbon\Carbon::setTestNow();
+});
+
+test('cancelling the wizard deletes the uploaded constancia', function () {
+    Storage::fake('local');
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
+    sembrarConfiguracionAcademicaParaInscripcion();
+    Carbon\Carbon::setTestNow('2026-04-15 10:00:00');
+
+    $this->actingAs($usuario);
+
+    $componente = AsistentePrueba::personal(test())
+        ->set('pagoForm.sin_pago', true)
+        ->set('documentoBeneficio', UploadedFile::fake()->create('constancia.pdf', 600, 'application/pdf'));
+
+    expect(Storage::disk('local')->files(DocumentoBeneficio::TEMPORALES))->toHaveCount(1);
+
+    $componente->call('cancelarYReiniciarWizard')->assertSet('documentoBeneficio', null);
+
+    expect(Storage::disk('local')->files(DocumentoBeneficio::TEMPORALES))->toBe([]);
 
     Carbon\Carbon::setTestNow();
 });

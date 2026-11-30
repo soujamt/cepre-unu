@@ -6,6 +6,8 @@ use App\Enums\EstadoInscripcion;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\DocumentoInscripcionController;
 use App\Http\Requests\Publico\ConsultaInscripcionRequest;
+use App\Models\ReglaPago;
+use App\Support\ProcesoInscripcionResolver;
 use Illuminate\Http\JsonResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -15,9 +17,17 @@ use Inertia\Response;
  */
 class PortalController extends Controller
 {
-    public function portal(): Response
+    /**
+     * Inicio del portal. Las exoneraciones del proceso (como Parentesco UNU) se avisan aquí:
+     * esos postulantes no se inscriben en el portal, los inscribe el personal administrativo.
+     */
+    public function portal(ProcesoInscripcionResolver $procesos): Response
     {
-        return Inertia::render('publico/portal');
+        $contexto = $procesos->resolver();
+
+        return Inertia::render('publico/portal', [
+            'exoneraciones' => $contexto['disponible'] && $contexto['proceso'] !== null ? ReglaPago::exoneracionesVigentes($contexto['proceso']) : [],
+        ]);
     }
 
     public function consulta(): Response

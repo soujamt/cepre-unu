@@ -5,8 +5,10 @@ namespace App\Models;
 use App\Enums\EstadoCatalogo;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 #[Fillable(['id_concepto_pago', 'id_proceso', 'id_modalidad_admision', 'monto_total_rpa', 'permite_cuotas_rpa', 'monto_minimo_primera_cuota_rpa', 'numero_maximo_cuotas_rpa', 'requiere_pago_completo_rpa', 'documento_requerido_rpa', 'vigente_desde_rpa', 'vigente_hasta_rpa', 'estado_rpa'])]
 #[Table('tbl_regla_pago', key: 'id_rpa')]
@@ -42,5 +44,71 @@ class ReglaPago extends LegacyModel
     public function obligacionesPago(): HasMany
     {
         return $this->hasMany(InscripcionObligacionPago::class, 'id_regla_pago', 'id_rpa');
+    }
+
+    /**
+     * Reglas habilitadas del proceso que están vigentes en la fecha del día.
+     */
+    public function scopeVigentes(Builder $query, Proceso $proceso): void
+    {
+        $hoy = now()->toDateString();
+
+        $query->where('id_proceso', $proceso->id_pro)
+            ->where('estado_rpa', EstadoCatalogo::Habilitado->value)
+            ->whereDate('vigente_desde_rpa', '<=', $hoy)
+            ->where(fn (Builder $vigencia) => $vigencia->whereNull('vigente_hasta_rpa')->orWhereDate('vigente_hasta_rpa', '>=', $hoy));
+    }
+
+    /**
+     * Modalidad de S/ 0, como Parentesco UNU: el postulante queda exonerado, sin pagos.
+     */
+    public function esSinCosto(): bool
+    {
+        return round((float) $this->monto_total_rpa, 2) <= 0;
+    }
+
+    /**
+     * Exoneración: sin costo y con un documento que la sustenta (constancia o resolución).
+     */
+    public function esExoneracion(): bool
+    {
+        return $this->esSinCosto() && $this->documento_requerido_rpa !== null;
+    }
+
+    /**
+     * Exoneraciones vigentes del proceso con el documento que piden, para avisar en el portal
+     * que esos postulantes se inscriben con el personal administrativo.
+     *
+     * @return list<array{concepto: string, documento: string}>
+     */
+    public static function exoneracionesVigentes(Proceso $proceso): array
+    {
+        return static::resumenExoneraciones(static::query()->with('conceptoPago')->vigentes($proceso)->get());
+    }
+
+    /**
+     * @param  iterable<int, self>  $reglas
+     * @return list<array{concepto: string, documento: string}>
+     */
+    public static function resumenExoneraciones(iterable $reglas): array
+    {
+        return collect($reglas)
+            ->filter(fn (self $regla): bool => $regla->esExoneracion())
+            ->map(fn (self $regla): array => ['concepto' => (string) $regla->conceptoPago?->nombre_cpg, 'documento' => (string) $regla->nombreDocumento()])
+            ->unique('concepto')
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Nombre corto del documento que pide: "constancia" o "resolución".
+     */
+    public function nombreDocumento(): ?string
+    {
+        if ($this->documento_requerido_rpa === null) {
+            return null;
+        }
+
+        return Str::lower(trim(Str::after($this->documento_requerido_rpa, 'N° DE ')));
     }
 }

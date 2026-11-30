@@ -2,7 +2,7 @@
 ## CENTRO PREUNIVERSITARIO - CEPRE UNU
 ### MANUAL DE USUARIO DEL SISTEMA DE INSCRIPCIONES
 
-**Versión:** 1.5  
+**Versión:** 1.6  
 **Documento:** Manual de usuario funcional  
 **Dirigido a:** SuperAdministrador y Gestor de Inscripciones CEPRE  
 **Fecha:** Noviembre 2026
@@ -10,6 +10,8 @@
 > **Cambios en la versión 1.2:** el pago se valida primero y el asistente pasa a tener 4 pasos; la modalidad se asigna sola según el año de egreso; cada proceso define su propia oferta (modalidades y carreras por sede); se agregaron los pagos manuales, el portal del postulante con revisión de las inscripciones en línea, las fotos, la ficha de matrícula, el carnet con QR y los códigos de Admisión. Se retiraron los expedientes, los convenios, los requisitos, los lugares de inscripción y las ofertas base. Los diagramas del flujo completo están en `FLUJO_PROCESOS_CEPRE.md`.
 
 > **Cambios en la versión 1.3:** se renovó la interfaz. Las pantallas cambian sin recargar la página, los formularios se abren en un panel lateral a la derecha, las acciones delicadas (eliminar, anular, cambiar de estado) piden confirmación en un diálogo y los mensajes aparecen abajo a la derecha. El menú lateral agrupa los módulos en secciones que se pueden plegar, y el tema claro u oscuro se elige con el botón de la barra superior. Los módulos, permisos y procedimientos no cambian.
+
+> **Cambios en la versión 1.6:** los exonerados (por ejemplo, Parentesco UNU, de S/ 0) se inscriben con la opción `Sin costo` del paso 1, sin registrar un pago, y quedan `EXONERADOS`; toda modalidad que pide documento (constancia o resolución) exige subirlo escaneado en el asistente; el detalle de la inscripción muestra el documento y permite subirlo o reemplazarlo; en el portal, el exonerado también se inscribe con `Sin costo` y sube su constancia escaneada, y la inscripción queda en revisión hasta que el personal verifica el documento original (si no se verifica, se anula); en el portal la beca también sube su resolución; ninguna inscripción con beca o exoneración se aprueba sin el documento escaneado; los pagos manuales ya no admiten importe 0; y la barra superior tiene el botón `Portal del postulante`.
 
 > **Cambios en la versión 1.5:** la oferta del proceso define las carreras de cada sede **por modalidad**; en el asistente, el personal puede cambiar la modalidad sugerida por el año de egreso; la foto del postulante aparece desde el paso 2 en la ficha lateral; los pagos libres de una importación se pueden asociar a mano, aunque el DNI del pago sea otro, con un motivo; se puede editar la postulación (sede, carrera o turno) con confirmación e historial; los procesos se nombran con el periodo en romanos (2026-I); y el listado de inscripciones sincroniza con el Drive.
 
@@ -200,7 +202,7 @@ Si no se cumplen, el sistema impide avanzar:
 
 ## 9. Panel principal o inicio
 
-El panel principal se muestra después de iniciar sesión. Resume cómo va el proceso vigente y da acceso a los módulos autorizados desde el menú lateral. El menú lateral muestra abierta solo la sección de la pantalla actual; las demás se despliegan con un clic.
+El panel principal se muestra después de iniciar sesión. Resume cómo va el proceso vigente y da acceso a los módulos autorizados desde el menú lateral. El menú lateral muestra abierta solo la sección de la pantalla actual; las demás se despliegan con un clic. En la barra superior, quien trabaja con inscripciones tiene el botón `Portal del postulante`, que abre el portal en otra pestaña; al pasar el mouse muestra su dirección (ver 21).
 
 ### 9.1. Información que muestra
 
@@ -594,7 +596,7 @@ Definir las modalidades de pago del proceso: cuánto se paga, en cuántas cuotas
    - modalidad (opcional: solo si la regla aplica a una modalidad específica);
    - monto total;
    - número máximo de cuotas y monto mínimo de la primera cuota, si se paga en cuotas;
-   - documento requerido (opcional), por ejemplo `N° de resolución` o `N° de constancia de RRHH`;
+   - documento requerido, por ejemplo `N° de resolución` o `N° de constancia de RRHH`. Es obligatorio si el monto total es S/ 0: toda exoneración necesita un documento que la sustente;
    - vigente desde y vigente hasta;
 4. guardar.
 
@@ -613,9 +615,11 @@ Ejemplos, como en el sistema anterior:
 En el paso 1 del asistente aparecen las reglas habilitadas y vigentes en la fecha del día. Al inscribir, el sistema verifica que:
 
 - la suma de los pagos marcados alcance el mínimo de la regla (el total, o la primera cuota si se paga en cuotas);
-- si la regla pide un documento, se haya ingresado.
+- si la regla pide un documento, se haya ingresado su N° y, en el asistente del personal, subido el documento escaneado.
 
 Se acepta pagar de más (por ejemplo, S/ 501 sobre S/ 500).
+
+Las reglas de S/ 0 (como Parentesco UNU) no se validan con pagos: aparecen en la opción `Sin costo` del paso 1 y la obligación queda `EXONERADA` (ver 16.3.4). En el portal también se ofrecen, y la inscripción queda en revisión (ver 21.1).
 
 Referencia de imagen:
 `[Figura SA-18: Reglas de pago]`
@@ -712,7 +716,7 @@ La lista de importaciones se busca por archivo y se filtra por estado (`Pendient
 
 ### 15.3. Registrar un pago manual
 
-Se usa para pagos que no llegan en el TXT: los hechos en la caja de Admisión, en Posgrado, en otra cuenta de la UNU o los casos de parentesco UNU.
+Se usa para pagos que no llegan en el TXT: los hechos en la caja de Admisión, en Posgrado o en otra cuenta de la UNU. El importe debe ser mayor a 0: los exonerados (Parentesco UNU) no registran un pago, se inscriben con la opción `Sin costo` del asistente (ver 16.3.4).
 
 1. ingresar a `Inscripciones > Pagos`;
 2. seleccionar `Registrar pago`; el formulario se abre en un panel a la derecha;
@@ -721,7 +725,7 @@ Se usa para pagos que no llegan en el TXT: los hechos en la caja de Admisión, e
    - N° de operación o de recibo;
    - fecha;
    - importe (S/);
-   - ubicación: `ADMISIÓN`, `POSGRADO`, `PARENTESCO UNU` u `OTRA CUENTA UNU`;
+   - ubicación: `ADMISIÓN`, `POSGRADO` u `OTRA CUENTA UNU`;
    - referencia y observación, si corresponde;
 4. seleccionar `Guardar`. Si falta un dato, el campo se marca en rojo con su mensaje.
 
@@ -805,7 +809,7 @@ Referencia de imagen:
 
 #### 16.3.1. Objetivo
 
-Encontrar los pagos libres del postulante y elegir la modalidad de pago.
+Encontrar los pagos libres del postulante y elegir la modalidad de pago. Si el proceso tiene modalidades sin costo, arriba aparecen dos opciones: `Con pago` (la habitual) y `Sin costo` (exonerados con documento, ver 16.3.4).
 
 #### 16.3.2. Procedimiento
 
@@ -815,7 +819,7 @@ Encontrar los pagos libres del postulante y elegir la modalidad de pago.
    - si lo hay, se listan en `Pagos libres del postulante` todos los pagos libres de ese DNI, con el buscado ya marcado;
 3. marcar los pagos que se usan para esta inscripción (se suman);
 4. seleccionar la modalidad de pago;
-5. si la modalidad pide un documento (por ejemplo, N° de resolución), registrarlo;
+5. si la modalidad pide un documento (por ejemplo, N° de resolución), registrar su N° y subir el documento escaneado en `Resolución escaneada` (PDF, JPG o PNG de hasta 5 MB);
 6. revisar el aviso `Marcado S/ … de un mínimo de S/ …`;
 7. seleccionar `Validar y continuar`.
 
@@ -831,6 +835,26 @@ Si el pago no aparece (aviso `No encontramos un pago libre con esos datos`):
 
 Referencia de imagen:
 `[Figura GI-06: Paso 1 - Validación de pago]`
+
+#### 16.3.4. Exonerados: opción `Sin costo` (Parentesco UNU)
+
+Los hijos de trabajadores de la UNU con constancia de parentesco de RRHH no pagan (modalidad `PARENTESCO UNU`, S/ 0). No se registra ningún pago en `Pagos`: la constancia es el sustento.
+
+1. revisar la constancia original: que el hijo que figura sea el postulante y que la firme la Unidad de Recursos Humanos;
+2. escanearla (por ejemplo, con el celular) en PDF o foto;
+3. en el paso 1, elegir `Sin costo`; la modalidad `PARENTESCO UNU | S/ 0.00` se elige sola si es la única;
+4. registrar el DNI o CE del postulante y el `N° DE CONSTANCIA` (por ejemplo, `020-2026`);
+5. en `Constancia escaneada`, seleccionar `Elegir archivo` y subir el documento; el campo muestra el nombre del archivo y el botón `Cambiar`;
+6. seleccionar `Validar y continuar` y completar los pasos 2 a 4.
+
+Resultado: la inscripción queda `ACTIVA` con el pago `EXONERADO` (S/ 0) y la constancia guardada; se ve en el detalle de la inscripción (ver 16.7). La ficha de matrícula muestra `EXONERADO: NO REQUIERE PAGO.` y el N° de constancia.
+
+Controles del sistema:
+
+- sin la constancia escaneada no se puede continuar;
+- un mismo N° de constancia no se puede usar para dos postulantes distintos (el mismo postulante sí puede usarlo en otro proceso);
+- en el portal el postulante también puede elegir `Sin costo` y sube su constancia escaneada (ver 21.1): su inscripción queda **EN REVISIÓN** y el personal verifica la constancia original antes de aprobarla; si no se verifica, se anula;
+- el documento se guarda en una carpeta privada del servidor (`storage/app/private/beneficios/{proceso}`), no es público.
 
 ### 16.4. Paso 2 - Información personal
 
@@ -932,10 +956,12 @@ Revisar en una sola pantalla toda la información del postulante.
    - código, estado, origen, proceso y fecha;
    - `Datos del postulante` y `Postulación`, con el aula asignada;
    - `Pago`: lo pagado frente al total, las obligaciones y sus pagos;
+   - si la modalidad pide un documento, su N° y `Ver constancia` o `Ver resolución`, que abre el documento escaneado en otra pestaña. Si falta, aparece `Falta … escaneada`;
 3. usar `Ficha` y `Carnet` para abrir los documentos;
 4. si la inscripción está en revisión, usar `Aprobar revisión`;
 5. si tiene saldo, `Validar un pago` lleva a la pantalla de validación con la inscripción ya buscada;
-6. `Editar postulación` cambia la sede, la carrera o el turno (ver 16.11). Los cambios hechos aparecen en `Historial de cambios`.
+6. `Editar postulación` cambia la sede, la carrera o el turno (ver 16.11). Los cambios hechos aparecen en `Historial de cambios`;
+7. con permiso para editar inscripciones, `Subir` (o `Reemplazar`) en el bloque del documento abre un diálogo para subir la constancia o resolución escaneada y, si hace falta, corregir su N°.
 
 #### 16.7.3. Resultado esperado
 
@@ -954,8 +980,9 @@ Aprobar las inscripciones que los postulantes registraron en el portal (ver secc
 
 1. en el listado, en el aviso `En revisión (N)`, seleccionar `Ver solo en revisión` (también se llega desde `Para atender` en el inicio);
 2. abrir cada inscripción con `Ver detalle` y verificar los datos y el pago;
-3. si todo está bien, seleccionar `Aprobar revisión`;
-4. si no corresponde, seleccionar `Anular` y registrar el motivo.
+3. si es una beca (`N° DE RESOLUCIÓN`) o un exonerado (`N° DE CONSTANCIA`, pago `EXONERADO`), pedir el documento original al postulante y compararlo con el escaneado que subió (`Ver constancia` o `Ver resolución`): que sea suyo y que el N° coincida. Si el escaneado está mal o falta, subirlo con `Reemplazar` o `Subir` (ver 16.7). Sin documento, `Aprobar revisión` muestra el aviso `Antes de aprobar, suba la … escaneada en el detalle de la inscripción.`;
+4. si todo está bien, seleccionar `Aprobar revisión`;
+5. si no corresponde o el documento no se verifica, seleccionar `Anular` y registrar el motivo. El portal advierte al postulante que una inscripción no verificada se anula.
 
 #### 16.8.3. Resultado esperado
 
@@ -1115,24 +1142,26 @@ Referencia de imagen:
 
 ## 21. Portal del postulante
 
-El portal es la parte pública del sistema; el postulante no necesita usuario. Se ingresa en la dirección del sistema seguida de `/postulante`. El personal debe conocerlo para orientar a los postulantes.
+El portal es la parte pública del sistema; el postulante no necesita usuario. Se ingresa en la dirección del sistema seguida de `/postulante`. El personal debe conocerlo para orientar a los postulantes: lo abre con el botón `Portal del postulante` de la barra superior, que se abre en otra pestaña; al pasar el mouse muestra la dirección para escribirla en las máquinas de inscripción de la oficina.
 
 ### 21.1. Inscripción en línea
 
-1. el postulante entra a `/postulante` y elige inscribirse;
+1. el postulante entra a `/postulante` y elige inscribirse. Si el proceso tiene exoneraciones (Parentesco UNU), la portada muestra el aviso `¿Es exonerado por PARENTESCO UNU?`, que le indica elegir `Sin costo` y subir su constancia escaneada, y advierte que, si no se verifica, la inscripción será anulada;
 2. ingresa su DNI y el N° de operación de su pago y selecciona `Verificar pago`:
    - si no hay un pago libre con esos datos, ve un aviso que le pide revisar el voucher; si pagó hoy, el pago puede tardar en aparecer;
    - si lo hay, ve sus pagos libres; marca los que usa y elige la modalidad de pago;
-3. el panel `Tenga a la mano` le recuerda lo que necesita: documento, número de operación, colegio y año de egreso, y la sede, carrera y turno;
-4. completa los mismos datos de los pasos 2 a 4 del asistente; el número de documento es el del pago y no se puede cambiar, y con 8 dígitos el tipo DNI se elige solo (si es otro documento, lo cambia);
-5. al terminar recibe su código de inscripción y puede usar `Descargar ficha`.
+   - si es una beca, escribe el N° de resolución y sube la resolución escaneada en `Resolución escaneada` (PDF, JPG o PNG de hasta 5 MB); el campo le pide mostrar el original al personal administrativo, que lo verifica al revisar la inscripción (ver 16.8);
+3. si es exonerado, en el paso 1 elige `Sin costo` en lugar de verificar un pago: escribe su DNI y el `N° DE CONSTANCIA`, sube la constancia escaneada en `Constancia escaneada` (PDF o foto, hasta 5 MB) y ve la alerta `Su inscripción quedará en revisión`: el personal verificará su constancia original y, si no se verifica, la inscripción será anulada. No se traen datos registrados ni de RENIEC (escribe sus datos) y, si su DNI ya está registrado en el CEPRE-UNU, el sistema le pide acercarse al personal administrativo;
+4. el panel `Tenga a la mano` le recuerda lo que necesita: documento, número de operación (y, si es exonerado, el N° de constancia y la constancia escaneada), colegio y año de egreso, y la sede, carrera y turno;
+5. completa los mismos datos de los pasos 2 a 4 del asistente; el número de documento es el validado en el paso 1 y no se puede cambiar, y con 8 dígitos el tipo DNI se elige solo (si es otro documento, lo cambia);
+6. al terminar recibe su código de inscripción y puede usar `Descargar ficha`. La pantalla final muestra la alerta `Su inscripción está en revisión`: si no se verifica, será anulada (si es exonerado o becado, le pide mostrar su constancia o resolución original al personal administrativo).
 
 Diferencias con el asistente del personal:
 
 - solo se usan pagos y datos del DNI ingresado;
 - no se permite una segunda inscripción en el mismo proceso;
 - no se sube foto: se toma en el CEPRE-UNU;
-- la inscripción queda **EN REVISIÓN** hasta que un gestor la aprueba (ver 16.8);
+- la inscripción queda **EN REVISIÓN** hasta que un gestor la verifica y la aprueba (ver 16.8); si no se verifica, se anula;
 - hay un límite de intentos por minuto para evitar abusos.
 
 ### 21.2. Consultar la inscripción

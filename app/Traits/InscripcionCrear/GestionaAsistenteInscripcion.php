@@ -141,7 +141,10 @@ trait GestionaAsistenteInscripcion
     ];
 
     /**
+     * sin_pago: modalidad sin costo (exonerado con documento), solo en el asistente del personal.
+     *
      * @var array{
+     *   sin_pago:bool,
      *   id_regla_pago:string,
      *   numero_documento:string,
      *   numero_operacion:string,
@@ -149,11 +152,20 @@ trait GestionaAsistenteInscripcion
      * }
      */
     public array $pagoForm = [
+        'sin_pago' => false,
         'id_regla_pago' => '',
         'numero_documento' => '',
         'numero_operacion' => '',
         'numero_documento_beneficio' => '',
     ];
+
+    /**
+     * Documento escaneado del beneficio (constancia o resolución) subido en el paso 1. Es
+     * un temporal hasta registrar la inscripción; el navegador no puede cambiarlo.
+     *
+     * @var array{ruta: string, nombre: string}|null
+     */
+    public ?array $documentoBeneficio = null;
 
     /**
      * Pagos LIBRES del DNI que se encontraron en el paso 1.
@@ -261,6 +273,7 @@ trait GestionaAsistenteInscripcion
         ];
         $this->resetPostulacionForm();
         $this->pagoForm = $this->formularioPagoBase();
+        $this->descartarDocumentoBeneficio();
         $this->resultadoPagoDetalleIds = [];
         $this->pagosSeleccionados = [];
         $this->busquedaPagoRealizada = false;

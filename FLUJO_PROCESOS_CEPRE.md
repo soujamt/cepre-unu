@@ -144,9 +144,11 @@ Ejemplos de reglas de pago, como en el sistema anterior:
 |---|---|---|
 | Cuota única | S/ 500 | — |
 | Fraccionado en 2 cuotas | S/ 275 (suma de pagos del DNI) | — |
-| Parentesco UNU | S/ 0 | N° de constancia de RRHH |
-| Beca académica | S/ 50 (libros) | N° de resolución |
-| Media beca | S/ 250 | N° de resolución |
+| Parentesco UNU | S/ 0 (sin pago, queda EXONERADO) | N° de constancia de RRHH y constancia escaneada |
+| Beca académica | S/ 50 (libros) | N° de resolución y resolución escaneada |
+| Media beca | S/ 250 | N° de resolución y resolución escaneada |
+
+Una regla de S/ 0 debe pedir un documento: toda exoneración necesita su sustento.
 
 > **Importante:** cada turno en el que se inscribe necesita al menos un aula habilitada con capacidad (paso 3). El asistente solo ofrece los turnos que tienen aulas.
 
@@ -167,12 +169,12 @@ Ejemplos de reglas de pago, como en el sistema anterior:
 
 ## 5. Pagos: primero el pago
 
-Nadie se inscribe sin un pago previo. Cada pago queda **LIBRE** hasta que se usa en una inscripción; entonces pasa a **REGISTRADO** y ya no se puede volver a usar.
+Nadie se inscribe sin un pago previo, salvo los exonerados con documento (Parentesco UNU, ver 6.1). Cada pago queda **LIBRE** hasta que se usa en una inscripción; entonces pasa a **REGISTRADO** y ya no se puede volver a usar.
 
 ```mermaid
 flowchart LR
     A["TXT del banco<br/>Pagos › Importaciones TXT"] --> L["Pago LIBRE"]
-    B["Pago manual<br/>Admisión, Posgrado,<br/>Parentesco UNU, otra cuenta UNU"] --> L
+    B["Pago manual<br/>Admisión, Posgrado,<br/>otra cuenta UNU"] --> L
     L --> I["Paso 1 del asistente<br/>o portal del postulante"]
     I --> R["Pago REGISTRADO<br/>en la inscripción"]
     L --> V["Validar pagos<br/>cuotas siguientes"]
@@ -180,7 +182,7 @@ flowchart LR
 ```
 
 - **TXT del banco:** en `Inscripciones › Pagos`, botón **Importaciones TXT** y luego **Importar TXT** (recaudación BBVA). El sistema muestra la **Revisión del TXT bancario** (cabecera, totales, duplicados y observaciones) y, si todo cuadra, se usa **Confirmar importación**. Se crea un pago LIBRE por cada depósito.
-- **Pago manual:** en `Inscripciones › Pagos`, botón **Registrar pago**, con la ubicación (ADMISIÓN, POSGRADO, PARENTESCO UNU u OTRA CUENTA UNU), el DNI, el N° de operación y el monto.
+- **Pago manual:** en `Inscripciones › Pagos`, botón **Registrar pago**, con la ubicación (ADMISIÓN, POSGRADO u OTRA CUENTA UNU), el DNI, el N° de operación y el monto, que debe ser mayor a 0. Parentesco UNU ya no se registra como pago de S/ 0.
 - **Cuotas siguientes:** en la lista de importaciones, la acción **Asociar pendientes** asocia automáticamente los pagos de quienes ya tienen saldo. También se puede hacer uno por uno en `Inscripciones › Validar pagos` (buscando el pago por DNI, operación y fecha, que el sistema valida antes de buscar).
 
 Validaciones:
@@ -188,7 +190,7 @@ Validaciones:
 - El DNI del pago debe ser el del postulante.
 - Se aceptan varios pagos del mismo DNI; se suman para llegar al mínimo de la regla.
 - Se acepta pagar de más (por ejemplo, S/ 501 sobre S/ 500), pero no seguir pagando una obligación ya cubierta.
-- Si la regla pide un documento (resolución o constancia), es obligatorio ingresarlo.
+- Si la regla pide un documento (resolución o constancia), es obligatorio ingresar su N° y, en el asistente del personal, subirlo escaneado (PDF, JPG o PNG de hasta 5 MB).
 
 ---
 
@@ -229,6 +231,26 @@ Notas:
 - **Activación:** la inscripción queda ACTIVA en cuanto lo pagado alcanza el mínimo de la regla. Como el paso 1 ya lo exige, normalmente queda activa al terminar.
 - **Duplicados:** si el postulante ya tiene una inscripción en el mismo proceso, el sistema avisa y el personal decide si continuar.
 - **Aula:** se asigna sola, recorriendo las aulas del turno por lugar, piso y nombre, y tomando la primera con cupo. Puede cambiarse desde el menú de la fila en el listado (**Asignar aula**).
+
+### 6.1. Exonerados con documento (Parentesco UNU)
+
+Los hijos de trabajadores de la UNU presentan la **constancia de parentesco** de RRHH y no pagan. No se registra un pago: en el paso 1 se elige **Sin costo**.
+
+```mermaid
+flowchart LR
+    A["Constancia de parentesco<br/>original (RRHH)"] --> B["Personal revisa: el hijo<br/>de la constancia es el postulante"]
+    B --> C["Paso 1 · Sin costo<br/>DNI + N° de constancia<br/>+ constancia escaneada"]
+    C --> D{"¿N° usado por<br/>otro postulante?"}
+    D -- Sí --> X["Rechazado"]
+    D -- No --> E["Pasos 2 a 4"]
+    E --> F(["Inscripción ACTIVA<br/>pago EXONERADO S/ 0<br/>constancia guardada"])
+```
+
+- En el **portal** el postulante también elige **Sin costo**: DNI, N° de constancia y la constancia escaneada (PDF o foto). La inscripción queda **EN REVISIÓN** y una alerta le advierte que el personal verificará su constancia original y que, si no se verifica, será anulada. El administrativo compara el original con el escaneado del detalle y aprueba (sin documento no se puede aprobar), o la anula.
+- En el portal, sin un pago que respalde el DNI, la inscripción sin costo no trae datos registrados ni de RENIEC (el postulante escribe sus datos) y, si el DNI ya está registrado en el CEPRE-UNU, se le pide acercarse al personal administrativo. Así nadie ve ni cambia los datos de otra persona escribiendo su DNI.
+- La constancia se guarda en `storage/app/private/beneficios/{proceso}` y se ve en el detalle de la inscripción (**Ver constancia**). Desde ahí también se sube o reemplaza.
+- Las becas siguen con pago (S/ 50 o S/ 250), pero también suben su resolución escaneada, en el asistente del personal o en el portal. Sin el documento no se puede **Aprobar revisión**.
+- Los documentos subidos en asistentes que no se terminaron se borran solos al día siguiente.
 
 ---
 
@@ -381,6 +403,7 @@ stateDiagram-v2
 11. **Modalidad:** se sugiere por el año de egreso; el personal puede elegir otra habilitada y solo se ofrecen las carreras de esa sede y modalidad. En el portal siempre es la sugerida.
 12. **Pagos faltantes del TXT:** los que `Asociar pendientes` no asocia por DNI se asocian a mano desde el detalle de la importación; si el DNI del pago es otro, se exige un motivo que queda en la validación.
 13. **Foto en el asistente:** desde el paso 2 la ficha lateral muestra la foto registrada para el DNI (o permite subirla, solo al personal).
+14. **Exonerados:** las reglas de S/ 0 (Parentesco UNU) se inscriben como `Sin costo`, sin pago, y la obligación queda `EXONERADO`. Un N° de constancia no se repite entre postulantes distintos. Toda regla que pide documento exige subir el escaneado, en el asistente del personal y en el portal; las del portal quedan en revisión y no se aprueban sin él. Una inscripción en línea que no se verifica se anula.
 
 ---
 
@@ -390,4 +413,3 @@ stateDiagram-v2
 |---|---|---|---|
 | 1 | `.env.example` usa `SESSION_DRIVER=database` y `CACHE_STORE=database`, pero no existen migraciones para las tablas `sessions` ni `cache`. | Una instalación hecha desde `.env.example` da error 500. `.env.red-local.example` usa `file` y no tiene el problema. | Crear las migraciones o cambiar el ejemplo a `file`. |
 | 2 | Solo se pueden anular inscripciones ACTIVAS o en revisión. | Una inscripción PENDIENTE hecha por el personal, que no llegó al mínimo, ocupa aula hasta completarse. | Permitir anularlas o liberar su aula al cerrar el proceso. |
-| 3 | El estado `EXONERADO` de la obligación de pago existe pero ningún flujo lo asigna; las modalidades gratuitas (Parentesco UNU) usan una regla de S/ 0. | Ninguno por ahora. | Retirarlo o usarlo para las reglas de S/ 0. |

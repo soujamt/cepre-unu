@@ -51,6 +51,7 @@ class InscripcionDetalleController extends Controller
                     'pagado' => (float) $obligaciones->sum('monto_pagado_iop'),
                     'total' => (float) $obligaciones->sum('monto_total_iop'),
                 ],
+                'faltaDocumento' => $obligaciones->contains(fn (InscripcionObligacionPago $obligacion): bool => $obligacion->faltaDocumentoBeneficio()),
             ],
             'persona' => [
                 'tipoDocumento' => $persona?->tipoDocumento?->nombre_tdo,
@@ -84,6 +85,7 @@ class InscripcionDetalleController extends Controller
                 'pagado' => (float) $obligacion->monto_pagado_iop,
                 'saldo' => (float) $obligacion->saldo_iop,
                 'estado' => $obligacion->estado_iop->value,
+                'documento' => $this->documentoBeneficio($inscripcion, $obligacion),
                 'pagos' => $obligacion->pagos->map(fn (InscripcionPago $pago): array => [
                     'id' => $pago->id_ipa,
                     'operacion' => $pago->importacionBancoDetalle?->numero_operacion_visible_ibd ?: $pago->numero_operacion_ipa,
@@ -102,6 +104,29 @@ class InscripcionDetalleController extends Controller
                 'cambios' => $cambio->cambios_ica,
             ])->values(),
         ]);
+    }
+
+    /**
+     * Constancia o resolución que sustenta el beneficio, si la modalidad pide una.
+     *
+     * @return array{tipo: string, nombre: string, numero: ?string, url: ?string}|null
+     */
+    private function documentoBeneficio(string $inscripcion, InscripcionObligacionPago $obligacion): ?array
+    {
+        $regla = $obligacion->reglaPago;
+
+        if ($regla?->documento_requerido_rpa === null) {
+            return null;
+        }
+
+        return [
+            'tipo' => $regla->documento_requerido_rpa,
+            'nombre' => (string) $regla->nombreDocumento(),
+            'numero' => $obligacion->numero_documento_beneficio_iop,
+            'url' => filled($obligacion->archivo_documento_beneficio_iop)
+                ? route('inscripciones.beneficio', ['inscripcion' => $inscripcion, 'obligacion' => $obligacion->id_iop])
+                : null,
+        ];
     }
 
     private function ubigeo(?Ubigeo $ubigeo): ?string

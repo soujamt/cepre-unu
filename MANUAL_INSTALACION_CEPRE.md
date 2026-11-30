@@ -2,7 +2,7 @@
 ## CENTRO PREUNIVERSITARIO - CEPRE UNU
 ### MANUAL DE INSTALACION DEL SISTEMA
 
-**Versión:** 1.3  
+**Versión:** 1.4  
 **Sistema:** CEPRE UNU  
 **Dirigido a:** personal técnico, soporte, desarrollo e implementación  
 **Fecha:** Noviembre 2026
@@ -12,6 +12,8 @@
 > **Cambios en la versión 1.2:** el frontend pasó a Inertia 3 con React 19 y TypeScript (antes Livewire y Flux). Ahora se requiere **Node.js 20.19+ o 22.12+**; los scripts de Windows lo verifican y `iniciar-red-local` recompila los assets cuando el código cambió. Se agregaron la actualización a esta versión (6.16.10) y el despliegue automático en DOM Cloud (15.3).
 
 > **Cambios en la versión 1.3:** sincronización automática de las hojas DATA y PAGOS con el Drive de CEPRE UNU virtual (6.16.11).
+
+> **Cambios en la versión 1.4:** documentos escaneados de exonerados y becas (constancias y resoluciones): carpeta, respaldo, límite de subida de PHP y limpieza diaria (6.16.12).
 
 ---
 
@@ -647,6 +649,15 @@ El nombre del periodo es el del proceso (por ejemplo `2027-II`). Si la hoja ya e
 - Si cambia el código del script, publíquelo con `Implementar` → `Gestionar implementaciones` → editar → **Nueva versión**, para que la URL no cambie.
 - Guarde el `TOKEN` como una contraseña: quien lo tenga puede escribir en esas hojas.
 
+### 6.16.12. Documentos de exonerados y becas (constancias y resoluciones)
+
+El asistente pide subir escaneada la constancia de parentesco (Parentesco UNU, S/ 0) y la resolución de las becas. Se guardan en la PC servidor, no en internet:
+
+- **Carpeta:** `storage\app\private\beneficios\{proceso}\`, por ejemplo `beneficios\2026-I\2610025-108.pdf` (código de inscripción y obligación). Es privada: solo se abre desde el detalle de la inscripción, con sesión iniciada.
+- **Respaldo:** `actualizar-sistema.bat` respalda la base, pero no estos archivos. Incluya la carpeta `storage\app\private` (fotos y documentos) en la copia de seguridad periódica.
+- **Tamaño:** se aceptan PDF, JPG o PNG de hasta 5 MB. PHP debe permitirlo: `upload_max_filesize` de 6M o más y `post_max_size` de 8M o más. Para verlo: `php -i | findstr /i "upload_max_filesize post_max_size"`. Si es menor (por ejemplo, 2M), súbalo en la configuración de PHP de Herd o en su `php.ini` y reinicie `iniciar-red-local`. Si el límite es bajo, al subir aparece `El documento no se pudo subir: puede pesar más de lo que permite el servidor.`
+- **Limpieza:** los documentos subidos en asistentes que no se terminaron se borran una vez al día. Lo hace `php artisan schedule:work`, que abre `iniciar-red-local` (ver 6.16.11).
+
 ## 7. Verificación de la instalación local
 
 Realizar las siguientes validaciones:
@@ -994,7 +1005,7 @@ APP_DEBUG=false
 En la revisión del proyecto actual:
 
 1. no se encontraron jobs propios en `app/`;
-2. no se observaron tareas programadas personalizadas en `routes/console.php`;
+2. las tareas programadas de `routes/console.php` son la sincronización con el Drive (cada 10 minutos, si está configurada) y la limpieza diaria de documentos temporales del asistente; en la PC Windows las ejecuta `php artisan schedule:work`, y en un servidor, el cron de 14.3;
 3. la aplicación, sin embargo, tiene configurado `QUEUE_CONNECTION=database`.
 
 Por ello:

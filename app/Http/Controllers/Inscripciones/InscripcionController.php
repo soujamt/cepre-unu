@@ -9,6 +9,7 @@ use App\Exports\InscripcionesFormatoCepreExport;
 use App\Http\Controllers\Controller;
 use App\Models\FotoPostulante;
 use App\Models\Inscripcion;
+use App\Models\InscripcionObligacionPago;
 use App\Models\ModalidadAdmision;
 use App\Models\Proceso;
 use App\Models\ProcesoAula;
@@ -150,6 +151,13 @@ class InscripcionController extends Controller
 
         if (! $registro->enRevision()) {
             return $this->volverCon('La inscripción no está en revisión.', 'warning');
+        }
+
+        $sinDocumento = $registro->obligacionesPago()->with('reglaPago')->get()
+            ->first(fn (InscripcionObligacionPago $obligacion): bool => $obligacion->faltaDocumentoBeneficio());
+
+        if ($sinDocumento !== null) {
+            return $this->volverCon("Antes de aprobar, suba la {$sinDocumento->reglaPago?->nombreDocumento()} escaneada en el detalle de la inscripción.", 'warning');
         }
 
         $pagos->aprobarRevision($registro, $request->user()?->id_usu);

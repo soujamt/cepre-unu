@@ -46,10 +46,12 @@ export function PasoPersonal({ asistente, control }: { asistente: DatosAsistente
                         disabled={asistente.modoPublico}
                         requerido
                     />
-                    <Button size="lg" variant="outline" onClick={() => accion('buscarDatosPersona')} disabled={procesando}>
-                        {esDni ? <IdCard className="size-4.5" /> : <Search className="size-4.5" />}
-                        Buscar datos
-                    </Button>
+                    {asistente.puedeBuscarDatos && (
+                        <Button size="lg" variant="outline" onClick={() => accion('buscarDatosPersona')} disabled={procesando}>
+                            {esDni ? <IdCard className="size-4.5" /> : <Search className="size-4.5" />}
+                            Buscar datos
+                        </Button>
+                    )}
                 </div>
                 {asistente.reniec && (
                     <Aviso tono={tonosReniec[asistente.reniec.tipo] ?? 'info'} titulo="Búsqueda de datos">

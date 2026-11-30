@@ -91,6 +91,14 @@ trait GestionaPasoPersonal
         return $this->esTipoDocumentoDniSeleccionado();
     }
 
+    /**
+     * Si se pueden traer los datos ya registrados del DNI (o de RENIEC) al formulario.
+     */
+    public function puedeBuscarDatosPersona(): bool
+    {
+        return true;
+    }
+
     public function puedeConsultarReniec(): bool
     {
         return $this->esTipoDocumentoDniSeleccionado() && strlen($this->personaForm['numero_documento']) === 8;

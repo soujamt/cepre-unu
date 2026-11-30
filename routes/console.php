@@ -1,6 +1,7 @@
 <?php
 
 use App\Support\Drive\SincronizadorDrive;
+use App\Support\Inscripcion\DocumentoBeneficio;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -17,3 +18,10 @@ Schedule::command('cepre:sincronizar-drive')
     ->everyTenMinutes()
     ->withoutOverlapping()
     ->when(fn (): bool => app(SincronizadorDrive::class)->configurado());
+
+/*
+ * Borra las constancias o resoluciones subidas en asistentes que no se terminaron.
+ */
+Schedule::call(fn (): int => app(DocumentoBeneficio::class)->limpiarTemporales())
+    ->daily()
+    ->name('cepre:limpiar-documentos-temporales');

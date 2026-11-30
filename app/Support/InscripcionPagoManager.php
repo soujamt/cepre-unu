@@ -207,6 +207,20 @@ class InscripcionPagoManager
     }
 
     /**
+     * Modalidad sin costo (S/ 0, como Parentesco UNU): la obligación queda EXONERADA sin
+     * pagos y la inscripción pendiente se activa, salvo que esté en revisión.
+     */
+    public function exonerar(InscripcionObligacionPago $obligacion): void
+    {
+        $obligacion->monto_pagado_iop = 0;
+        $obligacion->saldo_iop = 0;
+        $obligacion->estado_iop = EstadoObligacionPago::Exonerado;
+        $obligacion->save();
+
+        $this->activarInscripcionPendiente($obligacion);
+    }
+
+    /**
      * @return array{asociados: int, omitidos: int, pendientes: int}
      */
     public function validarPendientesDeImportacion(int $idImportacionBanco): array

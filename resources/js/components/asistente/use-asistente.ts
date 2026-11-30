@@ -7,7 +7,7 @@ import type { Cambio, DatosAsistente, Formularios, ValorCampo } from '@/componen
  * siguiente acción; los que cambian otros datos (DNI, tipo de documento, sede…) se envían
  * al momento, como en la pantalla anterior. El servidor responde con el estado nuevo.
  */
-export function useAsistente(asistente: DatosAsistente, rutaActualizar: string, rutaFoto?: string) {
+export function useAsistente(asistente: DatosAsistente, rutaActualizar: string, rutaFoto?: string, rutaDocumento?: string) {
     const errores = usePage().props.errors as Record<string, string>;
     const [formularios, setFormularios] = useState<Formularios>(asistente.formularios);
     const [etiquetas, setEtiquetas] = useState(asistente.etiquetas);
@@ -103,13 +103,18 @@ export function useAsistente(asistente: DatosAsistente, rutaActualizar: string, 
         enviar([...pendientes(formularios), { ruta: `pagosSeleccionados.${id}`, valor: marcado }], formularios);
     };
 
-    const subirFoto = (archivo: File): void => {
-        if (rutaFoto) {
-            router.post(rutaFoto, { foto: archivo }, { forceFormData: true, preserveScroll: true, preserveState: true, onStart: () => setProcesando(true), onFinish: () => setProcesando(false) });
+    const subirArchivo = (ruta: string | undefined, campo: string, archivo: File): void => {
+        if (ruta) {
+            router.post(ruta, { [campo]: archivo }, { forceFormData: true, preserveScroll: true, preserveState: true, onStart: () => setProcesando(true), onFinish: () => setProcesando(false) });
         }
     };
 
-    return { formularios, etiquetas, confirmacion, setConfirmacion, errores, procesando, accion, cambiar, cambiarEtiqueta, marcarPago, subirFoto };
+    const subirFoto = (archivo: File): void => subirArchivo(rutaFoto, 'foto', archivo);
+
+    /** Constancia o resolución escaneada del paso 1. */
+    const subirDocumento = (archivo: File): void => subirArchivo(rutaDocumento, 'documento', archivo);
+
+    return { formularios, etiquetas, confirmacion, setConfirmacion, errores, procesando, accion, cambiar, cambiarEtiqueta, marcarPago, subirFoto, subirDocumento };
 }
 
 export type ControlAsistente = ReturnType<typeof useAsistente>;

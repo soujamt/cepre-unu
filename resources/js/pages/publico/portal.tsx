@@ -1,4 +1,6 @@
 import { ChevronRight, Search, SquarePen } from '@keyline-icons/react/fill';
+import { AvisoExonerados } from '@/components/aviso-exonerados';
+import type { Exoneracion } from '@/components/aviso-exonerados';
 import { Enlace } from '@/components/enlace';
 import type { Icono } from '@/lib/iconos';
 import { consulta, inscripcion } from '@/routes/publico';
@@ -18,7 +20,7 @@ const opciones: { href: string; icono: Icono; titulo: string; texto: string }[] 
     },
 ];
 
-export default function Portal() {
+export default function Portal({ exoneraciones }: { exoneraciones: Exoneracion[] }) {
     return (
         <div className="grid gap-4 sm:grid-cols-2">
             {opciones.map(({ href, icono: IconoOpcion, titulo, texto }) => (
@@ -40,6 +42,7 @@ export default function Portal() {
                     </span>
                 </Enlace>
             ))}
+            <AvisoExonerados exoneraciones={exoneraciones} className="sm:col-span-2" />
         </div>
     );
 }

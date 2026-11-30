@@ -112,6 +112,22 @@ abstract class ControladorAsistente extends Controller
         return $this->responder($request, $token, $asistente);
     }
 
+    /**
+     * Documento escaneado del beneficio (constancia o resolución) del paso 1.
+     */
+    public function documento(Request $request, string $token): RedirectResponse
+    {
+        $asistente = $this->sesion->cargar($this->modo(), $token, $this->clase());
+
+        if ($asistente === null) {
+            return redirect($this->rutaInicio());
+        }
+
+        $asistente->subirDocumentoBeneficio($request->file('documento'));
+
+        return $this->responder($request, $token, $asistente);
+    }
+
     private function responder(Request $request, string $token, AsistenteInscripcion $asistente): RedirectResponse
     {
         $request->session()->flash(self::CLAVE_EVENTOS, $asistente->eventos());

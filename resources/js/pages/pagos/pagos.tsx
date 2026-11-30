@@ -256,7 +256,6 @@ export default function Pagos({ pagos, filtros, resumen, estados, ubicaciones, h
                         value={formulario.data.importe}
                         onChange={(evento) => formulario.setData('importe', evento.target.value.replace(/[^\d.]/g, ''))}
                         error={formulario.errors.importe}
-                        ayuda="Parentesco UNU se registra con 0."
                         disabled={soloObservacion}
                         requerido
                     />
@@ -267,7 +266,6 @@ export default function Pagos({ pagos, filtros, resumen, estados, ubicaciones, h
                         value={formulario.data.numero_operacion}
                         onChange={(evento) => formulario.setData('numero_operacion', evento.target.value.replace(/\D/g, ''))}
                         error={formulario.errors.numero_operacion}
-                        ayuda="Para parentesco, el N° de constancia."
                         disabled={soloObservacion}
                         requerido
                     />

@@ -6,20 +6,28 @@ use App\Enums\EstadoInscripcion;
 use App\Http\Controllers\DocumentoInscripcionController;
 use App\Models\FotoPostulante;
 use App\Models\Inscripcion;
+use App\Models\Persona;
 use App\Support\InscripcionPagoManager;
 use App\Traits\InscripcionCrear\GestionaAsistenteInscripcion;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Inscripción en línea del postulante, sin iniciar sesión. Usa el mismo asistente del
  * personal, pero todo se ata al DNI del pago validado, no se sube foto, no se permite
  * una segunda inscripción en el proceso y la inscripción queda en revisión.
+ *
+ * El exonerado (Parentesco UNU) se inscribe con "Sin costo" y sube su constancia: como
+ * ningún pago respalda su DNI, no se traen datos registrados ni de RENIEC y no se tocan
+ * los de una persona ya registrada (la atiende el personal). El personal verifica la
+ * constancia original al revisar; si no se verifica, la inscripción se anula.
  */
 class AsistentePortal extends AsistenteInscripcion
 {
     use GestionaAsistenteInscripcion {
         buscarPagosPasoPago as protected buscarPagosAsistente;
         confirmarPasoPago as protected confirmarPagoAsistente;
+        updatedPagoFormSinPago as protected cambiarTipoPagoAsistente;
         guardarPasoPersonal as protected guardarPersonalAsistente;
         buscarDatosPersona as protected buscarDatosPersonaAsistente;
         guardarPasoGeneral as protected guardarGeneralAsistente;
@@ -28,6 +36,8 @@ class AsistentePortal extends AsistenteInscripcion
     }
 
     private const INTENTOS_POR_MINUTO = 8;
+
+    private const MENSAJE_DNI_REGISTRADO = 'Su DNI ya está registrado en el CEPRE-UNU. Para inscribirse sin costo, acérquese al personal administrativo con su constancia original.';
 
     /**
      * DNI con el que se encontró el pago; el resto del asistente queda atado a él.
@@ -73,6 +83,12 @@ class AsistentePortal extends AsistenteInscripcion
 
     public function confirmarPasoPago(): void
     {
+        if ($this->esPagoSinCosto()) {
+            $this->confirmarSinCosto();
+
+            return;
+        }
+
         if (! $this->busquedaPagoRealizada || $this->documentoPagado === '') {
             $this->addError('pagoForm.numero_operacion', 'Primero verifique su pago.');
 
@@ -87,6 +103,48 @@ class AsistentePortal extends AsistenteInscripcion
         }
     }
 
+    /**
+     * Exonerado: el DNI que valida aquí queda fijo para el resto del asistente.
+     */
+    private function confirmarSinCosto(): void
+    {
+        if (! $this->permitirIntento('pago')) {
+            $this->addError('pagoForm.numero_documento_beneficio', 'Demasiados intentos. Espere un minuto e intente de nuevo.');
+
+            return;
+        }
+
+        $documento = preg_replace('/\D+/', '', (string) $this->pagoForm['numero_documento']) ?? '';
+
+        if ($this->dniDeOtraPersonaRegistrada($documento)) {
+            $this->addError('pagoForm.numero_documento', self::MENSAJE_DNI_REGISTRADO);
+
+            return;
+        }
+
+        $this->pagoForm['numero_documento'] = $documento;
+        $this->confirmarPagoAsistente();
+        $this->documentoPagado = $this->pagoValidado ? $documento : '';
+
+        if ($this->pagoValidado) {
+            $this->personaForm['numero_documento'] = $documento;
+        }
+    }
+
+    public function updatedPagoFormSinPago(mixed $valor): void
+    {
+        $this->cambiarTipoPagoAsistente($valor);
+        $this->documentoPagado = '';
+    }
+
+    /**
+     * Sin un pago que respalde el DNI no se muestran datos registrados ni de RENIEC.
+     */
+    public function puedeBuscarDatosPersona(): bool
+    {
+        return ! $this->esPagoSinCosto();
+    }
+
     public function updatedPersonaFormNumeroDocumento(string $valor): void
     {
         $this->personaForm['numero_documento'] = $this->documentoPagado;
@@ -98,6 +156,13 @@ class AsistentePortal extends AsistenteInscripcion
             return;
         }
 
+        if (! $this->puedeBuscarDatosPersona()) {
+            $this->reniecTipoMensaje = 'warning';
+            $this->reniecMensaje = 'En la inscripción sin costo escriba sus datos: la búsqueda no está disponible.';
+
+            return;
+        }
+
         $this->personaForm['numero_documento'] = $this->documentoPagado;
         $this->buscarDatosPersonaAsistente();
     }
@@ -105,6 +170,12 @@ class AsistentePortal extends AsistenteInscripcion
     public function guardarPasoPersonal(): void
     {
         if (! $this->pagoValidado) {
+            return;
+        }
+
+        if ($this->esPagoSinCosto() && $this->dniDeOtraPersonaRegistrada($this->documentoPagado)) {
+            $this->addError('personaForm.numero_documento', self::MENSAJE_DNI_REGISTRADO);
+
             return;
         }
 
@@ -175,6 +246,10 @@ class AsistentePortal extends AsistenteInscripcion
             ? null
             : Inscripcion::query()->with(['proceso', 'sede', 'carrera', 'turno', 'procesoAula.aula'])->find($this->inscripcionRegistradaId);
 
+        $documento = $inscripcion?->obligacionesPago()->with('reglaPago')->get()
+            ->first(fn ($obligacion): bool => $obligacion->reglaPago?->documento_requerido_rpa !== null)
+            ?->reglaPago?->nombreDocumento();
+
         return [
             ...parent::vista(),
             'registrada' => $inscripcion === null ? null : [
@@ -186,6 +261,7 @@ class AsistentePortal extends AsistenteInscripcion
                 'turno' => $inscripcion->turno?->nombre_tur,
                 'aula' => $inscripcion->procesoAula?->aula?->nombre_aul,
                 'documentos' => DocumentoInscripcionController::enlacesPublicos($inscripcion),
+                'documento' => $documento,
             ],
         ];
     }
@@ -193,6 +269,16 @@ class AsistentePortal extends AsistenteInscripcion
     protected function autorizarSubidaFoto(): void
     {
         abort(403);
+    }
+
+    /**
+     * El postulante sube su constancia o resolución escaneada, con un límite de intentos.
+     */
+    protected function autorizarSubidaDocumento(): void
+    {
+        if (! $this->permitirIntento('documento')) {
+            throw ValidationException::withMessages(['documentoBeneficio' => 'Demasiados intentos. Espere un minuto e intente de nuevo.']);
+        }
     }
 
     /**
@@ -206,6 +292,17 @@ class AsistentePortal extends AsistenteInscripcion
     protected function despuesDeRegistrar(?Inscripcion $inscripcion): void
     {
         $this->inscripcionRegistradaId = $inscripcion?->id_ins;
+    }
+
+    /**
+     * Persona ya registrada con ese DNI que no es la que este asistente creó.
+     */
+    private function dniDeOtraPersonaRegistrada(string $documento): bool
+    {
+        return $documento !== '' && Persona::query()
+            ->where('numero_documento_per', $documento)
+            ->when($this->personaId !== null, fn ($query) => $query->whereKeyNot($this->personaId))
+            ->exists();
     }
 
     private function permitirIntento(string $accion): bool

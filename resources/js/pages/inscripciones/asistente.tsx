@@ -3,7 +3,7 @@ import { AsistenteInscripcion } from '@/components/asistente/asistente-inscripci
 import type { DatosAsistente, PreguntaAsistente } from '@/components/asistente/tipos';
 import { inicio } from '@/routes';
 import { asistente as rutaAsistente, index } from '@/routes/inscripciones';
-import { foto } from '@/routes/inscripciones/asistente';
+import { documento, foto } from '@/routes/inscripciones/asistente';
 
 export default function Asistente({ token, asistente, pregunta }: { token: string; asistente: DatosAsistente; pregunta: PreguntaAsistente | null }) {
     return (
@@ -12,6 +12,7 @@ export default function Asistente({ token, asistente, pregunta }: { token: strin
             pregunta={pregunta}
             rutaActualizar={rutaAsistente.url(token)}
             rutaFoto={foto.url(token)}
+            rutaDocumento={documento.url(token)}
             alSalir={() => router.visit(index.url())}
         />
     );

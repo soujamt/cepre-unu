@@ -1,11 +1,14 @@
+import type { Exoneracion } from '@/components/aviso-exonerados';
 import type { Opcion } from '@/types';
 
 export type Formularios = {
     personaForm: Record<string, string | boolean>;
     generalForm: Record<string, string | number>;
     postulacionForm: Record<string, string>;
-    pagoForm: Record<string, string>;
+    pagoForm: Record<string, string | boolean>;
 };
+
+export type OpcionRegla = Opcion & { documento: string | null; concepto: string | null };
 
 export interface DatosAsistente {
     modoPublico: boolean;
@@ -14,6 +17,8 @@ export interface DatosAsistente {
     pagoValidado: boolean;
     tienePagoValidado: boolean;
     personaGuardada: boolean;
+    /** Se pueden traer los datos registrados o de RENIEC (no en el portal sin costo). */
+    puedeBuscarDatos: boolean;
     editandoInscripcion: boolean;
     busquedaPagoRealizada: boolean;
     confirmacionDatos: boolean;
@@ -25,8 +30,20 @@ export interface DatosAsistente {
     proceso: { disponible: boolean; mensaje: string; nombre: string | null; apertura: string | null; cierre: string | null };
     inicioBloqueado: boolean;
     pago: {
-        reglas: (Opcion & { documento: string | null })[];
+        /** Modalidades que se validan con pagos. */
+        reglas: OpcionRegla[];
+        /** Modalidades de S/ 0 con documento (solo el personal). */
+        reglasSinCosto: OpcionRegla[];
+        /** Exoneraciones del proceso, para avisar en el portal que las inscribe el personal. */
+        exoneraciones: Exoneracion[];
+        sinPago: boolean;
         documentoRequerido: string | null;
+        /** "constancia" o "resolución". */
+        nombreDocumento: string | null;
+        /** El personal debe subir el documento escaneado. */
+        pideArchivo: boolean;
+        /** Nombre del documento escaneado ya subido. */
+        archivo: string | null;
         montoMinimo: number | null;
         montoMarcado: number;
         encontrados: { id: number; monto: number; operacion: string | null; fecha: string | null; ubicacion: string | null }[];
@@ -67,6 +84,8 @@ export interface DatosAsistente {
         turno: string | null;
         aula: string | null;
         documentos: { ficha: string; carnet?: string | null };
+        /** "constancia" o "resolución" que el personal debe verificar. */
+        documento: string | null;
     } | null;
 }
 
