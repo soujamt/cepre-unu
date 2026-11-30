@@ -2,7 +2,7 @@
 ## CENTRO PREUNIVERSITARIO - CEPRE UNU
 ### MANUAL DE INSTALACION DEL SISTEMA
 
-**Versión:** 1.4  
+**Versión:** 1.5  
 **Sistema:** CEPRE UNU  
 **Dirigido a:** personal técnico, soporte, desarrollo e implementación  
 **Fecha:** Noviembre 2026
@@ -12,6 +12,8 @@
 > **Cambios en la versión 1.2:** el frontend pasó a Inertia 3 con React 19 y TypeScript (antes Livewire y Flux). Ahora se requiere **Node.js 20.19+ o 22.12+**; los scripts de Windows lo verifican y `iniciar-red-local` recompila los assets cuando el código cambió. Se agregaron la actualización a esta versión (6.16.10) y el despliegue automático en DOM Cloud (15.3).
 
 > **Cambios en la versión 1.3:** sincronización automática de las hojas DATA y PAGOS con el Drive de CEPRE UNU virtual (6.16.11).
+
+> **Cambios en la versión 1.5:** comando `cepre:limpiar-datos` para dejar el sistema listo para el proceso real, con respaldo previo (6.16.13).
 
 > **Cambios en la versión 1.4:** documentos escaneados de exonerados y becas (constancias y resoluciones): carpeta, respaldo, límite de subida de PHP y limpieza diaria (6.16.12). `actualizar-sistema` e `instalar-entorno` cierran los procesos de Node del proyecto antes de reinstalar las dependencias JS y reintentan una vez si `npm ci` falla (6.16.8).
 
@@ -658,6 +660,32 @@ El asistente pide subir escaneada la constancia de parentesco (Parentesco UNU, S
 - **Respaldo:** `actualizar-sistema.bat` respalda la base, pero no estos archivos. Incluya la carpeta `storage\app\private` (fotos y documentos) en la copia de seguridad periódica.
 - **Tamaño:** se aceptan PDF, JPG o PNG de hasta 5 MB. PHP debe permitirlo: `upload_max_filesize` de 6M o más y `post_max_size` de 8M o más. Para verlo: `php -i | findstr /i "upload_max_filesize post_max_size"`. Si es menor (por ejemplo, 2M), súbalo en la configuración de PHP de Herd o en su `php.ini` y reinicie `iniciar-red-local`. Si el límite es bajo, al subir aparece `El documento no se pudo subir: puede pesar más de lo que permite el servidor.`
 - **Limpieza:** los documentos subidos en asistentes que no se terminaron se borran una vez al día. Lo hace `php artisan schedule:work`, que abre `iniciar-red-local` (ver 6.16.11).
+
+### 6.16.13. Limpiar los datos antes del proceso real
+
+Después de las pruebas, el comando `cepre:limpiar-datos` deja el sistema listo para empezar el proceso real.
+
+**Qué borra:** inscripciones (con sus obligaciones, pagos asociados e historial de cambios), pagos del TXT y manuales, importaciones TXT, postulantes, y sus fotos y documentos escaneados. Con `--procesos` borra además los procesos con su oferta, modalidades, aulas por proceso, reglas de pago y códigos de Admisión. Las filas se borran de verdad, así que el código de inscripción del nuevo proceso empieza en 0001.
+
+**Qué conserva:** usuarios, roles y permisos; sedes, carreras, modalidades, turnos, aulas, colegios y conceptos de pago; y la configuración del carnet.
+
+1. Cerrar la ventana de `iniciar-red-local`: nadie debe estar usando el sistema. MySQL sigue encendido.
+2. En una consola, dentro de la carpeta del proyecto:
+
+   ```powershell
+   php artisan cepre:limpiar-datos --procesos
+   ```
+
+   Sin `--procesos` se conservan los procesos y su configuración.
+3. Revisar la tabla con lo que se va a borrar y escribir `BORRAR` para continuar. Cualquier otra respuesta cancela sin tocar nada.
+4. El comando deja todo en `storage\app\private\respaldos\limpieza-AAAAMMDD-HHMMSS\`:
+   - `datos-borrados.sql`: las filas borradas, siempre;
+   - la base completa (`<base>.sql`), si `mysqldump` está en el PATH; si no, pregunta si continuar solo con las filas borradas;
+   - las carpetas `fotos` y `beneficios`, que se mueven ahí en lugar de eliminarse.
+5. Iniciar con `iniciar-red-local.bat` y, con `--procesos`, crear el proceso real en **Configuración académica › Procesos** y configurar su oferta, aulas por proceso y reglas de pago (Parentesco UNU con `N° DE CONSTANCIA`).
+6. Si el comando avisa que el carnet tiene el director ficticio de los datos de prueba, cambiarlo en **Configuración académica › Carnet**. Si se sincronizaba con el Drive, borrar allí las hojas de los procesos anteriores.
+
+Para deshacer la limpieza: importar `datos-borrados.sql` (o la base completa) en MySQL y devolver las carpetas `fotos` y `beneficios` a `storage\app\private`.
 
 ## 7. Verificación de la instalación local
 

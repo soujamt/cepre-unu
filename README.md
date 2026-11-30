@@ -197,6 +197,12 @@ Para cargar (o borrar) postulantes ficticios sobre una base ya configurada:
 php artisan cepre:datos-prueba
 ```
 
+Para dejar el sistema listo para un proceso real (borra inscripciones, pagos, importaciones TXT y postulantes; con `--procesos`, también los procesos con su configuración). Muestra lo que borra, pide escribir `BORRAR` y deja un respaldo en `storage/app/private/respaldos`:
+
+```bash
+php artisan cepre:limpiar-datos --procesos
+```
+
 ## Usuario Inicial
 
 El seeder `InitialAccessSeeder` crea un usuario administrador inicial:
