@@ -135,7 +135,7 @@
                 <td>S/. {{ number_format((float) $pago->monto_ipa, 2) }}</td>
             </tr>
         @empty
-            <tr><td colspan="5">Sin pagos registrados.</td></tr>
+            <tr><td colspan="5">{{ $obligacion?->estado_iop === \App\Enums\EstadoObligacionPago::Exonerado ? 'EXONERADO: NO REQUIERE PAGO.' : 'Sin pagos registrados.' }}</td></tr>
         @endforelse
         <tr>
             <td colspan="3" style="border: 0; border-top: 1.2px solid #222;"></td>

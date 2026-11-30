@@ -2,6 +2,7 @@
 
 use App\Enums\EstadoImportacionBancoDetalle;
 use App\Enums\EstadoInscripcion;
+use App\Enums\EstadoObligacionPago;
 use App\Models\Accion;
 use App\Models\Aula;
 use App\Models\Colegio;
@@ -10,7 +11,9 @@ use App\Models\FotoPostulante;
 use App\Models\IdentidadEtnica;
 use App\Models\ImportacionBancoDetalle;
 use App\Models\Inscripcion;
+use App\Models\InscripcionObligacionPago;
 use App\Models\LenguaNativa;
+use App\Models\ModalidadAdmision;
 use App\Models\Nacionalidad;
 use App\Models\Pais;
 use App\Models\Permiso;
@@ -46,6 +49,7 @@ use Database\Seeders\UbigeoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Inertia\Support\SessionKey;
@@ -133,6 +137,17 @@ function validarPagoEnPortal(string $documento, string $operacion): AsistentePru
 
 function completarPortalHastaRegistrar(AsistentePrueba $componente, Persona $persona): AsistentePrueba
 {
+    return completarPortalDesdeGeneral($componente
+        ->set('personaForm.id_tipo_documento', (string) $persona->id_tipo_documento)
+        ->call('buscarDatosPersona')
+        ->call('irPaso', 3));
+}
+
+/**
+ * Pasos 3 y 4 del portal: colegio y postulación, hasta registrar la inscripción.
+ */
+function completarPortalDesdeGeneral(AsistentePrueba $componente): AsistentePrueba
+{
     $procesoCarrera = ProcesoCarrera::query()
         ->whereHas('proceso', fn ($query) => $query->where('codigo_pro', '2026_1'))
         ->orderBy('id_pca')
@@ -148,9 +163,6 @@ function completarPortalHastaRegistrar(AsistentePrueba $componente, Persona $per
     ]);
 
     return $componente
-        ->set('personaForm.id_tipo_documento', (string) $persona->id_tipo_documento)
-        ->call('buscarDatosPersona')
-        ->call('irPaso', 3)
         ->set('generalForm.anio_graduacion', '2025')
         ->set('generalForm.id_pais_colegio', (string) Pais::query()->whereIn('codigo_pai', ['1', 'PE'])->value('id_pai'))
         ->set('generalForm.id_tipo_colegio', (string) TipoColegio::query()->value('id_tco'))
@@ -161,6 +173,39 @@ function completarPortalHastaRegistrar(AsistentePrueba $componente, Persona $per
         ->set('postulacionForm.id_turno', (string) $turno->id_tur)
         ->set('confirmacionDatos', true)
         ->call('guardarPasoPostulacion');
+}
+
+/**
+ * Paso 2 escrito por el postulante, sin traer datos registrados.
+ */
+function llenarDatosPersonalesPortal(AsistentePrueba $componente): AsistentePrueba
+{
+    $ubigeo = Ubigeo::query()->firstOrFail();
+
+    return $componente->set([
+        'personaForm.apellido_paterno' => 'CHANG',
+        'personaForm.apellido_materno' => 'MERA',
+        'personaForm.nombres' => 'JACKIE FRANK',
+        'personaForm.fecha_nacimiento' => '2008-05-10',
+        'personaForm.sexo' => 'MASCULINO',
+        'personaForm.id_estado_civil' => (string) EstadoCivil::query()->value('id_eci'),
+        'personaForm.id_pais_nacimiento' => (string) Pais::query()->whereIn('codigo_pai', ['1', 'PE'])->value('id_pai'),
+        'personaForm.id_nacionalidad' => (string) Nacionalidad::query()->value('id_nac'),
+        'personaForm.id_ubigeo_nacimiento' => (string) $ubigeo->id_ubi,
+        'personaForm.id_ubigeo_domicilio' => (string) $ubigeo->id_ubi,
+        'personaForm.direccion' => 'JR LOCAL 456',
+        'personaForm.celular' => '987654321',
+        'personaForm.correo_electronico' => 'jackie@test.com',
+        'personaForm.nombre_apoderado' => 'JACKIE CHANG',
+        'personaForm.celular_apoderado' => '976543210',
+        'personaForm.tipo_lengua_materna' => 'CASTELLANO',
+        'personaForm.id_identidad_etnica' => (string) IdentidadEtnica::query()->value('id_iet'),
+    ])->call('guardarPasoPersonal');
+}
+
+function reglaParentescoDelPortal(): ReglaPago
+{
+    return ReglaPago::query()->whereHas('conceptoPago', fn ($query) => $query->where('codigo_cpg', 'PAR_UNU'))->firstOrFail();
 }
 
 test('the portal pages are public', function () {
@@ -377,6 +422,174 @@ test('staff approves an online inscripcion and it becomes active when the paymen
     expect($inscripcion->estado_ins)->toBe(EstadoInscripcion::Activo)
         ->and($inscripcion->enRevision())->toBeFalse()
         ->and($inscripcion->id_usuario_revisor)->toBe($usuario->id_usu);
+});
+
+test('the portal home tells exonerated postulantes to go to the administrative staff', function () {
+    $this->get(route('publico.portal'))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('publico/portal')
+            ->where('exoneraciones', [['concepto' => 'PARENTESCO UNU', 'documento' => 'constancia']]));
+});
+
+test('the portal home shows no exoneration when none is in force', function () {
+    ReglaPago::query()->whereHas('conceptoPago', fn ($query) => $query->where('codigo_cpg', 'PAR_UNU'))->update(['estado_rpa' => 'DESHABILITADO']);
+
+    $this->get(route('publico.portal'))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('exoneraciones', []));
+});
+
+test('a modality without cost cannot be validated with a payment in the portal', function () {
+    pagoLibreDelPortal('46027897', 0, '452');
+
+    $portal = AsistentePrueba::portal(test());
+
+    expect(collect($portal->vista()['pago']['reglas'])->pluck('valor'))->not->toContain((string) reglaParentescoDelPortal()->id_rpa);
+
+    $portal->set('pagoForm.numero_documento', '46027897')
+        ->set('pagoForm.numero_operacion', '452')
+        ->call('buscarPagosPasoPago')
+        ->set('pagoForm.id_regla_pago', (string) reglaParentescoDelPortal()->id_rpa)
+        ->set('pagoForm.numero_documento_beneficio', '020-2026')
+        ->call('confirmarPasoPago')
+        ->assertHasErrors('pagoForm.id_regla_pago')
+        ->assertSet('pagoValidado', false);
+});
+
+test('an exonerated postulante registers online with the scanned constancia and stays in review until staff verifies it', function () {
+    Storage::fake('local');
+
+    $componente = AsistentePrueba::portal(test())
+        ->set('pagoForm.sin_pago', true)
+        ->assertSet('pagoForm.id_regla_pago', (string) reglaParentescoDelPortal()->id_rpa)
+        ->set('pagoForm.numero_documento', '46027890')
+        ->set('pagoForm.numero_documento_beneficio', '020-2026')
+        ->call('confirmarPasoPago')
+        ->assertHasErrors('documentoBeneficio')
+        ->assertSet('pasoActual', 1)
+        ->set('documentoBeneficio', UploadedFile::fake()->create('constancia.pdf', 600, 'application/pdf'))
+        ->assertHasNoErrors()
+        ->call('confirmarPasoPago')
+        ->assertHasNoErrors()
+        ->assertSet('pasoActual', 2)
+        ->assertSet('documentoPagado', '46027890')
+        ->assertSet('personaForm.numero_documento', '46027890');
+
+    expect($componente->vista()['puedeBuscarDatos'])->toBeFalse();
+
+    llenarDatosPersonalesPortal($componente)->assertHasNoErrors()->assertSet('pasoActual', 3);
+    completarPortalDesdeGeneral($componente);
+
+    $inscripcion = Inscripcion::query()->sole();
+    $obligacion = $inscripcion->obligacionesPago()->sole();
+
+    expect($inscripcion->enRevision())->toBeTrue()
+        ->and($inscripcion->estado_ins)->toBe(EstadoInscripcion::Pendiente)
+        ->and($obligacion->estado_iop)->toBe(EstadoObligacionPago::Exonerado)
+        ->and($obligacion->numero_documento_beneficio_iop)->toBe('020-2026')
+        ->and($obligacion->archivo_documento_beneficio_iop)->toBe("beneficios/2026-I/{$inscripcion->codigo_ins}-{$obligacion->id_iop}.pdf")
+        ->and($componente->vista()['registrada']['documento'])->toBe('constancia');
+
+    Storage::disk('local')->assertExists($obligacion->archivo_documento_beneficio_iop);
+
+    $this->actingAs(personalQueRevisa(['inscripcion_indice', 'inscripcion_estado']));
+
+    $this->post(route('inscripciones.aprobar', encode($inscripcion->id_ins)))
+        ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'success', 'message' => "Inscripción {$inscripcion->codigo_ins} aprobada."]);
+
+    expect($inscripcion->refresh()->estado_ins)->toBe(EstadoInscripcion::Activo);
+});
+
+test('the portal does not look up personal data for exonerated postulantes', function () {
+    Storage::fake('local');
+
+    AsistentePrueba::portal(test())
+        ->set('pagoForm.sin_pago', true)
+        ->set('pagoForm.numero_documento', '46027892')
+        ->set('pagoForm.numero_documento_beneficio', '022-2026')
+        ->set('documentoBeneficio', UploadedFile::fake()->create('constancia.pdf', 600, 'application/pdf'))
+        ->call('confirmarPasoPago')
+        ->assertSet('pasoActual', 2)
+        ->call('buscarDatosPersona')
+        ->assertSet('reniecMensaje', 'En la inscripción sin costo escriba sus datos: la búsqueda no está disponible.')
+        ->assertSet('personaForm.nombres', '');
+});
+
+test('an exonerated postulante whose dni is already registered is sent to the administrative staff', function () {
+    personaDelPortal('46027897');
+
+    AsistentePrueba::portal(test())
+        ->set('pagoForm.sin_pago', true)
+        ->set('pagoForm.numero_documento', '46027897')
+        ->set('pagoForm.numero_documento_beneficio', '020-2026')
+        ->call('confirmarPasoPago')
+        ->assertSet('pagoValidado', false)
+        ->assertSet('pasoActual', 1)
+        ->assertDontSee('DELGADO')
+        ->respuesta()
+        ->assertSessionHasErrors(['pagoForm.numero_documento' => 'Su DNI ya está registrado en el CEPRE-UNU. Para inscribirse sin costo, acérquese al personal administrativo con su constancia original.']);
+});
+
+test('the portal does not reveal which inscripcion already used a constancia', function () {
+    $hermano = personaDelPortal('46027898');
+    $procesoCarrera = ProcesoCarrera::query()->orderBy('id_pca')->firstOrFail();
+    $previa = Inscripcion::query()->create([
+        'codigo_ins' => 'PREVIA-0002',
+        'id_persona' => $hermano->id_per,
+        'id_proceso' => $procesoCarrera->id_proceso,
+        'id_sede' => $procesoCarrera->id_sede,
+        'id_modalidad_admision' => ModalidadAdmision::query()->where('codigo_mad', 'ORD')->value('id_mad'),
+        'id_carrera' => $procesoCarrera->id_carrera,
+        'id_turno' => Turno::query()->where('codigo_tur', 'MAN')->value('id_tur'),
+        'fecha_inscripcion_ins' => now(),
+        'estado_ins' => EstadoInscripcion::Activo->value,
+    ]);
+    (new InscripcionObligacionPago([
+        'id_inscripcion' => $previa->id_ins,
+        'id_regla_pago' => reglaParentescoDelPortal()->id_rpa,
+        'monto_total_iop' => 0,
+        'numero_cuotas_iop' => 1,
+        'numero_documento_beneficio_iop' => '020-2026',
+        'estado_iop' => EstadoObligacionPago::Exonerado->value,
+    ]))->forceFill(['monto_pagado_iop' => 0, 'saldo_iop' => 0])->save();
+
+    AsistentePrueba::portal(test())
+        ->set('pagoForm.sin_pago', true)
+        ->set('pagoForm.numero_documento', '46027891')
+        ->set('pagoForm.numero_documento_beneficio', '020-2026')
+        ->call('confirmarPasoPago')
+        ->assertSet('pagoValidado', false)
+        ->respuesta()
+        ->assertSessionHasErrors(['pagoForm.numero_documento_beneficio' => 'Esa constancia ya está registrada para otro postulante. Acérquese al personal administrativo del CEPRE-UNU.']);
+});
+
+test('an online scholarship uploads its scanned resolution before continuing', function () {
+    Storage::fake('local');
+    $persona = personaDelPortal('46027897');
+    pagoLibreDelPortal('46027897', 50, '5050');
+    $beca = ReglaPago::query()->whereHas('conceptoPago', fn ($query) => $query->where('codigo_cpg', 'BECA_ACA'))->firstOrFail();
+
+    $componente = AsistentePrueba::portal(test())
+        ->set('pagoForm.numero_documento', '46027897')
+        ->set('pagoForm.numero_operacion', '5050')
+        ->call('buscarPagosPasoPago')
+        ->set('pagoForm.id_regla_pago', (string) $beca->id_rpa)
+        ->set('pagoForm.numero_documento_beneficio', 'RES-0457-2026')
+        ->call('confirmarPasoPago')
+        ->assertHasErrors('documentoBeneficio')
+        ->set('documentoBeneficio', UploadedFile::fake()->create('resolucion.jpg', 800, 'image/jpeg'))
+        ->call('confirmarPasoPago')
+        ->assertHasNoErrors()
+        ->assertSet('pasoActual', 2);
+
+    completarPortalHastaRegistrar($componente, $persona);
+    $inscripcion = Inscripcion::query()->sole();
+    $obligacion = $inscripcion->obligacionesPago()->sole();
+
+    expect($inscripcion->enRevision())->toBeTrue()
+        ->and($obligacion->archivo_documento_beneficio_iop)->toBe("beneficios/2026-I/{$inscripcion->codigo_ins}-{$obligacion->id_iop}.jpg");
+
+    Storage::disk('local')->assertExists($obligacion->archivo_documento_beneficio_iop);
 });
 
 test('users without estado permiso cannot approve online inscripciones', function () {

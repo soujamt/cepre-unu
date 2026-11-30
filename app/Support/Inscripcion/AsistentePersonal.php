@@ -24,6 +24,11 @@ class AsistentePersonal extends AsistenteInscripcion
         abort_unless(request()->user()?->hasPermisoAccion('inscripcion_crear'), 403);
     }
 
+    protected function autorizarSubidaDocumento(): void
+    {
+        abort_unless(request()->user()?->hasPermisoAccion('inscripcion_crear'), 403);
+    }
+
     protected function despuesDeRegistrar(?Inscripcion $inscripcion): void
     {
         $this->redirect(

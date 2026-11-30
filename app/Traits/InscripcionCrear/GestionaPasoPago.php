@@ -2,7 +2,6 @@
 
 namespace App\Traits\InscripcionCrear;
 
-use App\Enums\EstadoCatalogo;
 use App\Enums\EstadoImportacionBancoDetalle;
 use App\Enums\EstadoObligacionPago;
 use App\Enums\EstadoValidacionPago;
@@ -10,9 +9,13 @@ use App\Models\ImportacionBancoDetalle;
 use App\Models\Inscripcion;
 use App\Models\InscripcionObligacionPago;
 use App\Models\ReglaPago;
+use App\Support\Inscripcion\DocumentoBeneficio;
 use App\Support\InscripcionPagoManager;
 use App\Support\ValidadorVigenciaInscripcion;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -20,6 +23,12 @@ use RuntimeException;
  * sistema anterior. Con DNI + N° de operación se buscan los pagos LIBRES del
  * postulante, se elige la modalidad de pago y se comprueba el mínimo. Los
  * pagos se asocian recién al guardar la postulación (paso 4).
+ *
+ * Las modalidades sin costo (S/ 0, como Parentesco UNU) no necesitan un pago: se elige
+ * "Sin costo" y se ingresa el N° del documento; la obligación queda EXONERADA. Toda
+ * modalidad que pide un documento (constancia o resolución) exige subirlo escaneado,
+ * también en el portal, donde la inscripción queda en revisión hasta que el personal
+ * verifica el original (si no, la anula).
  *
  * Lo usa el componente pages::inscripciones.inscripcion-crear, que declara
  * el estado (formularios y propiedades) sobre el que trabajan estos métodos.
@@ -48,6 +57,28 @@ trait GestionaPasoPago
         $this->pagoValidado = false;
     }
 
+    /**
+     * Cambia entre "Con pago" y "Sin costo". El documento cargado se descarta: una
+     * resolución no sirve como constancia ni al revés.
+     */
+    public function updatedPagoFormSinPago(mixed $valor): void
+    {
+        $sinPago = filter_var($valor, FILTER_VALIDATE_BOOLEAN);
+
+        $this->pagoForm['sin_pago'] = $sinPago;
+        $this->pagoForm['id_regla_pago'] = '';
+        $this->pagoForm['numero_operacion'] = '';
+        $this->pagoForm['numero_documento_beneficio'] = '';
+        $this->descartarDocumentoBeneficio();
+        $this->limpiarBusquedaPago();
+
+        $reglasSinCosto = $this->reglasSinCosto();
+
+        if ($sinPago && $reglasSinCosto->count() === 1) {
+            $this->pagoForm['id_regla_pago'] = (string) $reglasSinCosto->first()->id_rpa;
+        }
+    }
+
     public function updatedPagosSeleccionados(): void
     {
         $this->pagoValidado = false;
@@ -65,16 +96,32 @@ trait GestionaPasoPago
             return new EloquentCollection;
         }
 
-        $hoy = now()->toDateString();
-
         return ReglaPago::query()
             ->with(['conceptoPago', 'modalidadAdmision'])
-            ->where('id_proceso', $proceso->id_pro)
-            ->where('estado_rpa', EstadoCatalogo::Habilitado->value)
-            ->whereDate('vigente_desde_rpa', '<=', $hoy)
-            ->where(fn ($query) => $query->whereNull('vigente_hasta_rpa')->orWhereDate('vigente_hasta_rpa', '>=', $hoy))
+            ->vigentes($proceso)
             ->orderByDesc('monto_total_rpa')
             ->get();
+    }
+
+    /**
+     * Modalidades que se validan con los pagos del postulante (monto mayor a 0).
+     */
+    public function reglasConPago(): EloquentCollection
+    {
+        return $this->reglasPagoDisponibles()->reject(fn (ReglaPago $regla): bool => $regla->esSinCosto())->values();
+    }
+
+    /**
+     * Modalidades sin costo que piden un documento, como Parentesco UNU.
+     */
+    public function reglasSinCosto(): EloquentCollection
+    {
+        return $this->reglasPagoDisponibles()->filter(fn (ReglaPago $regla): bool => $regla->esExoneracion())->values();
+    }
+
+    public function esPagoSinCosto(): bool
+    {
+        return filter_var($this->pagoForm['sin_pago'] ?? false, FILTER_VALIDATE_BOOLEAN);
     }
 
     public function reglaPagoSeleccionada(): ?ReglaPago
@@ -83,9 +130,57 @@ trait GestionaPasoPago
             return null;
         }
 
-        return $this->reglasPagoDisponibles()
+        return ($this->esPagoSinCosto() ? $this->reglasSinCosto() : $this->reglasConPago())
             ->first(fn (ReglaPago $regla): bool => (string) $regla->id_rpa === (string) $this->pagoForm['id_regla_pago']);
     }
+
+    /**
+     * Si la modalidad pide un documento (constancia o resolución), se sube escaneado.
+     */
+    public function pideDocumentoEscaneado(?ReglaPago $reglaPago): bool
+    {
+        return $reglaPago?->documento_requerido_rpa !== null;
+    }
+
+    public function tieneDocumentoBeneficio(): bool
+    {
+        return app(DocumentoBeneficio::class)->existe($this->documentoBeneficio['ruta'] ?? null);
+    }
+
+    /**
+     * Sube el documento escaneado del beneficio (constancia o resolución) en el paso 1.
+     */
+    public function guardarDocumentoBeneficio(?UploadedFile $archivo, DocumentoBeneficio $documentos): void
+    {
+        $this->autorizarSubidaDocumento();
+
+        Validator::make(
+            ['documentoBeneficio' => $archivo],
+            DocumentoBeneficio::reglas('documentoBeneficio'),
+            DocumentoBeneficio::mensajes('documentoBeneficio'),
+        )->validate();
+
+        $reglaPago = $this->reglaPagoSeleccionada();
+
+        if ($reglaPago?->documento_requerido_rpa === null) {
+            $this->addError('documentoBeneficio', 'Primero elija la modalidad de pago que pide el documento.');
+
+            return;
+        }
+
+        $documentos->descartarTemporal($this->documentoBeneficio['ruta'] ?? null);
+        $this->documentoBeneficio = [
+            'ruta' => $documentos->guardarTemporal($archivo),
+            'nombre' => Str::limit($archivo->getClientOriginalName(), 80),
+        ];
+        $this->pagoValidado = false;
+        $this->dispatch('toast', message: Str::ucfirst((string) $reglaPago->nombreDocumento()).' escaneada cargada.', type: 'success');
+    }
+
+    /**
+     * Quién puede subir el documento escaneado desde el asistente.
+     */
+    abstract protected function autorizarSubidaDocumento(): void;
 
     public function detallesPagoEncontrados(): EloquentCollection
     {
@@ -183,6 +278,12 @@ trait GestionaPasoPago
             return;
         }
 
+        if ($this->esPagoSinCosto()) {
+            $this->confirmarPagoSinCosto();
+
+            return;
+        }
+
         $this->validate(
             ['pagoForm.id_regla_pago' => ['required']],
             ['pagoForm.id_regla_pago.required' => 'Seleccione la modalidad de pago.'],
@@ -202,9 +303,7 @@ trait GestionaPasoPago
             return;
         }
 
-        if ($reglaPago->documento_requerido_rpa !== null && blank($this->pagoForm['numero_documento_beneficio'])) {
-            $this->addError('pagoForm.numero_documento_beneficio', "Ingrese el {$reglaPago->documento_requerido_rpa}.");
-
+        if (! $this->documentoBeneficioCompleto($reglaPago)) {
             return;
         }
 
@@ -221,17 +320,108 @@ trait GestionaPasoPago
             return;
         }
 
+        $this->pagoConfirmado('Pago validado. Continúe con los datos del postulante.');
+    }
+
+    /**
+     * Exonerado (S/ 0): basta el DNI, la modalidad sin costo y su documento.
+     */
+    private function confirmarPagoSinCosto(): void
+    {
+        $this->validate([
+            'pagoForm.numero_documento' => ['required', 'regex:/^\d{8,12}$/'],
+            'pagoForm.id_regla_pago' => ['required'],
+        ], [
+            'pagoForm.numero_documento.required' => 'Ingrese el DNI o CE del postulante.',
+            'pagoForm.numero_documento.regex' => 'El documento debe tener entre 8 y 12 dígitos.',
+            'pagoForm.id_regla_pago.required' => 'Seleccione la modalidad sin costo.',
+        ]);
+
+        $reglaPago = $this->reglaPagoSeleccionada();
+
+        if ($reglaPago === null) {
+            $this->addError('pagoForm.id_regla_pago', 'La modalidad sin costo no está vigente para el proceso activo.');
+
+            return;
+        }
+
+        if (! $this->documentoBeneficioCompleto($reglaPago)) {
+            return;
+        }
+
+        $this->pagoConfirmado('Exoneración validada. Continúe con los datos del postulante.');
+    }
+
+    /**
+     * Si la modalidad pide documento: su N°, que la constancia no sea de otro postulante y,
+     * en el asistente del personal, el documento escaneado.
+     */
+    private function documentoBeneficioCompleto(ReglaPago $reglaPago): bool
+    {
+        $documento = $reglaPago->documento_requerido_rpa;
+
+        if ($documento === null) {
+            return true;
+        }
+
+        if (blank($this->pagoForm['numero_documento_beneficio'])) {
+            $this->addError('pagoForm.numero_documento_beneficio', "Ingrese el {$documento}.");
+
+            return false;
+        }
+
+        if (($mensaje = $this->constanciaDeOtroPostulante($reglaPago)) !== null) {
+            $this->addError('pagoForm.numero_documento_beneficio', $mensaje);
+
+            return false;
+        }
+
+        if ($this->pideDocumentoEscaneado($reglaPago) && ! $this->tieneDocumentoBeneficio()) {
+            $this->addError('documentoBeneficio', 'Suba la '.$reglaPago->nombreDocumento().' escaneada (PDF, JPG o PNG).');
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * La constancia de parentesco es personal: si otro postulante ya la usó, se rechaza.
+     */
+    private function constanciaDeOtroPostulante(ReglaPago $reglaPago): ?string
+    {
+        if ($reglaPago->documento_requerido_rpa !== DocumentoBeneficio::CONSTANCIA) {
+            return null;
+        }
+
+        $numero = mb_strtoupper(trim((string) $this->pagoForm['numero_documento_beneficio']), 'UTF-8');
+        $usada = app(DocumentoBeneficio::class)->constanciaUsadaPorOtro($numero, preg_replace('/\D+/', '', (string) $this->pagoForm['numero_documento']));
+
+        if ($usada === null) {
+            return null;
+        }
+
+        return $this->esModoPublico()
+            ? 'Esa constancia ya está registrada para otro postulante. Acérquese al personal administrativo del CEPRE-UNU.'
+            : "La constancia {$numero} ya se usó en la inscripción {$usada->codigo_ins} de otro postulante.";
+    }
+
+    private function pagoConfirmado(string $mensaje): void
+    {
         $this->resetErrorBag();
         $this->pagoValidado = true;
 
         if ($this->personaId === null) {
             $this->personaForm['numero_documento'] = trim($this->pagoForm['numero_documento']);
             $this->preseleccionarTipoDocumento();
-            $this->autocompletarPersonaRegistrada();
+
+            if ($this->puedeBuscarDatosPersona()) {
+                $this->autocompletarPersonaRegistrada();
+            }
         }
 
         $this->pasoActual = 2;
-        $this->dispatch('toast', message: 'Pago validado. Continúe con los datos del postulante.', type: 'success');
+        $this->dispatch('toast', message: $mensaje, type: 'success');
     }
 
     /**
@@ -247,19 +437,27 @@ trait GestionaPasoPago
     }
 
     /**
-     * Crea la obligación de la inscripción y le asocia los pagos marcados en
-     * el paso 1. Se llama dentro de la transacción que guarda la postulación.
+     * Crea la obligación de la inscripción y le asocia los pagos marcados en el paso 1
+     * (o la deja EXONERADA si la modalidad es sin costo), con el documento del beneficio.
+     * Se llama dentro de la transacción que guarda la postulación.
      */
     private function registrarPagosDeInscripcion(Inscripcion $inscripcion): void
     {
+        $sinCosto = $this->esPagoSinCosto();
         $ids = $this->idsPagosSeleccionados();
 
-        if (! $this->pagoValidado || $ids === []) {
+        if (! $this->pagoValidado || (! $sinCosto && $ids === [])) {
             return;
         }
 
         $reglaPago = app(ValidadorVigenciaInscripcion::class)
             ->reglaPagoVigente((int) $this->pagoForm['id_regla_pago'], $inscripcion);
+
+        if ($sinCosto !== $reglaPago->esSinCosto()) {
+            throw new RuntimeException('La modalidad de pago ya no corresponde. Vuelva a validar el pago.');
+        }
+
+        $this->verificarDocumentoBeneficio($reglaPago);
 
         $obligacion = InscripcionObligacionPago::query()->firstOrNew([
             'id_inscripcion' => $inscripcion->id_ins,
@@ -278,6 +476,22 @@ trait GestionaPasoPago
         $obligacion->numero_documento_beneficio_iop = $this->nullableUpper($this->pagoForm['numero_documento_beneficio']);
         $obligacion->save();
 
+        if ($sinCosto) {
+            app(InscripcionPagoManager::class)->exonerar($obligacion);
+        } else {
+            $this->asociarPagosMarcados($obligacion, $reglaPago, $ids);
+        }
+
+        if ($this->pideDocumentoEscaneado($reglaPago)) {
+            app(DocumentoBeneficio::class)->adjuntarTemporal($obligacion, $this->documentoBeneficio['ruta'] ?? null);
+        }
+    }
+
+    /**
+     * @param  list<int>  $ids
+     */
+    private function asociarPagosMarcados(InscripcionObligacionPago $obligacion, ReglaPago $reglaPago, array $ids): void
+    {
         $detalles = ImportacionBancoDetalle::query()
             ->whereIn('id_ibd', $ids)
             ->where('estado_ibd', EstadoImportacionBancoDetalle::Pendiente->value)
@@ -289,15 +503,39 @@ trait GestionaPasoPago
             throw new RuntimeException('Uno de los pagos marcados ya fue usado en otra inscripción. Vuelva a validar el pago.');
         }
 
-        if ($reglaPago->documento_requerido_rpa !== null && blank($this->pagoForm['numero_documento_beneficio'])) {
-            throw new RuntimeException("Falta el {$reglaPago->documento_requerido_rpa}. Vuelva a validar el pago.");
-        }
-
         if (round((float) $detalles->sum('monto_ibd'), 2) < $this->montoMinimoRegla($reglaPago)) {
             throw new RuntimeException('Los pagos marcados no alcanzan el mínimo de la modalidad de pago. Vuelva a validar el pago.');
         }
 
         app(InscripcionPagoManager::class)->asociarDetalles($obligacion, $detalles);
+    }
+
+    /**
+     * Repite al registrar los controles del documento del paso 1.
+     */
+    private function verificarDocumentoBeneficio(ReglaPago $reglaPago): void
+    {
+        if ($reglaPago->documento_requerido_rpa === null) {
+            return;
+        }
+
+        if (blank($this->pagoForm['numero_documento_beneficio'])) {
+            throw new RuntimeException("Falta el {$reglaPago->documento_requerido_rpa}. Vuelva a validar el pago.");
+        }
+
+        if (($mensaje = $this->constanciaDeOtroPostulante($reglaPago)) !== null) {
+            throw new RuntimeException($mensaje);
+        }
+
+        if ($this->pideDocumentoEscaneado($reglaPago) && ! $this->tieneDocumentoBeneficio()) {
+            throw new RuntimeException('Falta la '.$reglaPago->nombreDocumento().' escaneada. Vuelva al paso 1 y súbala.');
+        }
+    }
+
+    private function descartarDocumentoBeneficio(): void
+    {
+        app(DocumentoBeneficio::class)->descartarTemporal($this->documentoBeneficio['ruta'] ?? null);
+        $this->documentoBeneficio = null;
     }
 
     public function descripcionReglaPago(ReglaPago $reglaPago): string
@@ -332,11 +570,12 @@ trait GestionaPasoPago
     }
 
     /**
-     * @return array{id_regla_pago:string,numero_documento:string,numero_operacion:string,numero_documento_beneficio:string}
+     * @return array{sin_pago:bool,id_regla_pago:string,numero_documento:string,numero_operacion:string,numero_documento_beneficio:string}
      */
     private function formularioPagoBase(): array
     {
         return [
+            'sin_pago' => false,
             'id_regla_pago' => '',
             'numero_documento' => '',
             'numero_operacion' => '',

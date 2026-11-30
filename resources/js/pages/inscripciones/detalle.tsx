@@ -1,15 +1,20 @@
-import { router } from '@inertiajs/react';
-import { ArrowLeft, ArrowRight, BadgeCheck, FileText, IdCard, Repeat, ShieldCheck } from '@keyline-icons/react/fill';
+import { router, useForm } from '@inertiajs/react';
+import { ArrowLeft, ArrowRight, BadgeCheck, Eye, FileArrowUp, FileText, IdCard, Repeat, ShieldCheck } from '@keyline-icons/react/fill';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Aviso } from '@/components/aviso';
+import { CampoArchivo, CampoTexto } from '@/components/campo';
 import { Enlace } from '@/components/enlace';
 import { InsigniaEstado } from '@/components/insignia-estado';
 import { Panel } from '@/components/panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { usePermiso } from '@/hooks/use-permiso';
+import { etiquetaEscaneado, PESO_MAXIMO_DOCUMENTO_MB, TIPOS_DOCUMENTO_BENEFICIO } from '@/lib/documento-beneficio';
 import { inicio } from '@/routes';
 import { aprobar, carnet, editar, ficha, index } from '@/routes/inscripciones';
+import { guardar as guardarDocumento } from '@/routes/inscripciones/beneficio';
 import { validar } from '@/routes/pagos';
 
 interface PropsDetalle {
@@ -24,18 +29,12 @@ interface PropsDetalle {
         postulante: string;
         proceso: string | null;
         pago: { estado: string; pagado: number; total: number };
+        /** Alguna modalidad pide documento y no se subió escaneado. */
+        faltaDocumento: boolean;
     };
     persona: Record<'tipoDocumento' | 'documento' | 'correo' | 'celular' | 'telefono' | 'apoderado' | 'celularApoderado' | 'nacimiento' | 'sexo' | 'direccion' | 'ubigeoNacimiento' | 'ubigeoDomicilio', string | null>;
     postulacion: Record<'carrera' | 'sede' | 'modalidad' | 'turno' | 'aula' | 'colegio' | 'tipoColegio' | 'paisColegio', string | null> & { anioGraduacion: number | null };
-    obligaciones: {
-        id: number;
-        concepto: string | null;
-        total: number;
-        pagado: number;
-        saldo: number;
-        estado: string;
-        pagos: { id: number; operacion: string | null; documento: string | null; fecha: string | null; monto: number; estado: string; validador: string | null }[];
-    }[];
+    obligaciones: Obligacion[];
     cambios: {
         id: number;
         fecha: string | null;
@@ -43,6 +42,18 @@ interface PropsDetalle {
         motivo: string;
         cambios: { campo: string; antes: string | null; despues: string | null }[];
     }[];
+}
+
+interface Obligacion {
+    id: number;
+    concepto: string | null;
+    total: number;
+    pagado: number;
+    saldo: number;
+    estado: string;
+    /** Constancia o resolución que sustenta el beneficio, si la modalidad pide una. */
+    documento: { tipo: string; nombre: string; numero: string | null; url: string | null } | null;
+    pagos: { id: number; operacion: string | null; documento: string | null; fecha: string | null; monto: number; estado: string; validador: string | null }[];
 }
 
 const soles = (monto: number): string => `S/ ${monto.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -56,8 +67,73 @@ function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode })
     );
 }
 
+/**
+ * Sube o reemplaza la constancia o resolución escaneada; el N° se puede corregir al subirla.
+ */
+function DialogoDocumento({ inscripcion, obligacion, alCerrar }: { inscripcion: string; obligacion: Obligacion | null; alCerrar: () => void }) {
+    const formulario = useForm<{ numero: string; documento: File | null }>({ numero: '', documento: null });
+    const documento = obligacion?.documento ?? null;
+
+    useEffect(() => {
+        formulario.setData({ numero: documento?.numero ?? '', documento: null });
+        formulario.clearErrors();
+    }, [obligacion?.id]);
+
+    const guardar = (): void => {
+        if (obligacion) {
+            formulario.post(guardarDocumento.url({ inscripcion, obligacion: obligacion.id }), { forceFormData: true, preserveScroll: true, onSuccess: alCerrar });
+        }
+    };
+
+    return (
+        <Dialog open={obligacion !== null} onOpenChange={(abierto) => !abierto && !formulario.processing && alCerrar()}>
+            <DialogContent className="sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>
+                        {documento?.url ? 'Reemplazar' : 'Subir'} {etiquetaEscaneado(documento?.nombre).toLowerCase()}
+                    </DialogTitle>
+                    <DialogDescription>{obligacion?.concepto}. Queda guardada en la inscripción como sustento del beneficio.</DialogDescription>
+                </DialogHeader>
+
+                <div className="grid gap-4">
+                    <CampoTexto
+                        etiqueta={documento?.tipo ?? 'N° del documento'}
+                        autoComplete="off"
+                        value={formulario.data.numero}
+                        onChange={(evento) => formulario.setData('numero', evento.target.value)}
+                        error={formulario.errors.numero}
+                        requerido
+                    />
+                    <CampoArchivo
+                        etiqueta={etiquetaEscaneado(documento?.nombre)}
+                        nombre={formulario.data.documento?.name ?? null}
+                        accept={TIPOS_DOCUMENTO_BENEFICIO}
+                        pesoMaximoMb={PESO_MAXIMO_DOCUMENTO_MB}
+                        alElegir={(archivo) => formulario.setData('documento', archivo)}
+                        error={formulario.errors.documento}
+                        ayuda="PDF, JPG o PNG de hasta 5 MB."
+                        requerido
+                    />
+                </div>
+
+                <DialogFooter>
+                    <Button variant="outline" onClick={alCerrar} disabled={formulario.processing}>
+                        Cancelar
+                    </Button>
+                    <Button onClick={guardar} disabled={formulario.data.documento === null || formulario.processing}>
+                        <FileArrowUp className="size-4.5" />
+                        {formulario.processing ? 'Guardando…' : 'Guardar documento'}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 export default function Detalle({ inscripcion, persona, postulacion, obligaciones, cambios }: PropsDetalle) {
     const puede = usePermiso();
+    const [subiendo, setSubiendo] = useState<Obligacion | null>(null);
+    const puedeSubirDocumento = puede('inscripcion_editar') && inscripcion.estado !== 'ANULADO';
     const conSaldo = inscripcion.pago.estado === 'PENDIENTE' || inscripcion.pago.estado === 'PARCIAL';
     const porcentaje = inscripcion.pago.total === 0 ? 100 : Math.min(100, Math.round((inscripcion.pago.pagado / inscripcion.pago.total) * 100));
 
@@ -119,6 +195,12 @@ export default function Detalle({ inscripcion, persona, postulacion, obligacione
             {inscripcion.estado === 'ANULADO' && inscripcion.motivoAnulacion && (
                 <Aviso tono="peligro" titulo="Inscripción anulada">
                     {inscripcion.motivoAnulacion}
+                </Aviso>
+            )}
+
+            {inscripcion.enRevision && inscripcion.faltaDocumento && (
+                <Aviso tono="aviso" titulo="Falta el documento escaneado del beneficio">
+                    Revise la constancia o resolución del postulante y súbala en el panel Pago antes de aprobar la revisión.
                 </Aviso>
             )}
 
@@ -204,6 +286,32 @@ export default function Detalle({ inscripcion, persona, postulacion, obligacione
                                         </div>
                                         <InsigniaEstado estado={obligacion.estado} />
                                     </div>
+                                    {obligacion.documento && (
+                                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-zinc-50 px-3 py-2 dark:bg-white/[0.03]">
+                                            <span className="min-w-0">
+                                                <span className="block text-xs text-zinc-500 dark:text-zinc-400">{obligacion.documento.tipo}</span>
+                                                <span className="block truncate font-mono text-sm font-medium text-zinc-800 dark:text-zinc-100">{obligacion.documento.numero ?? 'Sin número'}</span>
+                                            </span>
+                                            <span className="flex flex-wrap items-center gap-1.5">
+                                                {obligacion.documento.url ? (
+                                                    <Button variant="outline" size="sm" asChild>
+                                                        <a href={obligacion.documento.url} target="_blank" rel="noopener">
+                                                            <Eye className="size-4" />
+                                                            Ver {obligacion.documento.nombre}
+                                                        </a>
+                                                    </Button>
+                                                ) : (
+                                                    <Badge variant="aviso">Falta {etiquetaEscaneado(obligacion.documento.nombre).toLowerCase()}</Badge>
+                                                )}
+                                                {puedeSubirDocumento && (
+                                                    <Button variant="outline" size="sm" onClick={() => setSubiendo(obligacion)}>
+                                                        <FileArrowUp className="size-4" />
+                                                        {obligacion.documento.url ? 'Reemplazar' : 'Subir'}
+                                                    </Button>
+                                                )}
+                                            </span>
+                                        </div>
+                                    )}
                                     {obligacion.pagos.length > 0 && (
                                         <ul className="divide-y divide-zinc-100 border-t border-zinc-100 text-sm dark:divide-white/[0.05] dark:border-white/[0.05]">
                                             {obligacion.pagos.map((pago) => (
@@ -231,6 +339,8 @@ export default function Detalle({ inscripcion, persona, postulacion, obligacione
                     </Panel>
                 </div>
             </div>
+
+            <DialogoDocumento inscripcion={inscripcion.id} obligacion={subiendo} alCerrar={() => setSubiendo(null)} />
         </div>
     );
 }

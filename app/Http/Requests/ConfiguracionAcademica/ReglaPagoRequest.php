@@ -101,7 +101,11 @@ class ReglaPagoRequest extends FormRequest
             ],
             'numero_maximo_cuotas' => [Rule::excludeIf(! $permiteCuotas), 'required', 'integer', 'min:2'],
             'requiere_pago_completo' => ['boolean'],
-            'documento_requerido' => ['nullable', Rule::in(self::DOCUMENTOS_REQUERIDOS)],
+            'documento_requerido' => [
+                Rule::requiredIf(fn (): bool => is_numeric($this->input('monto_total')) && (float) $this->input('monto_total') <= 0),
+                'nullable',
+                Rule::in(self::DOCUMENTOS_REQUERIDOS),
+            ],
             'vigente_desde' => ['required', 'date', $this->dentroDelProceso('inicial')],
             'vigente_hasta' => ['nullable', 'date', 'after_or_equal:vigente_desde', $this->dentroDelProceso('final')],
         ];
@@ -123,6 +127,7 @@ class ReglaPagoRequest extends FormRequest
             'monto_minimo_primera_cuota.gt' => 'El monto mínimo de la primera cuota debe ser mayor a 0.',
             'numero_maximo_cuotas.required' => 'El número máximo de cuotas es obligatorio.',
             'numero_maximo_cuotas.min' => 'Debe indicar al menos 2 cuotas cuando la regla permite cuotas.',
+            'documento_requerido.required' => 'Una modalidad de S/ 0 debe pedir un documento (constancia o resolución) que sustente la exoneración.',
             'documento_requerido.in' => 'Seleccione un documento válido.',
             'vigente_desde.required' => 'La vigencia desde es obligatoria.',
             'vigente_hasta.after_or_equal' => 'La vigencia final no puede ser menor que la inicial.',

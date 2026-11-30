@@ -60,6 +60,13 @@ class AsistentePrueba
             return $this;
         }
 
+        if ($ruta === 'documentoBeneficio') {
+            $rutaDocumento = $this->modo === 'portal' ? 'publico.inscripcion.documento' : 'inscripciones.asistente.documento';
+            $this->respuesta = $this->prueba->post(route($rutaDocumento, $this->token), ['documento' => $valor]);
+
+            return $this;
+        }
+
         if ($this->asistente()->esEditable($ruta)) {
             $this->respuesta = $this->prueba->post($this->rutaActualizar(), ['cambios' => [['ruta' => $ruta, 'valor' => $valor]]]);
 

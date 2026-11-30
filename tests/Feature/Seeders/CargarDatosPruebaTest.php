@@ -36,7 +36,9 @@ it('loads fictitious applicants in every state of the process', function (): voi
         ->and(inscripcionesDePrueba()->where('estado_ins', EstadoInscripcion::Anulado->value)->count())->toBe(2)
         ->and(inscripcionesDePrueba()->whereHas('obligacionesPago', fn ($query) => $query->where('estado_iop', EstadoObligacionPago::Parcial->value))->count())->toBe(6)
         ->and(ImportacionBancoDetalle::query()->where('numero_documento_ibd', 'like', '7123%')->where('estado_ibd', EstadoImportacionBancoDetalle::Pendiente->value)->count())->toBe(11)
-        ->and(FotoPostulante::query()->where('numero_documento_fot', 'like', '7123%')->count())->toBe(22);
+        ->and(FotoPostulante::query()->where('numero_documento_fot', 'like', '7123%')->count())->toBe(22)
+        ->and(inscripcionesDePrueba()->whereHas('obligacionesPago', fn ($query) => $query->where('estado_iop', EstadoObligacionPago::Exonerado->value)->whereDoesntHave('pagos'))->count())->toBe(1)
+        ->and(Storage::disk('local')->allFiles('beneficios'))->toHaveCount(3);
 
     $this->artisan('cepre:datos-prueba')
         ->expectsOutputToContain('ya están cargados')
@@ -53,5 +55,6 @@ it('removes only the test data when cleaning', function (): void {
         ->and(Persona::withTrashed()->where('numero_documento_per', 'like', '7123%')->count())->toBe(0)
         ->and(ImportacionBancoDetalle::withTrashed()->where('numero_documento_ibd', 'like', '7123%')->count())->toBe(0)
         ->and(Storage::disk('local')->files('fotos'))->toBeEmpty()
+        ->and(Storage::disk('local')->allFiles('beneficios'))->toBeEmpty()
         ->and(Inscripcion::query()->where('codigo_ins', 'like', 'MANUAL-INS-%')->count())->toBe(50);
 });

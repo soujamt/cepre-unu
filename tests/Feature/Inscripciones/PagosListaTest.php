@@ -112,15 +112,15 @@ test('authorized users can register a manual payment from admision', function ()
         ->and($pago->id_importacion_banco)->toBeNull();
 });
 
-test('a zero payment can be registered for parentesco', function () {
+test('a zero payment is rejected because exonerated postulantes do not need one', function () {
     $usuario = Usuario::factory()->create();
     otorgarPermisosPagosLista($usuario, ['pago_indice', 'pago_crear']);
 
     $this->actingAs($usuario)
-        ->post(route('pagos.store'), ['fecha' => now()->toDateString(), 'dni' => '61417851', 'importe' => '0', 'numero_operacion' => '452', 'ubicacion' => 'PARENTESCO UNU'])
-        ->assertSessionHasNoErrors();
+        ->post(route('pagos.store'), ['fecha' => now()->toDateString(), 'dni' => '61417851', 'importe' => '0', 'numero_operacion' => '452', 'ubicacion' => 'ADMISIÓN'])
+        ->assertSessionHasErrors(['importe' => 'El importe debe ser mayor a 0. Los exonerados (Parentesco UNU) no registran un pago: se inscriben como «Sin costo» en el asistente.']);
 
-    expect((float) ImportacionBancoDetalle::query()->sole()->monto_ibd)->toBe(0.0);
+    expect(ImportacionBancoDetalle::query()->count())->toBe(0);
 });
 
 test('the same operation number cannot be repeated for the same dni', function () {

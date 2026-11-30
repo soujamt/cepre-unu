@@ -13,6 +13,7 @@ use App\Http\Controllers\DocumentoInscripcionController;
 use App\Http\Controllers\FotoPostulanteController;
 use App\Http\Controllers\InicioController;
 use App\Http\Controllers\Inscripciones\AsistenteInscripcionController;
+use App\Http\Controllers\Inscripciones\DocumentoBeneficioController;
 use App\Http\Controllers\Inscripciones\FotoController;
 use App\Http\Controllers\Inscripciones\InscripcionController;
 use App\Http\Controllers\Inscripciones\InscripcionDetalleController;
@@ -76,6 +77,9 @@ Route::get('/postulante/inscripcion/{token}', [InscripcionPortalController::clas
 Route::post('/postulante/inscripcion/{token}', [InscripcionPortalController::class, 'actualizar'])
     ->middleware('throttle:120,1')
     ->name('publico.inscripcion.actualizar');
+Route::post('/postulante/inscripcion/{token}/documento', [InscripcionPortalController::class, 'documento'])
+    ->middleware('throttle:20,1')
+    ->name('publico.inscripcion.documento');
 Route::get('/postulante/consulta', [PortalController::class, 'consulta'])->name('publico.consulta');
 Route::post('/postulante/consulta', [PortalController::class, 'buscar'])->name('publico.consulta.buscar');
 
@@ -190,6 +194,10 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('permiso:inscripcion_crear')
         ->name('inscripciones.asistente.foto');
 
+    Route::post('/inscripciones/asistente/{token}/documento', [AsistenteInscripcionController::class, 'documento'])
+        ->middleware('permiso:inscripcion_crear')
+        ->name('inscripciones.asistente.documento');
+
     Route::get('/inscripciones/{inscripcion}/continuar', [AsistenteInscripcionController::class, 'continuar'])
         ->middleware('permiso:inscripcion_crear')
         ->name('inscripciones.continuar');
@@ -233,6 +241,16 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/inscripciones/{inscripcion}/detalle', InscripcionDetalleController::class)
         ->middleware('permiso:inscripcion_indice')
         ->name('inscripciones.detalle');
+
+    Route::get('/inscripciones/{inscripcion}/beneficio/{obligacion}', [DocumentoBeneficioController::class, 'mostrar'])
+        ->middleware('permiso:inscripcion_indice')
+        ->whereNumber('obligacion')
+        ->name('inscripciones.beneficio');
+
+    Route::post('/inscripciones/{inscripcion}/beneficio/{obligacion}', [DocumentoBeneficioController::class, 'guardar'])
+        ->middleware('permiso:inscripcion_editar')
+        ->whereNumber('obligacion')
+        ->name('inscripciones.beneficio.guardar');
 
     Route::get('/inscripciones/{inscripcion}/ficha', [DocumentoInscripcionController::class, 'ficha'])
         ->middleware('permiso:inscripcion_indice')

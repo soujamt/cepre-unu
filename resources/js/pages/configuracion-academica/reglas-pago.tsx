@@ -226,7 +226,7 @@ export default function ReglasPago({ reglas, filtros, procesosFiltro, procesos, 
                             value={datos.monto_total}
                             onChange={(evento) => formulario.setData('monto_total', evento.target.value.replace(/[^\d.]/g, ''))}
                             error={formulario.errors.monto_total}
-                            ayuda="0 si la modalidad es gratuita."
+                            ayuda="0 si es sin costo (exonerados); entonces debe pedir un documento."
                             requerido
                         />
                         <CampoSelect etiqueta="Documento requerido" value={datos.documento_requerido} onChange={(evento) => formulario.setData('documento_requerido', evento.target.value)} error={formulario.errors.documento_requerido}>

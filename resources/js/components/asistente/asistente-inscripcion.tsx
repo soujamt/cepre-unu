@@ -18,6 +18,7 @@ interface PropsAsistente {
     pregunta: PreguntaAsistente | null;
     rutaActualizar: string;
     rutaFoto?: string;
+    rutaDocumento?: string;
     alSalir: () => void;
 }
 
@@ -74,10 +75,11 @@ function Pasos({ asistente, alElegir }: { asistente: DatosAsistente; alElegir: (
 /**
  * Lo que el postulante necesita tener a la mano para inscribirse en línea.
  */
-function TengaALaMano() {
+function TengaALaMano({ exonerados }: { exonerados: boolean }) {
     const requisitos = [
         { icono: IdCard, texto: 'DNI o carné de extranjería del postulante' },
         { icono: Receipt, texto: 'Número de operación del voucher del banco' },
+        ...(exonerados ? [{ icono: FileText, texto: 'Si es exonerado: N° de constancia y la constancia escaneada (PDF o foto)' }] : []),
         { icono: School, texto: 'Colegio de procedencia y año de egreso' },
         { icono: GraduationCap, texto: 'Sede, carrera y turno al que postula' },
     ];
@@ -97,7 +99,7 @@ function TengaALaMano() {
             </ul>
             <p className="mt-4 flex items-start gap-2 rounded-xl bg-zinc-50 p-3 text-xs text-zinc-500 dark:bg-white/[0.03] dark:text-zinc-400">
                 <ShieldCheck className="mt-px size-4 shrink-0 text-green-500" />
-                El CEPRE-UNU revisa cada inscripción en línea antes de activarla.
+                El CEPRE-UNU verifica cada inscripción en línea antes de activarla. Si no se verifica, se anula.
             </p>
         </div>
     );
@@ -114,7 +116,7 @@ function InscripcionRegistrada({ registrada, alSalir }: { registrada: NonNullabl
             </span>
             <div className="space-y-1">
                 <h2 className="text-xl font-semibold text-zinc-900 dark:text-white">Inscripción registrada</h2>
-                <p className="text-sm text-zinc-500 dark:text-zinc-400">El CEPRE-UNU revisará sus datos y su pago. Guarde su código de inscripción.</p>
+                <p className="text-sm text-zinc-500 dark:text-zinc-400">Guarde su código de inscripción.</p>
             </div>
             <div className="mx-auto max-w-md space-y-3 rounded-2xl border border-zinc-200/80 p-5 text-start dark:border-white/[0.08]">
                 <div className="flex items-center justify-between">
@@ -136,6 +138,11 @@ function InscripcionRegistrada({ registrada, alSalir }: { registrada: NonNullabl
                     ))}
                 </dl>
             </div>
+            <Aviso tono="aviso" titulo="Su inscripción está en revisión" className="mx-auto max-w-md text-start">
+                {registrada.documento
+                    ? `Muestre su ${registrada.documento} original al personal administrativo del CEPRE-UNU para verificarla. Si no se verifica, su inscripción será anulada.`
+                    : 'El personal del CEPRE-UNU verificará sus datos y su pago. Si no se verifica, su inscripción será anulada.'}
+            </Aviso>
             <div className="flex flex-wrap justify-center gap-2.5">
                 <Button asChild>
                     <a href={registrada.documentos.ficha} target="_blank" rel="noopener">
@@ -159,8 +166,8 @@ function InscripcionRegistrada({ registrada, alSalir }: { registrada: NonNullabl
     );
 }
 
-export function AsistenteInscripcion({ asistente, pregunta, rutaActualizar, rutaFoto, alSalir }: PropsAsistente) {
-    const control = useAsistente(asistente, rutaActualizar, rutaFoto);
+export function AsistenteInscripcion({ asistente, pregunta, rutaActualizar, rutaFoto, rutaDocumento, alSalir }: PropsAsistente) {
+    const control = useAsistente(asistente, rutaActualizar, rutaFoto, rutaDocumento);
     const confirmar = useConfirmacion();
 
     useEffect(() => {
@@ -197,7 +204,7 @@ export function AsistenteInscripcion({ asistente, pregunta, rutaActualizar, ruta
             <aside className="space-y-4 lg:sticky lg:top-6">
                 <Pasos asistente={asistente} alElegir={(paso) => paso !== asistente.paso && control.accion('irPaso', paso)} />
                 <FichaPostulante asistente={asistente} control={control} />
-                {asistente.modoPublico && asistente.paso < 2 && <TengaALaMano />}
+                {asistente.modoPublico && asistente.paso < 2 && <TengaALaMano exonerados={asistente.pago.exoneraciones.length > 0} />}
             </aside>
 
             <div className="min-w-0 space-y-5">

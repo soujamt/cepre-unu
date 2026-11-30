@@ -9,9 +9,10 @@ use Illuminate\Foundation\Http\FormRequest;
 class PagoManualRequest extends FormRequest
 {
     /**
-     * Cuentas de la UNU donde se registran pagos a mano.
+     * Cuentas de la UNU donde se registran pagos a mano. Parentesco UNU ya no se registra
+     * como pago de S/ 0: se inscribe como "Sin costo" en el asistente, con la constancia.
      */
-    public const UBICACIONES = ['ADMISIÓN', 'POSGRADO', 'PARENTESCO UNU', 'OTRA CUENTA UNU'];
+    public const UBICACIONES = ['ADMISIÓN', 'POSGRADO', 'OTRA CUENTA UNU'];
 
     public function authorize(): bool
     {
@@ -53,7 +54,7 @@ class PagoManualRequest extends FormRequest
             'fecha' => ['required', 'date', 'before_or_equal:today'],
             'dni' => ['required', 'regex:/^\d{8,12}$/'],
             'referencia' => ['nullable', 'string', 'max:255'],
-            'importe' => ['required', 'numeric', 'gte:0'],
+            'importe' => ['required', 'numeric', 'gt:0'],
             'numero_operacion' => [
                 'required',
                 'regex:/^\d{1,30}$/',
@@ -86,7 +87,7 @@ class PagoManualRequest extends FormRequest
             'dni.regex' => 'El DNI debe tener entre 8 y 12 dígitos.',
             'importe.required' => 'El importe es obligatorio.',
             'importe.numeric' => 'Ingrese un importe válido.',
-            'importe.gte' => 'El importe no puede ser negativo.',
+            'importe.gt' => 'El importe debe ser mayor a 0. Los exonerados (Parentesco UNU) no registran un pago: se inscriben como «Sin costo» en el asistente.',
             'numero_operacion.required' => 'El número de operación es obligatorio.',
             'numero_operacion.regex' => 'El número de operación solo admite dígitos.',
             'ubicacion.required' => 'Indique dónde se realizó el pago.',

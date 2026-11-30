@@ -1,5 +1,6 @@
 import { Menu } from '@keyline-icons/react/fill';
 import { Fragment } from 'react';
+import { BotonPortal } from '@/components/boton-portal';
 import { BotonTema } from '@/components/boton-tema';
 import { Enlace } from '@/components/enlace';
 import { MenuUsuarioMovil } from '@/components/menu-usuario';
@@ -54,7 +55,8 @@ export function Migas({ migas }: { migas: Miga[] }) {
 }
 
 /**
- * Barra superior del panel: menú (en celular) y ruta de navegación a la izquierda; tema y usuario a la derecha.
+ * Barra superior del panel: menú (en celular) y ruta de navegación a la izquierda; portal del
+ * postulante, tema y usuario a la derecha.
  */
 export function EncabezadoApp({ migas = [], alAbrirMenu }: { migas?: Miga[]; alAbrirMenu: () => void }) {
     return (
@@ -67,6 +69,7 @@ export function EncabezadoApp({ migas = [], alAbrirMenu }: { migas?: Miga[]; alA
             </div>
 
             <div className="flex items-center gap-1.5">
+                <BotonPortal />
                 <BotonTema />
                 <div className="md:hidden">
                     <MenuUsuarioMovil />

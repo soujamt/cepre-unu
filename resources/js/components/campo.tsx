@@ -1,4 +1,4 @@
-import { ChevronDown, CircleAlert, Eye, EyeOff } from '@keyline-icons/react/fill';
+import { ChevronDown, CircleAlert, Eye, EyeOff, FileCheck, Paperclip } from '@keyline-icons/react/fill';
 import { Select as SelectPrimitive } from 'radix-ui';
 import { Children, Fragment, isValidElement, useId, useState } from 'react';
 import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react';
@@ -125,6 +125,80 @@ export function CampoTexto({ etiqueta, error, ayuda, requerido, className, icono
                     {mostrarClave ? <EyeOff className="size-4.5" /> : <Eye className="size-4.5" />}
                 </button>
             )}
+        </Contenedor>
+    );
+}
+
+type PropsCampoArchivo = PropsCampo & {
+    /** Nombre del archivo ya elegido o subido. */
+    nombre: string | null;
+    accept: string;
+    pesoMaximoMb: number;
+    alElegir: (archivo: File) => void;
+    disabled?: boolean;
+};
+
+/**
+ * Campo para elegir un archivo, del mismo alto que los demás: muestra el archivo elegido y
+ * revisa el peso antes de enviarlo, para no esperar la respuesta del servidor.
+ */
+export function CampoArchivo({ etiqueta, error, ayuda, requerido, className, nombre, accept, pesoMaximoMb, alElegir, disabled }: PropsCampoArchivo) {
+    const idCampo = useId();
+    const [errorPeso, setErrorPeso] = useState<string | null>(null);
+    const mensaje = errorPeso ?? error;
+    const invalido = Boolean(mensaje);
+    const Icono = nombre ? FileCheck : Paperclip;
+
+    return (
+        <Contenedor className={className} mensaje={<Mensaje id={`${idCampo}-mensaje`} error={mensaje ?? undefined} ayuda={ayuda} />}>
+            <label
+                htmlFor={idCampo}
+                className={cn(
+                    claseControl(invalido),
+                    'flex h-12 cursor-pointer items-center gap-3 ps-3.5 pe-2 has-[:focus-visible]:ring-3',
+                    invalido ? 'has-[:focus-visible]:ring-red-500/15' : 'has-[:focus-visible]:border-index-400 has-[:focus-visible]:ring-index-500/15',
+                    disabled && 'cursor-not-allowed opacity-60',
+                )}
+            >
+                <Icono className={cn('size-4.5 shrink-0', nombre ? 'text-green-600 dark:text-green-400' : invalido ? 'text-red-400' : 'text-zinc-400 dark:text-white/60')} />
+                <span className="min-w-0 flex-1 leading-tight">
+                    <span className={cn('flex items-center gap-1 text-[10px]', invalido ? 'text-red-500' : 'text-zinc-500 dark:text-zinc-400')}>
+                        {etiqueta}
+                        {requerido && <span className="text-red-500">*</span>}
+                    </span>
+                    <span className={cn('block truncate text-sm', nombre ? 'text-zinc-700 dark:text-zinc-200' : 'text-zinc-400 dark:text-zinc-500')}>{nombre ?? 'Ningún archivo elegido'}</span>
+                </span>
+                <span className="shrink-0 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 shadow-xs dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200">
+                    {nombre ? 'Cambiar' : 'Elegir archivo'}
+                </span>
+                <input
+                    id={idCampo}
+                    type="file"
+                    accept={accept}
+                    className="sr-only"
+                    disabled={disabled}
+                    aria-required={requerido || undefined}
+                    aria-invalid={invalido || undefined}
+                    aria-describedby={mensaje || ayuda ? `${idCampo}-mensaje` : undefined}
+                    onChange={(evento) => {
+                        const archivo = evento.target.files?.[0];
+                        evento.target.value = '';
+
+                        if (!archivo) {
+                            return;
+                        }
+
+                        if (archivo.size > pesoMaximoMb * 1024 * 1024) {
+                            setErrorPeso(`El archivo no debe pesar más de ${pesoMaximoMb} MB.`);
+
+                            return;
+                        }
+
+                        setErrorPeso(null);
+                        alElegir(archivo);
+                    }}
+                />
+            </label>
         </Contenedor>
     );
 }

@@ -224,6 +224,14 @@ abstract class AsistenteInscripcion
         $this->ejecutandoValidacion(fn () => $this->updatedFotoPostulante());
     }
 
+    /**
+     * Sube el documento escaneado del beneficio (constancia o resolución) en el paso 1.
+     */
+    public function subirDocumentoBeneficio(?UploadedFile $archivo): void
+    {
+        $this->ejecutandoValidacion(fn () => $this->guardarDocumentoBeneficio($archivo, app(DocumentoBeneficio::class)));
+    }
+
     public function errores(): MessageBag
     {
         return $this->errores;
@@ -275,6 +283,12 @@ abstract class AsistenteInscripcion
         $foto = $this->fotoPostulanteActual();
         $modalidad = $this->modalidadPostulacion();
         $sugerida = $this->modalidadSugerida();
+        $opcionRegla = fn (ReglaPago $reglaPago): array => [
+            'valor' => (string) $reglaPago->id_rpa,
+            'nombre' => $this->descripcionReglaPago($reglaPago),
+            'documento' => $reglaPago->documento_requerido_rpa,
+            'concepto' => $reglaPago->conceptoPago?->nombre_cpg,
+        ];
         $catalogo = fn ($modelos, string $id, string $nombre): array => $modelos
             ->map(fn ($modelo): array => ['valor' => (string) $modelo->{$id}, 'nombre' => (string) $modelo->{$nombre}])
             ->values()
@@ -287,6 +301,7 @@ abstract class AsistenteInscripcion
             'pagoValidado' => $this->pagoValidado,
             'tienePagoValidado' => $this->inscripcionId !== null && $this->tienePagoValidadoWizard(),
             'personaGuardada' => $this->personaId !== null,
+            'puedeBuscarDatos' => $this->puedeBuscarDatosPersona(),
             'editandoInscripcion' => $this->inscripcionId !== null,
             'busquedaPagoRealizada' => $this->busquedaPagoRealizada,
             'confirmacionDatos' => $this->confirmacionDatos,
@@ -309,12 +324,14 @@ abstract class AsistenteInscripcion
             ],
             'inicioBloqueado' => $this->inicioInscripcionBloqueado(),
             'pago' => [
-                'reglas' => $this->reglasPagoDisponibles()->map(fn (ReglaPago $reglaPago): array => [
-                    'valor' => (string) $reglaPago->id_rpa,
-                    'nombre' => $this->descripcionReglaPago($reglaPago),
-                    'documento' => $reglaPago->documento_requerido_rpa,
-                ])->values()->all(),
+                'reglas' => $this->reglasConPago()->map($opcionRegla)->values()->all(),
+                'reglasSinCosto' => $this->reglasSinCosto()->map($opcionRegla)->values()->all(),
+                'exoneraciones' => ReglaPago::resumenExoneraciones($this->reglasPagoDisponibles()),
+                'sinPago' => $this->esPagoSinCosto(),
                 'documentoRequerido' => $regla?->documento_requerido_rpa,
+                'nombreDocumento' => $regla?->nombreDocumento(),
+                'pideArchivo' => $this->pideDocumentoEscaneado($regla),
+                'archivo' => $this->tieneDocumentoBeneficio() ? ($this->documentoBeneficio['nombre'] ?? null) : null,
                 'montoMinimo' => $regla === null ? null : (float) $this->montoMinimoRegla($regla),
                 'montoMarcado' => (float) $this->montoPagosSeleccionados(),
                 'encontrados' => $this->detallesPagoEncontrados()->map(fn (ImportacionBancoDetalle $detalle): array => [

@@ -34,10 +34,12 @@ use App\Models\Usuario;
 use App\Support\AsignadorAulaInscripcion;
 use App\Support\CodigosAdmisionProceso;
 use App\Support\GeneradorCodigoInscripcion;
+use App\Support\Inscripcion\DocumentoBeneficio;
 use App\Support\InscripcionPagoManager;
 use App\Support\ProcesadorFotoPostulante;
 use App\Support\ProcesoInscripcionResolver;
 use App\Support\ResolvedorModalidadEgreso;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -196,7 +198,7 @@ class CargarDatosPrueba extends Command
             ];
         }
 
-        $escenarios[23] = ['tipo' => 'activa', 'concepto' => 'PAR_UNU', 'pagos' => [[0, 'PARENTESCO UNU']], 'documento' => 'CONST-RRHH-0153-2026', 'foto' => true];
+        $escenarios[23] = ['tipo' => 'activa', 'concepto' => 'PAR_UNU', 'pagos' => [], 'documento' => 'CONST-RRHH-0153-2026', 'foto' => true];
         $escenarios[24] = ['tipo' => 'activa', 'concepto' => 'BECA_ACA', 'pagos' => [[50, 'ADMISIÓN']], 'documento' => 'RES-0457-2026-UNU-CU', 'foto' => true];
         $escenarios[25] = ['tipo' => 'activa', 'concepto' => 'MEDIA_BECA', 'pagos' => [[250, 'TXT']], 'documento' => 'RES-0460-2026-UNU-CU', 'foto' => false];
         $escenarios[26] = ['tipo' => 'activa', 'concepto' => 'INS_UNA', 'pagos' => [[300, 'TXT'], [200, 'ADMISIÓN']], 'foto' => true];
@@ -399,7 +401,33 @@ class CargarDatosPrueba extends Command
         $obligacion->saldo_iop = $obligacion->monto_total_iop;
         $obligacion->save();
 
-        app(InscripcionPagoManager::class)->asociarDetalles($obligacion, $pagos);
+        if ($regla->esSinCosto()) {
+            app(InscripcionPagoManager::class)->exonerar($obligacion);
+        } else {
+            app(InscripcionPagoManager::class)->asociarDetalles($obligacion, $pagos);
+        }
+
+        if ($regla->documento_requerido_rpa !== null && $documento !== null) {
+            app(DocumentoBeneficio::class)->adjuntarContenido($obligacion, $this->documentoDePrueba($regla, $documento, $inscripcion));
+        }
+    }
+
+    /**
+     * PDF simple que hace de constancia o resolución escaneada, marcado como dato de prueba.
+     */
+    private function documentoDePrueba(ReglaPago $regla, string $numero, Inscripcion $inscripcion): string
+    {
+        $titulo = mb_strtoupper((string) $regla->conceptoPago?->nombre_cpg, 'UTF-8');
+        $postulante = e($inscripcion->nombrePostulante());
+
+        return Pdf::loadHTML(
+            '<div style="font-family: DejaVu Sans, sans-serif; text-align: center; padding-top: 140px;">'
+            .'<h2>'.e($titulo).'</h2>'
+            .'<p>'.e($regla->documento_requerido_rpa).' '.e($numero).'</p>'
+            .'<p>Postulante: '.$postulante.'</p>'
+            .'<p style="margin-top: 60px; color: #b91c1c;">DOCUMENTO DE PRUEBA, SIN VALOR</p>'
+            .'</div>'
+        )->output();
     }
 
     private function crearPago(int $indice, float $monto, string $ubicacion, int $diasAtras): ImportacionBancoDetalle
@@ -585,6 +613,8 @@ class CargarDatosPrueba extends Command
             $idsObligacion = InscripcionObligacionPago::withTrashed()->whereIn('id_inscripcion', $idsInscripcion)->pluck('id_iop');
 
             InscripcionPago::withTrashed()->whereIn('id_inscripcion_obligacion_pago', $idsObligacion)->forceDelete();
+            InscripcionObligacionPago::withTrashed()->whereIn('id_iop', $idsObligacion)->get()
+                ->each(fn (InscripcionObligacionPago $obligacion) => app(DocumentoBeneficio::class)->borrar($obligacion));
             InscripcionObligacionPago::withTrashed()->whereIn('id_iop', $idsObligacion)->forceDelete();
             Inscripcion::withTrashed()->whereIn('id_ins', $idsInscripcion)->forceDelete();
             ImportacionBancoDetalle::withTrashed()->whereIn('numero_documento_ibd', $dnis)->forceDelete();
