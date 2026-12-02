@@ -64,11 +64,11 @@ class ReporteInscripcionController extends Controller
     public function exportar(Request $request): BinaryFileResponse
     {
         $inscripciones = $this->consulta($this->filtros($request))
-            ->with(InscripcionesFormatoCepreExport::RELACIONES)
+            ->with([...InscripcionesFormatoCepreExport::RELACIONES, ...InscripcionesFormatoCepreExport::RELACIONES_AULA])
             ->orderBy('id_ins')
             ->get();
 
-        return Excel::download(new InscripcionesFormatoCepreExport($inscripciones), 'reporte-inscripciones-'.now()->format('Ymd-His').'.xlsx');
+        return Excel::download(new InscripcionesFormatoCepreExport($inscripciones, conAulaYEstado: true), 'reporte-inscripciones-'.now()->format('Ymd-His').'.xlsx');
     }
 
     /**

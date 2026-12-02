@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\EstadoCatalogo;
+use App\Enums\UsoConceptoPago;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -60,6 +61,23 @@ class ReglaPago extends LegacyModel
     }
 
     /**
+     * Reglas de los conceptos de inscripción (las que salen en el asistente), sin las de
+     * cambio de carrera o de turno ni otros pagos.
+     */
+    public function scopeDeInscripcion(Builder $query): void
+    {
+        $query->whereHas('conceptoPago', fn (Builder $concepto) => $concepto->where('uso_cpg', UsoConceptoPago::Inscripcion->value));
+    }
+
+    /**
+     * La regla del concepto sirve para inscribir (no para un cambio ni otro pago).
+     */
+    public function esDeInscripcion(): bool
+    {
+        return ($this->conceptoPago?->uso_cpg ?? UsoConceptoPago::Inscripcion) === UsoConceptoPago::Inscripcion;
+    }
+
+    /**
      * Modalidad de S/ 0, como Parentesco UNU: el postulante queda exonerado, sin pagos.
      */
     public function esSinCosto(): bool
@@ -83,7 +101,7 @@ class ReglaPago extends LegacyModel
      */
     public static function exoneracionesVigentes(Proceso $proceso): array
     {
-        return static::resumenExoneraciones(static::query()->with('conceptoPago')->vigentes($proceso)->get());
+        return static::resumenExoneraciones(static::query()->with('conceptoPago')->vigentes($proceso)->deInscripcion()->get());
     }
 
     /**

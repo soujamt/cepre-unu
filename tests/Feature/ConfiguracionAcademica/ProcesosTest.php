@@ -105,6 +105,38 @@ test('authorized users can register a proceso', function () {
         ->and($proceso->anioExtraordinarioDesde())->toBe(2026);
 });
 
+test('the authorization code of a proceso is stored encrypted and kept when left blank', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosProceso($usuario, ['proceso_indice', 'proceso_editar']);
+
+    $proceso = Proceso::query()->create([
+        'codigo_pro' => '2026_1',
+        'nombre_pro' => '2026-I',
+        'fecha_inicio_pro' => '2026-04-01',
+        'fecha_fin_pro' => '2026-04-30',
+        'estado_pro' => 'HABILITADO',
+    ]);
+    $datos = ['nombre' => '2026-I', 'fecha_inicio' => '2026-04-01', 'fecha_fin' => '2026-04-30'];
+
+    $this->actingAs($usuario)
+        ->put(route('procesos.update', $proceso), [...$datos, 'codigo_autorizacion' => 'BECA2026'])
+        ->assertSessionHasNoErrors();
+
+    $guardado = $proceso->fresh()->codigo_autorizacion_pro;
+
+    expect($guardado)->not->toBe('BECA2026')
+        ->and($proceso->fresh()->codigoAutorizacionValido('BECA2026'))->toBeTrue();
+
+    $this->put(route('procesos.update', $proceso), [...$datos, 'codigo_autorizacion' => ''])->assertSessionHasNoErrors();
+
+    expect($proceso->fresh()->codigo_autorizacion_pro)->toBe($guardado);
+
+    $this->get(route('procesos.index'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('procesos.data.0.tieneCodigoAutorizacion', true)
+            ->missing('procesos.data.0.codigo_autorizacion_pro'));
+});
+
 test('authorized users can update a proceso and a period written with a number is saved in roman numerals', function () {
     $usuario = Usuario::factory()->create();
     otorgarPermisosProceso($usuario, ['proceso_indice', 'proceso_editar']);

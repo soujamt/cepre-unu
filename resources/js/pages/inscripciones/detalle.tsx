@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { usePermiso } from '@/hooks/use-permiso';
 import { etiquetaEscaneado, PESO_MAXIMO_DOCUMENTO_MB, TIPOS_DOCUMENTO_BENEFICIO } from '@/lib/documento-beneficio';
+import { nombreEstadoInscripcion } from '@/lib/estado-inscripcion';
 import { inicio } from '@/routes';
 import { aprobar, carnet, editar, ficha, index } from '@/routes/inscripciones';
 import { guardar as guardarDocumento } from '@/routes/inscripciones/beneficio';
@@ -33,7 +34,7 @@ interface PropsDetalle {
         faltaDocumento: boolean;
     };
     persona: Record<'tipoDocumento' | 'documento' | 'correo' | 'celular' | 'telefono' | 'apoderado' | 'celularApoderado' | 'nacimiento' | 'sexo' | 'direccion' | 'ubigeoNacimiento' | 'ubigeoDomicilio', string | null>;
-    postulacion: Record<'carrera' | 'sede' | 'modalidad' | 'turno' | 'aula' | 'colegio' | 'tipoColegio' | 'paisColegio', string | null> & { anioGraduacion: number | null };
+    postulacion: Record<'carrera' | 'sede' | 'modalidad' | 'turno' | 'aula' | 'enlaceAula' | 'colegio' | 'tipoColegio' | 'paisColegio', string | null> & { anioGraduacion: number | null };
     obligaciones: Obligacion[];
     cambios: {
         id: number;
@@ -145,7 +146,7 @@ export default function Detalle({ inscripcion, persona, postulacion, obligacione
                         <Badge variant="default" className="font-mono text-[13px]">
                             {inscripcion.codigo}
                         </Badge>
-                        <InsigniaEstado estado={inscripcion.estado} />
+                        <InsigniaEstado estado={nombreEstadoInscripcion(inscripcion.estado)} />
                         {inscripcion.enRevision && <Badge variant="aviso">En revisión</Badge>}
                         {inscripcion.origen && <Badge variant="secondary">{inscripcion.origen}</Badge>}
                     </div>
@@ -234,7 +235,14 @@ export default function Detalle({ inscripcion, persona, postulacion, obligacione
                             <Dato etiqueta="Sede">{postulacion.sede}</Dato>
                             <Dato etiqueta="Modalidad">{postulacion.modalidad}</Dato>
                             <Dato etiqueta="Turno">{postulacion.turno}</Dato>
-                            <Dato etiqueta="Aula asignada">{postulacion.aula ?? 'Sin aula asignada'}</Dato>
+                            <Dato etiqueta="Aula asignada">
+                                {postulacion.aula ?? 'Sin aula asignada'}
+                                {postulacion.enlaceAula && (
+                                    <a href={postulacion.enlaceAula} target="_blank" rel="noopener noreferrer" className="text-index-600 dark:text-index-300 block text-xs font-normal hover:underline">
+                                        Enlace de la clase
+                                    </a>
+                                )}
+                            </Dato>
                             <Dato etiqueta="Año de egreso">{postulacion.anioGraduacion}</Dato>
                             <Dato etiqueta="Colegio">{postulacion.colegio}</Dato>
                             <Dato etiqueta="Tipo de colegio">{postulacion.tipoColegio ?? postulacion.paisColegio}</Dato>

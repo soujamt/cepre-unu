@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UsoConceptoPago;
 use App\Models\Accion;
 use App\Models\ConceptoPago;
 use App\Models\ModalidadAdmision;
@@ -362,6 +363,26 @@ test('a free regla de pago must ask for the document that supports the exonerati
         ->assertSessionHasErrors(['documento_requerido' => 'Una modalidad de S/ 0 debe pedir un documento (constancia o resolución) que sustente la exoneración.']);
 
     $this->assertDatabaseMissing('tbl_regla_pago', ['id_proceso' => $contexto['proceso']->id_pro, 'monto_total_rpa' => 0]);
+});
+
+test('a regla for a change of carrera or turno does not ask for a document', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosReglaPago($usuario, ['regla_pago_indice', 'regla_pago_crear']);
+
+    $contexto = crearContextoReglaPago(16, false);
+    $contexto['conceptoPago']->update(['uso_cpg' => UsoConceptoPago::CambioTurno]);
+
+    $this->actingAs($usuario)
+        ->post(route('reglas-pago.store'), [
+            'id_concepto_pago' => (string) $contexto['conceptoPago']->id_cpg,
+            'id_proceso' => (string) $contexto['proceso']->id_pro,
+            'monto_total' => '0',
+            'documento_requerido' => 'N° DE CONSTANCIA',
+            'vigente_desde' => '2026-01-10',
+        ])
+        ->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('tbl_regla_pago', ['id_proceso' => $contexto['proceso']->id_pro, 'monto_total_rpa' => 0, 'documento_requerido_rpa' => null]);
 });
 
 test('a regla de pago in cuotas needs at least two cuotas and a first cuota within the total', function () {

@@ -55,6 +55,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -1435,6 +1436,78 @@ test('a payment that does not exist or is already used cannot start an inscripci
         ->assertSet('busquedaPagoRealizada', false)
         ->call('irPaso', 2)
         ->assertSet('pasoActual', 1);
+
+    Carbon\Carbon::setTestNow();
+});
+
+test('a scholarship without its resolution continues with the process code and stays in review', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
+    sembrarConfiguracionAcademicaParaInscripcion();
+    Carbon\Carbon::setTestNow('2026-04-15 10:00:00');
+
+    Proceso::query()->where('codigo_pro', '2026_1')->update(['codigo_autorizacion_pro' => Hash::make('BECA2026')]);
+    $persona = crearPersonaParaPostulacion('46027806');
+    $beca = crearReglaPagoPrueba('BECA_T', 50, documento: 'N° DE RESOLUCIÓN');
+    crearPagoLibrePrueba('46027806', 50, '5051');
+
+    $this->actingAs($usuario);
+
+    $componente = AsistentePrueba::personal(test())
+        ->set('pagoForm.numero_documento', '46027806')
+        ->set('pagoForm.numero_operacion', '5051')
+        ->call('buscarPagosPasoPago')
+        ->set('pagoForm.id_regla_pago', (string) $beca->id_rpa)
+        ->set('pagoForm.documento_en_tramite', true)
+        ->set('pagoForm.codigo_autorizacion', 'OTRO')
+        ->call('confirmarPasoPago')
+        ->assertHasErrors('pagoForm.codigo_autorizacion')
+        ->assertSet('pasoActual', 1)
+        ->set('pagoForm.codigo_autorizacion', 'BECA2026')
+        ->call('confirmarPasoPago')
+        ->assertHasNoErrors()
+        ->assertSet('pasoActual', 2)
+        ->assertSet('pagoForm.codigo_autorizacion', '');
+
+    completarInscripcionDePrueba($componente, $persona)->assertRedirect(route('inscripciones.index'));
+
+    $inscripcion = Inscripcion::query()->sole();
+    $obligacion = InscripcionObligacionPago::query()->sole();
+
+    expect($inscripcion->estado_ins)->toBe(EstadoInscripcion::Pendiente)
+        ->and($inscripcion->enRevision())->toBeTrue()
+        ->and($obligacion->estado_iop)->toBe(EstadoObligacionPago::Pagado)
+        ->and($obligacion->numero_documento_beneficio_iop)->toBeNull()
+        ->and($obligacion->archivo_documento_beneficio_iop)->toBeNull()
+        ->and($obligacion->faltaDocumentoBeneficio())->toBeTrue();
+
+    Carbon\Carbon::setTestNow();
+});
+
+test('without a process code a scholarship cannot skip its resolution', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
+    sembrarConfiguracionAcademicaParaInscripcion();
+    Carbon\Carbon::setTestNow('2026-04-15 10:00:00');
+
+    $beca = crearReglaPagoPrueba('BECA_T', 50, documento: 'N° DE RESOLUCIÓN');
+    crearPagoLibrePrueba('46027807', 50, '5052');
+
+    $this->actingAs($usuario);
+
+    $componente = AsistentePrueba::personal(test())
+        ->set('pagoForm.numero_documento', '46027807')
+        ->set('pagoForm.numero_operacion', '5052')
+        ->call('buscarPagosPasoPago')
+        ->set('pagoForm.id_regla_pago', (string) $beca->id_rpa);
+
+    expect($componente->vista()['pago']['puedeDocumentoEnTramite'])->toBeFalse();
+
+    $componente->set('pagoForm.documento_en_tramite', true)
+        ->set('pagoForm.codigo_autorizacion', 'CUALQUIERA')
+        ->call('confirmarPasoPago')
+        ->assertHasErrors('pagoForm.codigo_autorizacion')
+        ->assertSet('pagoValidado', false);
 
     Carbon\Carbon::setTestNow();
 });

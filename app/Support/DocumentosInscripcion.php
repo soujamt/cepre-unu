@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\EstadoInscripcion;
 use App\Enums\EstadoValidacionPago;
 use App\Models\FotoPostulante;
 use App\Models\Inscripcion;
@@ -43,23 +44,30 @@ class DocumentosInscripcion
         'obligacionesPago.pagos.importacionBancoDetalle',
     ];
 
+    /**
+     * Ficha de matrícula; si la inscripción está activa, el carnet va en la segunda hoja.
+     */
     public function ficha(Inscripcion $inscripcion): DocumentoPdf
     {
         $inscripcion->loadMissing(self::RELACIONES);
-        $obligacion = $inscripcion->obligacionesPago->sortByDesc('id_iop')->first();
-        $pagos = $inscripcion->obligacionesPago
-            ->flatMap->pagos
+        $obligacion = $inscripcion->obligacionInscripcion();
+        // Solo los pagos de la inscripción: los de un cambio de carrera o de turno no van en la ficha.
+        $pagos = collect($obligacion?->pagos ?? [])
             ->filter(fn (InscripcionPago $pago): bool => $pago->estado_validacion_ipa === EstadoValidacionPago::Verificado)
             ->sortBy('numero_cuota_ipa')
             ->values();
 
+        $activa = $inscripcion->estado_ins === EstadoInscripcion::Activo;
+
         return Pdf::loadView('pdf.ficha-matricula', [
+            ...($activa ? $this->datosFirma() : []),
             'inscripcion' => $inscripcion,
             'persona' => $inscripcion->persona,
             'obligacion' => $obligacion,
             'pagos' => $pagos,
             'foto' => FotoPostulante::deDocumento($inscripcion->persona?->numero_documento_per)?->comoDataUri(),
             'logo' => $this->logo(),
+            'carnet' => $activa ? $this->datosCarnet($inscripcion) : null,
         ])->setPaper('a4');
     }
 
@@ -148,7 +156,10 @@ class DocumentosInscripcion
         };
     }
 
-    private function logo(): ?string
+    /**
+     * Logo de la UNU en base64 para los PDF.
+     */
+    public function logo(): ?string
     {
         $ruta = public_path('assets/media/logo_unu.png');
 

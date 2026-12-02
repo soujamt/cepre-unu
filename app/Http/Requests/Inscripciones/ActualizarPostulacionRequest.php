@@ -9,7 +9,8 @@ use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * Cambio de sede, carrera o turno de una inscripción, con el motivo obligatorio.
- * Las opciones se validan contra la oferta del proceso de la propia inscripción.
+ * Las opciones se validan contra la oferta del proceso de la propia inscripción; los
+ * pagos del cambio de carrera y de turno los valida CambioPostulacion al aplicar.
  */
 class ActualizarPostulacionRequest extends FormRequest
 {
@@ -45,6 +46,8 @@ class ActualizarPostulacionRequest extends FormRequest
                 }
             }],
             'motivo' => ['required', 'string', 'min:10', 'max:500'],
+            'pago_carrera' => ['nullable', 'integer'],
+            'pago_turno' => ['nullable', 'integer'],
         ];
     }
 

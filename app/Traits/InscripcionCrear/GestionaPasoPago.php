@@ -37,7 +37,7 @@ trait GestionaPasoPago
 {
     private function cargarPagoExistente(Inscripcion $inscripcion): void
     {
-        $obligacion = $inscripcion->obligacionesPago->sortByDesc('id_iop')->first();
+        $obligacion = $inscripcion->obligacionInscripcion();
 
         $this->pagoForm = array_merge($this->formularioPagoBase(), [
             'id_regla_pago' => (string) ($obligacion?->id_regla_pago ?? ''),
@@ -55,6 +55,35 @@ trait GestionaPasoPago
     public function updatedPagoFormIdReglaPago(): void
     {
         $this->pagoValidado = false;
+        $this->documentoAutorizado = false;
+    }
+
+    public function updatedPagoFormDocumentoEnTramite(): void
+    {
+        $this->pagoValidado = false;
+        $this->documentoAutorizado = false;
+        $this->pagoForm['codigo_autorizacion'] = '';
+    }
+
+    public function documentoEnTramite(): bool
+    {
+        return filter_var($this->pagoForm['documento_en_tramite'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /**
+     * Se puede continuar sin el documento si la modalidad lo pide y el proceso tiene código.
+     */
+    public function puedeDocumentoEnTramite(?ReglaPago $reglaPago): bool
+    {
+        return $reglaPago?->documento_requerido_rpa !== null && (bool) $this->procesoPostulacionActivo()?->tieneCodigoAutorizacion();
+    }
+
+    /**
+     * Límite de intentos del código; el portal lo restringe.
+     */
+    protected function permitirIntentoCodigo(): bool
+    {
+        return true;
     }
 
     /**
@@ -99,6 +128,7 @@ trait GestionaPasoPago
         return ReglaPago::query()
             ->with(['conceptoPago', 'modalidadAdmision'])
             ->vigentes($proceso)
+            ->deInscripcion()
             ->orderByDesc('monto_total_rpa')
             ->get();
     }
@@ -364,6 +394,10 @@ trait GestionaPasoPago
             return true;
         }
 
+        if ($this->documentoEnTramite()) {
+            return $this->autorizarDocumentoEnTramite($reglaPago);
+        }
+
         if (blank($this->pagoForm['numero_documento_beneficio'])) {
             $this->addError('pagoForm.numero_documento_beneficio', "Ingrese el {$documento}.");
 
@@ -381,6 +415,41 @@ trait GestionaPasoPago
 
             return false;
         }
+
+        return true;
+    }
+
+    /**
+     * Documento aún no emitido: el responsable de la matrícula escribe el código del proceso.
+     * El código no se guarda; la inscripción quedará en revisión hasta validar el documento.
+     */
+    private function autorizarDocumentoEnTramite(ReglaPago $reglaPago): bool
+    {
+        $proceso = $this->procesoPostulacionActivo();
+        $codigo = (string) ($this->pagoForm['codigo_autorizacion'] ?? '');
+        $this->pagoForm['codigo_autorizacion'] = '';
+
+        if (! $this->puedeDocumentoEnTramite($reglaPago)) {
+            $this->addError('pagoForm.codigo_autorizacion', 'El proceso no tiene código de autorización: ingrese el '.$reglaPago->documento_requerido_rpa.'.');
+
+            return false;
+        }
+
+        if (! $this->permitirIntentoCodigo()) {
+            $this->addError('pagoForm.codigo_autorizacion', 'Demasiados intentos. Espere un minuto e intente de nuevo.');
+
+            return false;
+        }
+
+        if (blank($codigo) || ! $proceso->codigoAutorizacionValido($codigo)) {
+            $this->documentoAutorizado = false;
+            $this->addError('pagoForm.codigo_autorizacion', 'El código de autorización no es correcto. Lo da el responsable de la matrícula.');
+
+            return false;
+        }
+
+        $this->documentoAutorizado = true;
+        $this->pagoForm['numero_documento_beneficio'] = '';
 
         return true;
     }
@@ -459,6 +528,11 @@ trait GestionaPasoPago
 
         $this->verificarDocumentoBeneficio($reglaPago);
 
+        // Sin el documento emitido, la inscripción espera en revisión aunque el pago alcance.
+        if ($reglaPago->documento_requerido_rpa !== null && $this->documentoPendienteAutorizado()) {
+            $inscripcion->update(['requiere_revision_ins' => true]);
+        }
+
         $obligacion = InscripcionObligacionPago::query()->firstOrNew([
             'id_inscripcion' => $inscripcion->id_ins,
             'id_regla_pago' => $reglaPago->id_rpa,
@@ -482,9 +556,14 @@ trait GestionaPasoPago
             $this->asociarPagosMarcados($obligacion, $reglaPago, $ids);
         }
 
-        if ($this->pideDocumentoEscaneado($reglaPago)) {
+        if ($this->pideDocumentoEscaneado($reglaPago) && ! $this->documentoPendienteAutorizado()) {
             app(DocumentoBeneficio::class)->adjuntarTemporal($obligacion, $this->documentoBeneficio['ruta'] ?? null);
         }
+    }
+
+    private function documentoPendienteAutorizado(): bool
+    {
+        return $this->documentoEnTramite() && $this->documentoAutorizado;
     }
 
     /**
@@ -515,7 +594,7 @@ trait GestionaPasoPago
      */
     private function verificarDocumentoBeneficio(ReglaPago $reglaPago): void
     {
-        if ($reglaPago->documento_requerido_rpa === null) {
+        if ($reglaPago->documento_requerido_rpa === null || $this->documentoPendienteAutorizado()) {
             return;
         }
 
@@ -570,12 +649,14 @@ trait GestionaPasoPago
     }
 
     /**
-     * @return array{sin_pago:bool,id_regla_pago:string,numero_documento:string,numero_operacion:string,numero_documento_beneficio:string}
+     * @return array{sin_pago:bool,documento_en_tramite:bool,codigo_autorizacion:string,id_regla_pago:string,numero_documento:string,numero_operacion:string,numero_documento_beneficio:string}
      */
     private function formularioPagoBase(): array
     {
         return [
             'sin_pago' => false,
+            'documento_en_tramite' => false,
+            'codigo_autorizacion' => '',
             'id_regla_pago' => '',
             'numero_documento' => '',
             'numero_operacion' => '',
@@ -589,6 +670,7 @@ trait GestionaPasoPago
         $this->pagosSeleccionados = [];
         $this->busquedaPagoRealizada = false;
         $this->pagoValidado = false;
+        $this->documentoAutorizado = false;
         unset($this->detallesPagoEncontrados, $this->montoPagosSeleccionados);
     }
 }

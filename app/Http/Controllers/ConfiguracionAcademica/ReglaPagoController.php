@@ -94,7 +94,7 @@ class ReglaPagoController extends CatalogoController
                 ->where('estado_cpg', EstadoCatalogo::Habilitado->value)
                 ->orderBy('nombre_cpg')
                 ->get()
-                ->map(fn (ConceptoPago $concepto): array => ['valor' => (string) $concepto->id_cpg, 'nombre' => $concepto->nombre_cpg, 'permiteCuotas' => (bool) $concepto->permite_cuotas_cpg]),
+                ->map(fn (ConceptoPago $concepto): array => ['valor' => (string) $concepto->id_cpg, 'nombre' => $concepto->nombre_cpg, 'permiteCuotas' => (bool) $concepto->permite_cuotas_cpg, 'uso' => $concepto->uso_cpg->value]),
             'modalidades' => ModalidadAdmision::query()
                 ->where('estado_mad', EstadoCatalogo::Habilitado->value)
                 ->orderBy('nombre_mad')

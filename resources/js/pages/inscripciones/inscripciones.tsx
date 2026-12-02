@@ -38,6 +38,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { usePermiso } from '@/hooks/use-permiso';
+import { etiquetasFiltroInscripcion, nombreEstadoInscripcion } from '@/lib/estado-inscripcion';
 import { cn } from '@/lib/utils';
 import { inicio } from '@/routes';
 import { anular, aprobar, aula, aulas as aulasDisponibles, carnet, carnets, crear, continuar, detalle, drive as sincronizarDrive, editar, exportar, ficha, index } from '@/routes/inscripciones';
@@ -294,8 +295,8 @@ export default function Inscripciones({ inscripciones, filtros, resumen, totalEn
     return (
         <div className="space-y-6">
             <Resumen>
-                <ResumenItem etiqueta="Total" valor={resumen.total} icono={Users} tono="info" detalle={`${resumen.pendientes} pendientes`} />
-                <ResumenItem etiqueta="Activas" valor={resumen.activas} icono={CircleCheck} tono="exito" detalle="Con pago validado" />
+                <ResumenItem etiqueta="Total" valor={resumen.total} icono={Users} tono="info" detalle={`${resumen.pendientes} no aptos`} />
+                <ResumenItem etiqueta="Aptos" valor={resumen.activas} icono={CircleCheck} tono="exito" detalle="Con pago validado" />
                 <ResumenItem etiqueta="Pago pendiente" valor={resumen.pagoPendiente} icono={CircleDollarSign} tono={resumen.pagoPendiente > 0 ? 'aviso' : 'exito'} detalle="Con saldo por cobrar" />
                 <ResumenItem etiqueta="Anuladas" valor={resumen.anuladas} icono={CircleX} tono={resumen.anuladas > 0 ? 'peligro' : 'neutro'} detalle="Fuera del flujo activo" />
             </Resumen>
@@ -338,7 +339,7 @@ export default function Inscripciones({ inscripciones, filtros, resumen, totalEn
                             resaltar={false}
                             className="sm:w-44"
                         />
-                        <FiltroEstado seleccionados={filtro.estado} alCambiar={(estado) => cambiarFiltro({ estado }, true)} valores={['PENDIENTE', 'ACTIVO', 'ANULADO']} />
+                        <FiltroEstado seleccionados={filtro.estado} alCambiar={(estado) => cambiarFiltro({ estado }, true)} valores={['PENDIENTE', 'ACTIVO', 'ANULADO']} etiquetas={etiquetasFiltroInscripcion} />
                         <Popover>
                             <PopoverTrigger className={claseBotonFiltro(secundariosActivos > 0)}>
                                 <SlidersHorizontal className={cn('size-4', secundariosActivos > 0 ? 'text-index-500' : 'text-zinc-400')} />
@@ -459,7 +460,7 @@ export default function Inscripciones({ inscripciones, filtros, resumen, totalEn
                         titulo: 'Estado',
                         celda: (inscripcion) => (
                             <span className="flex flex-col items-start gap-1">
-                                <InsigniaEstado estado={inscripcion.estado} />
+                                <InsigniaEstado estado={nombreEstadoInscripcion(inscripcion.estado)} />
                                 {inscripcion.enRevision && <Badge variant="aviso">En revisión</Badge>}
                             </span>
                         ),

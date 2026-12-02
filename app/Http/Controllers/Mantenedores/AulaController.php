@@ -27,8 +27,10 @@ class AulaController extends CatalogoController
             ->through(fn (Aula $aula): array => [
                 'id' => $aula->id_aul,
                 'nombre' => $aula->nombre_aul,
-                'piso' => $aula->piso_aul->value,
-                'lugar' => $aula->lugar_aul->value,
+                'piso' => $aula->piso_aul?->value,
+                'lugar' => $aula->lugar_aul?->value,
+                'virtual' => $aula->virtual_aul,
+                'enlace' => $aula->enlace_aul,
                 'orden' => $aula->orden_aul,
                 'uso' => $aula->proceso_aulas_count,
                 'estado' => $aula->estado_aul->value,
@@ -72,14 +74,18 @@ class AulaController extends CatalogoController
     }
 
     /**
-     * @return array{nombre_aul: string, piso_aul: string, lugar_aul: string, orden_aul: int}
+     * @return array{nombre_aul: string, piso_aul: ?string, lugar_aul: ?string, virtual_aul: bool, enlace_aul: ?string, orden_aul: int}
      */
     private function datos(AulaRequest $request): array
     {
+        $virtual = (bool) $request->validated('virtual');
+
         return [
             'nombre_aul' => $request->validated('nombre'),
-            'piso_aul' => $request->validated('piso'),
-            'lugar_aul' => $request->validated('lugar'),
+            'piso_aul' => $virtual ? null : $request->validated('piso'),
+            'lugar_aul' => $virtual ? null : $request->validated('lugar'),
+            'virtual_aul' => $virtual,
+            'enlace_aul' => $virtual ? $request->validated('enlace') : null,
             'orden_aul' => (int) $request->validated('orden'),
         ];
     }

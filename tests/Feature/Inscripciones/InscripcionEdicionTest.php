@@ -1,9 +1,15 @@
 <?php
 
+use App\Enums\EstadoImportacionBancoDetalle;
+use App\Enums\EstadoInscripcion;
+use App\Enums\EstadoObligacionPago;
+use App\Enums\UsoConceptoPago;
 use App\Models\Accion;
 use App\Models\Aula;
 use App\Models\Carrera;
+use App\Models\ConceptoPago;
 use App\Models\EstadoCivil;
+use App\Models\ImportacionBancoDetalle;
 use App\Models\Inscripcion;
 use App\Models\ModalidadAdmision;
 use App\Models\Nacionalidad;
@@ -14,6 +20,7 @@ use App\Models\Persona;
 use App\Models\Proceso;
 use App\Models\ProcesoAula;
 use App\Models\ProcesoCarrera;
+use App\Models\ReglaPago;
 use App\Models\Rol;
 use App\Models\Sede;
 use App\Models\TipoDocumento;
@@ -107,6 +114,39 @@ function contextoEdicion(string $estado = 'ACTIVO'): array
 }
 
 /**
+ * Regla de pago de un cambio (carrera o turno) en el proceso del contexto; por defecto
+ * vigente desde ayer hasta dentro de diez días.
+ *
+ * @param  array<string, mixed>  $contexto
+ */
+function reglaDeCambioPrueba(array $contexto, UsoConceptoPago $uso, float $monto = 30, ?string $desde = null, ?string $hasta = null): ReglaPago
+{
+    $concepto = ConceptoPago::query()->firstOrCreate(
+        ['codigo_cpg' => $uso->value],
+        ['nombre_cpg' => mb_strtoupper($uso->getNombre(), 'UTF-8'), 'uso_cpg' => $uso->value, 'permite_cuotas_cpg' => false, 'estado_cpg' => 'HABILITADO'],
+    );
+
+    return ReglaPago::query()->create([
+        'id_concepto_pago' => $concepto->id_cpg,
+        'id_proceso' => $contexto['proceso']->id_pro,
+        'monto_total_rpa' => $monto,
+        'permite_cuotas_rpa' => false,
+        'requiere_pago_completo_rpa' => true,
+        'vigente_desde_rpa' => $desde ?? now()->subDay()->toDateString(),
+        'vigente_hasta_rpa' => $hasta ?? now()->addDays(10)->toDateString(),
+        'estado_rpa' => 'HABILITADO',
+    ]);
+}
+
+function pagoLibreEdicion(float $monto, string $operacion, string $dni = '74500001', EstadoImportacionBancoDetalle $estado = EstadoImportacionBancoDetalle::Pendiente): ImportacionBancoDetalle
+{
+    return ImportacionBancoDetalle::query()->create([
+        'origen_ibd' => 'MANUAL', 'numero_documento_ibd' => $dni, 'numero_operacion_raw_ibd' => $operacion, 'numero_operacion_visible_ibd' => $operacion,
+        'numero_operacion_ibd' => $operacion, 'fecha_pago_ibd' => now()->toDateString(), 'monto_ibd' => $monto, 'ubicacion_ibd' => 'RECAUDACIÓN BBVA', 'estado_ibd' => $estado,
+    ]);
+}
+
+/**
  * @param  array<string, mixed>  $contexto
  * @return array{sede: int, carrera: int, turno: int, motivo: string}
  */
@@ -135,6 +175,9 @@ test('users without inscripcion editar permiso cannot edit a postulacion', funct
 
 test('the edit page offers the careers enabled for the sede and modalidad of the inscripcion and the turnos with their free seats', function () {
     $contexto = contextoEdicion();
+    $regla = reglaDeCambioPrueba($contexto, UsoConceptoPago::CambioTurno, 30);
+    $pago = pagoLibreEdicion(30, '123456');
+    pagoLibreEdicion(30, '654321', '70000009');
 
     $this->actingAs($contexto['usuario'])
         ->get(route('inscripciones.editar', encode($contexto['inscripcion']->id_ins)))
@@ -155,7 +198,12 @@ test('the edit page offers the careers enabled for the sede and modalidad of the
             ->where('turnos', [
                 ['valor' => (string) $contexto['manana']->id_tur, 'nombre' => 'MAÑANA', 'libres' => 40],
                 ['valor' => (string) $contexto['tarde']->id_tur, 'nombre' => 'TARDE', 'libres' => 1],
-            ]));
+            ])
+            ->where('requisitos.carrera', ['disponible' => false, 'concepto' => null, 'monto' => null, 'hasta' => null])
+            ->where('requisitos.turno', ['disponible' => true, 'concepto' => 'CAMBIO DE TURNO', 'monto' => 30, 'hasta' => $regla->vigente_hasta_rpa->format('d/m/Y')])
+            ->has('pagosLibres', 1)
+            ->where('pagosLibres.0.id', $pago->id_ibd)
+            ->where('pagosLibres.0.operacion', '123456'));
 });
 
 test('an annulled inscripcion cannot be edited', function () {
@@ -165,11 +213,11 @@ test('an annulled inscripcion cannot be edited', function () {
     $this->actingAs($contexto['usuario'])
         ->get(route('inscripciones.editar', $id))
         ->assertRedirect(route('inscripciones.detalle', $id))
-        ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'warning', 'message' => 'Solo se pueden editar inscripciones activas o pendientes.']);
+        ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'warning', 'message' => 'Solo se pueden editar inscripciones que no estén anuladas.']);
 
     $this->actingAs($contexto['usuario'])
         ->put(route('inscripciones.postulacion', $id), cambioPostulacion($contexto, ['turno' => $contexto['tarde']->id_tur]))
-        ->assertSessionHasErrors(['cambios' => 'Solo se pueden editar inscripciones activas o pendientes.']);
+        ->assertSessionHasErrors(['cambios' => 'Solo se pueden editar inscripciones que no estén anuladas.']);
 
     expect($contexto['inscripcion']->fresh()->id_turno)->toBe($contexto['manana']->id_tur);
 });
@@ -213,12 +261,14 @@ test('saving without changes is rejected', function () {
     expect($contexto['inscripcion']->cambios()->count())->toBe(0);
 });
 
-test('changing the turno moves the student to a classroom of the new turno and records the change', function () {
+test('changing the turno with its payment moves the student to a classroom of the new turno and records the change', function () {
     $contexto = contextoEdicion();
     $id = encode($contexto['inscripcion']->id_ins);
+    $regla = reglaDeCambioPrueba($contexto, UsoConceptoPago::CambioTurno, 30);
+    $pago = pagoLibreEdicion(30, '123456');
 
     $this->actingAs($contexto['usuario'])
-        ->put(route('inscripciones.postulacion', $id), cambioPostulacion($contexto, ['turno' => $contexto['tarde']->id_tur]))
+        ->put(route('inscripciones.postulacion', $id), cambioPostulacion($contexto, ['turno' => $contexto['tarde']->id_tur, 'pago_turno' => $pago->id_ibd]))
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('inscripciones.detalle', $id))
         ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'success', 'message' => 'Postulación de la inscripción 2710001 actualizada. Vuelva a imprimir la ficha y el carnet.']);
@@ -232,8 +282,17 @@ test('changing the turno moves the student to a classroom of the new turno and r
         ->and($cambio->id_usuario_creador)->toBe($contexto['usuario']->id_usu)
         ->and($cambio->cambios_ica)->toBe([
             ['campo' => 'Turno', 'antes' => 'MAÑANA', 'despues' => 'TARDE'],
+            ['campo' => 'Pago del cambio de turno', 'antes' => null, 'despues' => 'Op. 123456 · S/ 30.00'],
             ['campo' => 'Aula', 'antes' => 'A-101', 'despues' => 'B-201'],
         ]);
+
+    $obligacion = $inscripcion->obligacionesPago()->sole();
+
+    expect($obligacion->id_regla_pago)->toBe($regla->id_rpa)
+        ->and($obligacion->estado_iop)->toBe(EstadoObligacionPago::Pagado)
+        ->and($obligacion->pagos()->sole()->id_importacion_banco_detalle)->toBe($pago->id_ibd)
+        ->and($pago->fresh()->estado_ibd)->toBe(EstadoImportacionBancoDetalle::Asociado)
+        ->and($inscripcion->obligacionInscripcion())->toBeNull();
 
     $this->actingAs($contexto['usuario'])
         ->get(route('inscripciones.detalle', $id))
@@ -246,6 +305,7 @@ test('changing the turno moves the student to a classroom of the new turno and r
 
 test('changing the sede and career keeps the classroom when the turno stays the same', function () {
     $contexto = contextoEdicion();
+    reglaDeCambioPrueba($contexto, UsoConceptoPago::CambioCarrera, 0);
 
     $this->actingAs($contexto['usuario'])
         ->put(route('inscripciones.postulacion', encode($contexto['inscripcion']->id_ins)), cambioPostulacion($contexto, ['sede' => $contexto['norte']->id_sed, 'carrera' => $contexto['sistemas']->id_car]))
@@ -259,7 +319,105 @@ test('changing the sede and career keeps the classroom when the turno stays the 
         ->and($inscripcion->cambios()->sole()->cambios_ica)->toBe([
             ['campo' => 'Sede', 'antes' => 'CENTRAL', 'despues' => 'NORTE'],
             ['campo' => 'Carrera', 'antes' => 'ENFERMERÍA', 'despues' => 'SISTEMAS'],
-        ]);
+            ['campo' => 'Pago del cambio de carrera', 'antes' => null, 'despues' => 'Sin costo'],
+        ])
+        ->and($inscripcion->obligacionesPago()->count())->toBe(0);
+});
+
+test('changing only the sede needs no payment rule', function () {
+    $contexto = contextoEdicion();
+    ProcesoCarrera::query()->create([
+        'id_proceso' => $contexto['proceso']->id_pro, 'id_sede' => $contexto['norte']->id_sed, 'id_modalidad_admision' => $contexto['inscripcion']->id_modalidad_admision,
+        'id_carrera' => $contexto['enfermeria']->id_car, 'estado_pca' => 'HABILITADO',
+    ]);
+
+    $this->actingAs($contexto['usuario'])
+        ->put(route('inscripciones.postulacion', encode($contexto['inscripcion']->id_ins)), cambioPostulacion($contexto, ['sede' => $contexto['norte']->id_sed]))
+        ->assertSessionHasNoErrors();
+
+    expect($contexto['inscripcion']->fresh()->id_sede)->toBe($contexto['norte']->id_sed)
+        ->and($contexto['inscripcion']->cambios()->sole()->cambios_ica)->toBe([['campo' => 'Sede', 'antes' => 'CENTRAL', 'despues' => 'NORTE']]);
+});
+
+test('a career or turno change is rejected outside the dates of its payment rule', function (string $campo, UsoConceptoPago $uso, ?string $desde, ?string $hasta) {
+    $contexto = contextoEdicion();
+
+    if ($desde !== null) {
+        reglaDeCambioPrueba($contexto, $uso, 30, $desde, $hasta);
+    }
+
+    // La regla del otro cambio sí está vigente: no habilita este.
+    reglaDeCambioPrueba($contexto, $uso === UsoConceptoPago::CambioTurno ? UsoConceptoPago::CambioCarrera : UsoConceptoPago::CambioTurno);
+    $pago = pagoLibreEdicion(30, '123456');
+    $datos = $campo === 'turno'
+        ? ['turno' => $contexto['tarde']->id_tur, 'pago_turno' => $pago->id_ibd]
+        : ['carrera' => $contexto['sistemas']->id_car, 'pago_carrera' => $pago->id_ibd];
+
+    $this->actingAs($contexto['usuario'])
+        ->put(route('inscripciones.postulacion', encode($contexto['inscripcion']->id_ins)), cambioPostulacion($contexto, $datos))
+        ->assertSessionHasErrors(['cambios' => "El cambio de {$campo} no está habilitado en estas fechas: no hay una regla de pago vigente para ese concepto."]);
+
+    $inscripcion = $contexto['inscripcion']->fresh();
+
+    expect($inscripcion->id_turno)->toBe($contexto['manana']->id_tur)
+        ->and($inscripcion->id_carrera)->toBe($contexto['enfermeria']->id_car)
+        ->and($inscripcion->cambios()->count())->toBe(0)
+        ->and($pago->fresh()->estado_ibd)->toBe(EstadoImportacionBancoDetalle::Pendiente);
+})->with([
+    'turno sin regla' => ['turno', UsoConceptoPago::CambioTurno, null, null],
+    'turno con la regla vencida' => ['turno', UsoConceptoPago::CambioTurno, '2026-10-01', '2026-10-31'],
+    'carrera sin regla' => ['carrera', UsoConceptoPago::CambioCarrera, null, null],
+    'carrera con la regla por empezar' => ['carrera', UsoConceptoPago::CambioCarrera, '2027-01-10', '2027-01-20'],
+]);
+
+test('the change payment must be a free payment of the postulante that covers the rule', function (Closure $pago, string $error) {
+    $contexto = contextoEdicion();
+    reglaDeCambioPrueba($contexto, UsoConceptoPago::CambioTurno, 30);
+
+    $this->actingAs($contexto['usuario'])
+        ->put(route('inscripciones.postulacion', encode($contexto['inscripcion']->id_ins)), cambioPostulacion($contexto, ['turno' => $contexto['tarde']->id_tur, 'pago_turno' => $pago()?->id_ibd]))
+        ->assertSessionHasErrors(['cambios' => $error]);
+
+    expect($contexto['inscripcion']->fresh()->id_turno)->toBe($contexto['manana']->id_tur)
+        ->and($contexto['inscripcion']->obligacionesPago()->count())->toBe(0);
+})->with([
+    'sin pago' => [fn () => null, 'Elija el pago del cambio de turno.'],
+    'pago de otro DNI' => [fn () => pagoLibreEdicion(30, '111111', '70000009'), 'El pago del cambio de turno debe ser del DNI del postulante.'],
+    'pago que no alcanza' => [fn () => pagoLibreEdicion(20, '222222'), 'El pago del cambio de turno es de S/ 20.00 y la regla pide S/ 30.00.'],
+    'pago ya usado' => [fn () => pagoLibreEdicion(30, '333333', estado: EstadoImportacionBancoDetalle::Asociado), 'El pago elegido para el cambio de turno ya no está libre.'],
+]);
+
+test('changing career and turno needs one payment for each change', function () {
+    $contexto = contextoEdicion();
+    reglaDeCambioPrueba($contexto, UsoConceptoPago::CambioCarrera, 50);
+    reglaDeCambioPrueba($contexto, UsoConceptoPago::CambioTurno, 30);
+    $pagoCarrera = pagoLibreEdicion(50, '500001');
+    $pagoTurno = pagoLibreEdicion(30, '300001');
+    $id = encode($contexto['inscripcion']->id_ins);
+    $datos = ['carrera' => $contexto['sistemas']->id_car, 'turno' => $contexto['tarde']->id_tur];
+
+    $this->actingAs($contexto['usuario'])
+        ->put(route('inscripciones.postulacion', $id), cambioPostulacion($contexto, [...$datos, 'pago_carrera' => $pagoCarrera->id_ibd, 'pago_turno' => $pagoCarrera->id_ibd]))
+        ->assertSessionHasErrors(['cambios' => 'Use un pago distinto para el cambio de carrera y para el de turno.']);
+
+    $this->actingAs($contexto['usuario'])
+        ->put(route('inscripciones.postulacion', $id), cambioPostulacion($contexto, [...$datos, 'pago_carrera' => $pagoCarrera->id_ibd, 'pago_turno' => $pagoTurno->id_ibd]))
+        ->assertSessionHasNoErrors();
+
+    expect($contexto['inscripcion']->obligacionesPago()->with('reglaPago.conceptoPago')->get()->map(fn ($obligacion) => [$obligacion->reglaPago->conceptoPago->nombre_cpg, (float) $obligacion->monto_pagado_iop])->all())
+        ->toBe([['CAMBIO DE CARRERA', 50.0], ['CAMBIO DE TURNO', 30.0]]);
+});
+
+test('the payment of a change does not activate a pending inscripcion', function () {
+    $contexto = contextoEdicion('PENDIENTE');
+    reglaDeCambioPrueba($contexto, UsoConceptoPago::CambioTurno, 30);
+    $pago = pagoLibreEdicion(30, '123456');
+
+    $this->actingAs($contexto['usuario'])
+        ->put(route('inscripciones.postulacion', encode($contexto['inscripcion']->id_ins)), cambioPostulacion($contexto, ['turno' => $contexto['tarde']->id_tur, 'pago_turno' => $pago->id_ibd]))
+        ->assertSessionHasNoErrors();
+
+    expect($contexto['inscripcion']->fresh()->estado_ins)->toBe(EstadoInscripcion::Pendiente);
 });
 
 test('a turno without free seats is rejected and nothing changes', function () {
@@ -269,14 +427,18 @@ test('a turno without free seats is rejected and nothing changes', function () {
         'id_modalidad_admision' => $contexto['inscripcion']->id_modalidad_admision, 'id_carrera' => $contexto['sistemas']->id_car, 'id_turno' => $contexto['tarde']->id_tur,
         'id_proceso_aula' => $contexto['aulaTarde']->id_pau, 'fecha_inscripcion_ins' => '2026-11-11 08:00:00', 'estado_ins' => 'ACTIVO',
     ]);
+    reglaDeCambioPrueba($contexto, UsoConceptoPago::CambioTurno, 30);
+    $pago = pagoLibreEdicion(30, '123456');
 
     $this->actingAs($contexto['usuario'])
-        ->put(route('inscripciones.postulacion', encode($contexto['inscripcion']->id_ins)), cambioPostulacion($contexto, ['turno' => $contexto['tarde']->id_tur]))
+        ->put(route('inscripciones.postulacion', encode($contexto['inscripcion']->id_ins)), cambioPostulacion($contexto, ['turno' => $contexto['tarde']->id_tur, 'pago_turno' => $pago->id_ibd]))
         ->assertSessionHasErrors(['cambios' => 'El turno elegido no tiene aulas con cupo libre. Amplíe la capacidad o elija otro turno.']);
 
     $inscripcion = $contexto['inscripcion']->fresh();
 
     expect($inscripcion->id_turno)->toBe($contexto['manana']->id_tur)
         ->and($inscripcion->id_proceso_aula)->toBe($contexto['aulaManana']->id_pau)
-        ->and($inscripcion->cambios()->count())->toBe(0);
+        ->and($inscripcion->cambios()->count())->toBe(0)
+        ->and($inscripcion->obligacionesPago()->count())->toBe(0)
+        ->and($pago->fresh()->estado_ibd)->toBe(EstadoImportacionBancoDetalle::Pendiente);
 });

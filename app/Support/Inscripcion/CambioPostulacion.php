@@ -3,15 +3,23 @@
 namespace App\Support\Inscripcion;
 
 use App\Enums\EstadoCatalogo;
+use App\Enums\EstadoImportacionBancoDetalle;
 use App\Enums\EstadoInscripcion;
+use App\Enums\EstadoObligacionPago;
+use App\Enums\UsoConceptoPago;
 use App\Models\Carrera;
+use App\Models\ImportacionBancoDetalle;
 use App\Models\Inscripcion;
 use App\Models\InscripcionCambio;
+use App\Models\InscripcionObligacionPago;
 use App\Models\ProcesoAula;
 use App\Models\ProcesoCarrera;
+use App\Models\ReglaPago;
 use App\Models\Sede;
 use App\Models\Turno;
 use App\Support\AsignadorAulaInscripcion;
+use App\Support\InscripcionPagoManager;
+use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -21,13 +29,85 @@ use RuntimeException;
  * Cambio de sede, carrera o turno de una inscripción ya registrada. Valida contra
  * la oferta del proceso de la inscripción, reasigna el aula si cambia el turno y
  * deja el cambio con su motivo en el historial.
+ *
+ * El cambio de carrera y el de turno se cobran por separado: cada uno necesita la regla
+ * de pago vigente de su concepto (sus fechas dicen cuándo se permite) y un pago libre del
+ * postulante que alcance el monto; el pago queda asociado a la inscripción.
  */
 class CambioPostulacion
 {
-    public function __construct(private AsignadorAulaInscripcion $asignador) {}
+    public function __construct(private AsignadorAulaInscripcion $asignador, private InscripcionPagoManager $pagos) {}
 
     /**
-     * Solo se editan las inscripciones vigentes (activas o pendientes).
+     * Regla de pago vigente hoy para un cambio, en el proceso y la modalidad de la inscripción.
+     */
+    public function reglaDeCambio(Inscripcion $inscripcion, UsoConceptoPago $uso): ?ReglaPago
+    {
+        $inscripcion->loadMissing('proceso');
+
+        if ($inscripcion->proceso === null) {
+            return null;
+        }
+
+        return ReglaPago::query()
+            ->with('conceptoPago')
+            ->vigentes($inscripcion->proceso)
+            ->whereHas('conceptoPago', fn (Builder $concepto) => $concepto->where('uso_cpg', $uso->value))
+            ->where(fn (Builder $query) => $query->whereNull('id_modalidad_admision')->orWhere('id_modalidad_admision', $inscripcion->id_modalidad_admision))
+            ->orderByDesc('id_modalidad_admision')
+            ->first();
+    }
+
+    /**
+     * Lo que cuesta cada cambio y hasta cuándo se permite, para la pantalla. Una regla de
+     * S/ 0 permite el cambio en sus fechas sin pedir pago.
+     *
+     * @return array<string, array{disponible: bool, concepto: ?string, monto: ?float, hasta: ?string}>
+     */
+    public function requisitosDeCambio(Inscripcion $inscripcion): array
+    {
+        return collect(['carrera' => UsoConceptoPago::CambioCarrera, 'turno' => UsoConceptoPago::CambioTurno])
+            ->map(function (UsoConceptoPago $uso) use ($inscripcion): array {
+                $regla = $this->reglaDeCambio($inscripcion, $uso);
+
+                return [
+                    'disponible' => $regla !== null,
+                    'concepto' => $regla?->conceptoPago?->nombre_cpg,
+                    'monto' => $regla === null ? null : (float) $regla->monto_total_rpa,
+                    'hasta' => $regla?->vigente_hasta_rpa?->format('d/m/Y'),
+                ];
+            })
+            ->all();
+    }
+
+    /**
+     * Pagos LIBRES del DNI del postulante, para cobrar los cambios.
+     *
+     * @return list<array{id: int, operacion: ?string, monto: float, fecha: ?string, ubicacion: ?string}>
+     */
+    public function pagosLibres(Inscripcion $inscripcion): array
+    {
+        $inscripcion->loadMissing('persona');
+
+        return ImportacionBancoDetalle::query()
+            ->where('numero_documento_ibd', $inscripcion->persona?->numero_documento_per)
+            ->where('estado_ibd', EstadoImportacionBancoDetalle::Pendiente->value)
+            ->whereDoesntHave('inscripcionPago')
+            ->orderByDesc('fecha_pago_ibd')
+            ->get()
+            ->map(fn (ImportacionBancoDetalle $pago): array => [
+                'id' => $pago->id_ibd,
+                'operacion' => $pago->numero_operacion_visible_ibd ?: $pago->numero_operacion_ibd,
+                'monto' => (float) $pago->monto_ibd,
+                'fecha' => $pago->fecha_pago_ibd?->format('d/m/Y'),
+                'ubicacion' => $pago->ubicacion_ibd,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Solo se editan las inscripciones vigentes (aptas o no aptas), no las anuladas.
      */
     public function esEditable(Inscripcion $inscripcion): bool
     {
@@ -139,13 +219,13 @@ class CambioPostulacion
      *
      * @throws RuntimeException si no hay cambios o el nuevo turno no tiene aulas con cupo
      */
-    public function aplicar(int $idInscripcion, int $sede, int $carrera, int $turno, string $motivo): InscripcionCambio
+    public function aplicar(int $idInscripcion, int $sede, int $carrera, int $turno, string $motivo, ?int $pagoCarrera = null, ?int $pagoTurno = null): InscripcionCambio
     {
-        return DB::transaction(function () use ($idInscripcion, $sede, $carrera, $turno, $motivo): InscripcionCambio {
+        return DB::transaction(function () use ($idInscripcion, $sede, $carrera, $turno, $motivo, $pagoCarrera, $pagoTurno): InscripcionCambio {
             $inscripcion = Inscripcion::query()->with(['sede', 'carrera', 'turno', 'procesoAula.aula'])->lockForUpdate()->findOrFail($idInscripcion);
 
             if (! $this->esEditable($inscripcion)) {
-                throw new RuntimeException('Solo se pueden editar inscripciones activas o pendientes.');
+                throw new RuntimeException('Solo se pueden editar inscripciones que no estén anuladas.');
             }
 
             $cambios = array_values(array_filter([
@@ -156,6 +236,19 @@ class CambioPostulacion
 
             if ($cambios === []) {
                 throw new RuntimeException('No hay cambios: la sede, la carrera y el turno son los mismos.');
+            }
+
+            $cobros = array_filter([
+                'carrera' => $inscripcion->id_carrera !== $carrera ? [UsoConceptoPago::CambioCarrera, $pagoCarrera] : null,
+                'turno' => $inscripcion->id_turno !== $turno ? [UsoConceptoPago::CambioTurno, $pagoTurno] : null,
+            ]);
+
+            if ($pagoCarrera !== null && $pagoCarrera === $pagoTurno && count($cobros) === 2) {
+                throw new RuntimeException('Use un pago distinto para el cambio de carrera y para el de turno.');
+            }
+
+            foreach ($cobros as [$uso, $pago]) {
+                $cambios[] = $this->cobrarCambio($inscripcion, $uso, $pago);
             }
 
             $aulaAnterior = $inscripcion->procesoAula?->aula?->nombre_aul;
@@ -177,6 +270,65 @@ class CambioPostulacion
 
             return $inscripcion->cambios()->create(['cambios_ica' => $cambios, 'motivo_ica' => trim($motivo)]);
         });
+    }
+
+    /**
+     * Cobra un cambio con su regla vigente y un pago libre del postulante que alcance el monto.
+     *
+     * @return array{campo: string, antes: ?string, despues: ?string}
+     */
+    private function cobrarCambio(Inscripcion $inscripcion, UsoConceptoPago $uso, ?int $idPago): array
+    {
+        $nombre = mb_strtolower($uso->getNombre(), 'UTF-8');
+        $regla = $this->reglaDeCambio($inscripcion, $uso);
+
+        if ($regla === null) {
+            throw new RuntimeException("El {$nombre} no está habilitado en estas fechas: no hay una regla de pago vigente para ese concepto.");
+        }
+
+        $monto = round((float) $regla->monto_total_rpa, 2);
+
+        if ($monto <= 0) {
+            return ['campo' => 'Pago del '.$nombre, 'antes' => null, 'despues' => 'Sin costo'];
+        }
+
+        if ($idPago === null) {
+            throw new RuntimeException("Elija el pago del {$nombre}.");
+        }
+
+        $pago = ImportacionBancoDetalle::query()->lockForUpdate()->find($idPago);
+
+        if ($pago === null || $pago->estado_ibd !== EstadoImportacionBancoDetalle::Pendiente || $pago->inscripcionPago()->exists()) {
+            throw new RuntimeException("El pago elegido para el {$nombre} ya no está libre.");
+        }
+
+        if ((string) $pago->numero_documento_ibd !== (string) $inscripcion->persona?->numero_documento_per) {
+            throw new RuntimeException("El pago del {$nombre} debe ser del DNI del postulante.");
+        }
+
+        if (round((float) $pago->monto_ibd, 2) < $monto) {
+            throw new RuntimeException('El pago del '.$nombre.' es de S/ '.number_format((float) $pago->monto_ibd, 2).' y la regla pide S/ '.number_format($monto, 2).'.');
+        }
+
+        $obligacion = new InscripcionObligacionPago([
+            'id_inscripcion' => $inscripcion->id_ins,
+            'id_regla_pago' => $regla->id_rpa,
+            'monto_total_iop' => $monto,
+            'numero_cuotas_iop' => 1,
+            'estado_iop' => EstadoObligacionPago::Pendiente->value,
+        ]);
+        $obligacion->monto_pagado_iop = 0;
+        $obligacion->saldo_iop = $monto;
+        $obligacion->save();
+
+        try {
+            $this->pagos->asociarDetalleAObligacion($obligacion, $pago);
+        } catch (DomainException $excepcion) {
+            throw new RuntimeException($excepcion->getMessage(), previous: $excepcion);
+        }
+        $operacion = $pago->numero_operacion_visible_ibd ?: $pago->numero_operacion_ibd;
+
+        return ['campo' => 'Pago del '.$nombre, 'antes' => null, 'despues' => 'Op. '.$operacion.' · S/ '.number_format((float) $pago->monto_ibd, 2)];
     }
 
     /**

@@ -131,7 +131,7 @@ class SincronizadorDrive
                     ...$fila,
                     $inscripciones[$indice]->procesoAula?->aula?->nombre_aul,
                     $inscripciones[$indice]->turno?->nombre_tur,
-                    $inscripciones[$indice]->estado_ins->value,
+                    $inscripciones[$indice]->estado_ins->getNombre(),
                 ]))
                 ->all(),
         ];

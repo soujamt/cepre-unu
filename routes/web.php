@@ -31,6 +31,7 @@ use App\Http\Controllers\Pagos\PagoController;
 use App\Http\Controllers\Pagos\ValidarPagoController;
 use App\Http\Controllers\Publico\InscripcionPortalController;
 use App\Http\Controllers\Publico\PortalController;
+use App\Http\Controllers\Reportes\ListaAulaController;
 use App\Http\Controllers\Reportes\ReporteInscripcionController;
 use App\Http\Controllers\Seguridad\PermisoController;
 use App\Http\Controllers\Seguridad\RolController;
@@ -237,6 +238,15 @@ Route::middleware('auth')->group(function (): void {
     Route::put('/inscripciones/{inscripcion}/postulacion', [InscripcionEdicionController::class, 'update'])
         ->middleware('permiso:inscripcion_editar')
         ->name('inscripciones.postulacion');
+
+    Route::get('/mantenedores/turnos/{turno}/estudiantes', [ListaAulaController::class, 'turno'])
+        ->middleware('permiso:inscripcion_indice')
+        ->name('turnos.estudiantes');
+
+    Route::get('/configuracion-academica/aulas/{asignacion}/estudiantes', [ListaAulaController::class, 'aula'])
+        ->middleware('permiso:inscripcion_indice')
+        ->whereNumber('asignacion')
+        ->name('aulas.estudiantes');
 
     Route::get('/inscripciones/{inscripcion}/detalle', InscripcionDetalleController::class)
         ->middleware('permiso:inscripcion_indice')

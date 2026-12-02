@@ -72,6 +72,7 @@ class ProcesoRequest extends CatalogoRequest
             'fecha_inicio' => ['required', 'date'],
             'fecha_fin' => ['required', 'date', 'after:fecha_inicio'],
             'anio_extraordinario_desde' => ['nullable', 'integer', 'digits:4', 'min:1950', 'max:2100'],
+            'codigo_autorizacion' => ['nullable', 'string', 'min:4', 'max:50'],
         ];
     }
 
@@ -92,6 +93,8 @@ class ProcesoRequest extends CatalogoRequest
             'anio_extraordinario_desde.digits' => 'Ingrese un año de cuatro dígitos.',
             'anio_extraordinario_desde.min' => 'Ingrese un año desde 1950.',
             'anio_extraordinario_desde.max' => 'Ingrese un año hasta 2100.',
+            'codigo_autorizacion.min' => 'El código debe tener al menos 4 caracteres.',
+            'codigo_autorizacion.max' => 'El código no debe superar los 50 caracteres.',
         ];
     }
 }

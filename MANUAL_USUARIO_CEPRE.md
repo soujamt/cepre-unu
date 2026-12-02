@@ -2,14 +2,16 @@
 ## CENTRO PREUNIVERSITARIO - CEPRE UNU
 ### MANUAL DE USUARIO DEL SISTEMA DE INSCRIPCIONES
 
-**Versión:** 1.6  
+**Versión:** 1.7  
 **Documento:** Manual de usuario funcional  
 **Dirigido a:** SuperAdministrador y Gestor de Inscripciones CEPRE  
-**Fecha:** Noviembre 2026
+**Fecha:** Diciembre 2026
 
 > **Cambios en la versión 1.2:** el pago se valida primero y el asistente pasa a tener 4 pasos; la modalidad se asigna sola según el año de egreso; cada proceso define su propia oferta (modalidades y carreras por sede); se agregaron los pagos manuales, el portal del postulante con revisión de las inscripciones en línea, las fotos, la ficha de matrícula, el carnet con QR y los códigos de Admisión. Se retiraron los expedientes, los convenios, los requisitos, los lugares de inscripción y las ofertas base. Los diagramas del flujo completo están en `FLUJO_PROCESOS_CEPRE.md`.
 
 > **Cambios en la versión 1.3:** se renovó la interfaz. Las pantallas cambian sin recargar la página, los formularios se abren en un panel lateral a la derecha, las acciones delicadas (eliminar, anular, cambiar de estado) piden confirmación en un diálogo y los mensajes aparecen abajo a la derecha. El menú lateral agrupa los módulos en secciones que se pueden plegar, y el tema claro u oscuro se elige con el botón de la barra superior. Los módulos, permisos y procedimientos no cambian.
+
+> **Cambios en la versión 1.7:** el estado de la inscripción se muestra como `APTO` (antes ACTIVA) y `NO APTO` (antes PENDIENTE) en todo el sistema: listado, filtros, detalle, inicio, reportes, Excel, portal y Drive; la identidad étnica es opcional; el proceso tiene un `Código de autorización` que conoce el responsable de la matrícula para continuar una beca o exoneración cuyo documento aún no se emite (la inscripción queda en revisión); los conceptos de pago tienen un `Uso`, y el cambio de carrera y el de turno se cobran por separado, cada uno con su regla de pago (sus fechas dicen cuándo se permite) y un pago libre del postulante; las aulas pueden ser virtuales, con el enlace de la clase en lugar de piso y lugar; `Turnos` muestra las aulas y los estudiantes de cada turno en el proceso actual y descarga la lista de estudiantes por aula en PDF; la ficha de matrícula trae el carnet en la segunda hoja y el carnet muestra el nombre del proceso; y el Excel del reporte de inscripciones agrega el aula, el turno y el estado.
 
 > **Cambios en la versión 1.6:** los exonerados (por ejemplo, Parentesco UNU, de S/ 0) se inscriben con la opción `Sin costo` del paso 1, sin registrar un pago, y quedan `EXONERADOS`; toda modalidad que pide documento (constancia o resolución) exige subirlo escaneado en el asistente; el detalle de la inscripción muestra el documento y permite subirlo o reemplazarlo; en el portal, el exonerado también se inscribe con `Sin costo` y sube su constancia escaneada, y la inscripción queda en revisión hasta que el personal verifica el documento original (si no se verifica, se anula); en el portal la beca también sube su resolución; ninguna inscripción con beca o exoneración se aprueba sin el documento escaneado; los pagos manuales ya no admiten importe 0; y la barra superior tiene el botón `Portal del postulante`.
 
@@ -167,7 +169,7 @@ El flujo funcional del sistema puede resumirse así:
 3. el postulante paga en el banco o en una caja de la UNU; **sin pago no hay inscripción**;
 4. el `Gestor de Inscripciones CEPRE` carga el TXT del banco del día o registra el pago manual; cada pago queda `LIBRE`;
 5. la inscripción se registra de dos formas:
-   - el gestor la registra en el asistente de 4 pasos, empezando por el pago; queda `ACTIVA`;
+   - el gestor la registra en el asistente de 4 pasos, empezando por el pago; queda `APTO`;
    - el postulante se inscribe en el portal; queda `EN REVISIÓN` hasta que un gestor la aprueba;
 6. el pago usado pasa a `REGISTRADO` y el sistema asigna un aula automáticamente;
 7. el gestor sube la foto y entrega la ficha de matrícula y el carnet con QR;
@@ -207,13 +209,13 @@ El panel principal se muestra después de iniciar sesión. Resume cómo va el pr
 ### 9.1. Información que muestra
 
 - **cabecera del proceso:** nombre, fechas de apertura y cierre, avance del periodo de inscripción y días que faltan, total de inscritos, inscripciones de hoy y pagos validados hoy;
-- **indicadores:** `Activas` (con su porcentaje), `En revisión` (inscripciones del portal), `Con saldo pendiente` y `Recaudado`, con una barra de lo recaudado frente a lo esperado;
+- **indicadores:** `Aptos` (con su porcentaje), `En revisión` (inscripciones del portal), `Con saldo pendiente` y `Recaudado`, con una barra de lo recaudado frente a lo esperado;
 - **gráficos:**
   - `Inscripciones por día` de los últimos 14 días (la columna resaltada es hoy);
-  - `Estado de las inscripciones` (activas, pendientes y anuladas);
+  - `Estado de las inscripciones` (aptos, no aptos y anulados);
   - `Carreras con más inscritos` (las 8 primeras, por estado);
   - `Estado del pago` y `Por turno y sede`;
-- `Para atender`: inscripciones en línea por aprobar, pagos por regularizar, inscripciones activas sin aula y pagos del banco sin usar, cada una con su cantidad y un enlace a la pantalla donde se resuelve;
+- `Para atender`: inscripciones en línea por aprobar, pagos por regularizar, inscripciones aptas sin aula y pagos del banco sin usar, cada una con su cantidad y un enlace a la pantalla donde se resuelve;
 - `Ocupación de aulas`: inscripciones con aula frente a las vacantes de cada turno; la barra cambia de color al llegar al 80 % y al pasarse;
 - `Últimas inscripciones`, con la foto del postulante (o sus iniciales si no tiene foto);
 - `Accesos rápidos` a las pantallas más usadas.
@@ -433,6 +435,13 @@ Registrar los turnos de estudio con su horario, por ejemplo mañana (7:00 a 12:0
 
 El turno queda disponible para asignar aulas a un proceso. En el asistente solo aparecen los turnos con aulas en el proceso.
 
+Las aulas de cada turno se asignan por proceso en `Configuración académica > Aulas por proceso` (ver 13.3): allí se elige el turno, las aulas y la capacidad de cada una. La lista de turnos muestra, para el proceso actual:
+
+- `Aulas 2027-I` (con el nombre del proceso): cuántas aulas habilitadas tiene el turno;
+- `Estudiantes`: cuántas inscripciones no anuladas tiene el turno.
+
+En el menú de cada turno, `Lista de estudiantes por aula` descarga un PDF con una hoja por aula del turno: el aula (o su enlace, si es virtual), la capacidad y los estudiantes en orden alfabético con su código, DNI, carrera, estado y una columna para la firma. Se genera al momento, así que siempre está al día con los cambios de turno, de aula y las anulaciones. La lista de una sola aula se descarga desde `Aulas por proceso` con `Lista de estudiantes`.
+
 Referencia de imagen:
 `[Figura SA-28: Módulo de turnos]`
 
@@ -440,18 +449,19 @@ Referencia de imagen:
 
 #### 12.5.1. Objetivo
 
-Registrar las aulas físicas que luego se asignan a cada proceso y turno.
+Registrar las aulas, físicas o virtuales, que luego se asignan a cada proceso y turno.
 
 #### 12.5.2. Procedimiento
 
 1. ingresar a `Mantenedores > Aulas`;
 2. seleccionar `Nueva`;
-3. completar nombre, lugar, piso y orden;
-4. guardar.
+3. completar el nombre y el orden;
+4. si es un aula física, elegir el lugar y el piso; si las clases son en línea, marcar `Aula virtual` y pegar el `Enlace de la clase` (por ejemplo, de Google Meet o Zoom; se puede agregar después);
+5. guardar.
 
 #### 12.5.3. Resultado esperado
 
-El aula queda disponible para asignarse a un proceso. El lugar, el piso y el nombre definen el orden en que el sistema llena las aulas.
+El aula queda disponible para asignarse a un proceso. El lugar, el piso y el nombre definen el orden en que el sistema llena las aulas. Las aulas virtuales aparecen como `VIRTUAL` en las listas; el enlace se ve en el detalle de la inscripción y, cuando la inscripción es `APTO`, el postulante lo ve en la consulta del portal (`Entrar a la clase virtual`).
 
 Referencia de imagen:
 `[Figura SA-10: Módulo de aulas]`
@@ -466,12 +476,15 @@ Registrar los conceptos por los que se cobra al postulante, por ejemplo la inscr
 
 1. ingresar a `Mantenedores > Conceptos de Pago`;
 2. seleccionar `Nuevo` o editar uno existente;
-3. registrar código, nombre y descripción;
+3. registrar código, nombre, descripción y `Uso`:
+   - `Inscripción`: sus reglas aparecen en el paso 1 del asistente y del portal (cuota única, cuotas, becas, exoneraciones);
+   - `Cambio de carrera` y `Cambio de turno`: sus reglas cobran esos cambios al editar la postulación (ver 16.11);
+   - `Otro pago`: por ejemplo, el duplicado de carnet o la guía; no se usan para inscribir;
 4. guardar.
 
 #### 12.6.3. Resultado esperado
 
-El concepto queda disponible para crear reglas de pago en cada proceso.
+El concepto queda disponible para crear reglas de pago en cada proceso. El sistema trae los conceptos `CAMBIO DE CARRERA` y `CAMBIO DE TURNO`.
 
 Referencia de imagen:
 `[Figura SA-29: Módulo de conceptos de pago]`
@@ -519,9 +532,12 @@ Definir el proceso, el periodo en que estará abierto y el corte de año de egre
    - apertura (fecha y hora);
    - cierre (fecha y hora);
    - `Extraordinario desde el año de egreso`;
+   - `Código de autorización` (opcional, ver abajo);
 4. guardar.
 
 El proceso se crea en estado `HABILITADO`.
+
+**Código de autorización.** Lo define el responsable de la matrícula y solo él lo conoce. Sirve cuando un becado o un exonerado todavía no tiene su resolución o constancia emitida: con el código, la inscripción continúa sin el documento y queda **EN REVISIÓN** hasta que se valide (ver 16.3.5). Se guarda cifrado: nadie puede verlo después, ni siquiera en la base de datos. Al editar el proceso, el campo vacío conserva el código actual; para cambiarlo, se escribe uno nuevo (de 4 a 50 caracteres). Si el proceso no tiene código, la opción no aparece en el asistente.
 
 **Extraordinario desde el año de egreso.** Es el primer año de egreso que postula en la modalidad para `ESTUDIANTES EN COLEGIO` (EXTRAORDINARIO O RESERVA); quien egresó antes es egresado y postula en la modalidad para `EGRESADOS` (ORDINARIO). Por ejemplo, con `2026`: hasta 2025 es ORDINARIO y desde 2026 es EXTRAORDINARIO. El corte sube un año en el proceso siguiente. Si se deja vacío, se usa el año de apertura del proceso; la ayuda del campo muestra el corte que quedará. La lista de procesos lo muestra en la columna `Extraordinario desde` (con `Automático` cuando se dejó vacío). Este año solo **sugiere** la modalidad: en el asistente el personal puede elegir otra (ver 16.6).
 
@@ -596,7 +612,7 @@ Definir las modalidades de pago del proceso: cuánto se paga, en cuántas cuotas
    - modalidad (opcional: solo si la regla aplica a una modalidad específica);
    - monto total;
    - número máximo de cuotas y monto mínimo de la primera cuota, si se paga en cuotas;
-   - documento requerido, por ejemplo `N° de resolución` o `N° de constancia de RRHH`. Es obligatorio si el monto total es S/ 0: toda exoneración necesita un documento que la sustente;
+   - documento requerido, por ejemplo `N° de resolución` o `N° de constancia de RRHH`. Es obligatorio si el monto total es S/ 0: toda exoneración necesita un documento que la sustente. Las reglas de un cambio o de otro pago no piden documento;
    - vigente desde y vigente hasta;
 4. guardar.
 
@@ -618,6 +634,14 @@ En el paso 1 del asistente aparecen las reglas habilitadas y vigentes en la fech
 - si la regla pide un documento, se haya ingresado su N° y, en el asistente del personal, subido el documento escaneado.
 
 Se acepta pagar de más (por ejemplo, S/ 501 sobre S/ 500).
+
+**Reglas del cambio de carrera y del cambio de turno.** Se crean como cualquier regla, con el concepto `CAMBIO DE CARRERA` o `CAMBIO DE TURNO`, porque sus fechas suelen ser distintas. Al elegir uno de esos conceptos, el formulario lo indica con el aviso `Regla de un cambio`:
+
+- las fechas `Vigente desde` y `Vigente hasta` son las fechas en que se permite el cambio; fuera de ellas, `Editar postulación` no deja cambiar la carrera o el turno;
+- el monto es lo que se cobra por el cambio; con S/ 0, el cambio se permite en esas fechas sin pedir pago;
+- la modalidad es opcional: vacía, aplica a todas.
+
+Estas reglas no aparecen en el paso 1 del asistente ni en el portal.
 
 Las reglas de S/ 0 (como Parentesco UNU) no se validan con pagos: aparecen en la opción `Sin costo` del paso 1 y la obligación queda `EXONERADA` (ver 16.3.4). En el portal también se ofrecen, y la inscripción queda en revisión (ver 21.1).
 
@@ -743,7 +767,7 @@ Después de importar un TXT, la acción `Asociar pendientes` del menú de la imp
 4. si el DNI del pago no es el del postulante (por ejemplo, pagó el padre con su DNI), el sistema lo advierte y pide el `Motivo` (mínimo 10 caracteres). Asociarlo solo si se comprobó con el voucher;
 5. seleccionar `Asociar pago`.
 
-El pago pasa a `REGISTRADO`, se descuenta del saldo y, si se alcanza el mínimo, la inscripción queda `ACTIVA`. El motivo queda guardado en la validación del pago.
+El pago pasa a `REGISTRADO`, se descuenta del saldo y, si se alcanza el mínimo, la inscripción queda `APTO`. El motivo queda guardado en la validación del pago.
 
 ### 15.5. Resultado esperado
 
@@ -767,20 +791,22 @@ Consultar y gestionar las inscripciones registradas.
 #### 16.1.2. Procedimiento
 
 1. ingresar a `Inscripciones > Inscripciones`;
-2. revisar los indicadores: `Total`, `Activas`, `Pago pendiente` y `Anuladas`;
+2. revisar los indicadores: `Total` (con cuántos son `NO APTO`), `Aptos`, `Pago pendiente` y `Anuladas`;
 3. buscar por código, DNI, apellidos o carrera (la tecla `/` lleva al buscador y `Esc` lo limpia);
-4. filtrar por proceso y por `Estado`; `Más filtros` agrega modalidad, sede, turno, aula y estado del pago. Los filtros aplicados se resaltan en azul;
+4. filtrar por proceso y por `Estado` (`Apto`, `No apto` o `Anulado`); `Más filtros` agrega modalidad, sede, turno, aula y estado del pago. Los filtros aplicados se resaltan en azul;
 5. si hay inscripciones del portal por aprobar, el aviso `En revisión (N)` tiene el botón `Ver solo en revisión`;
 6. en el menú de cada fila (los tres puntos), elegir la acción:
    - `Ver detalle`;
    - `Continuar registro`, en las que quedaron a medio registrar;
    - `Aprobar revisión`, en las que están en revisión;
    - `Validar pago`, cuando tiene saldo por pagar;
-   - `Editar postulación`, en las activas o pendientes (ver 16.11);
+   - `Editar postulación`, en las que no están anuladas (ver 16.11);
    - `Asignar aula`;
    - `Ficha (PDF)` (no aparece en las anuladas);
-   - `Carnet (PDF)` (solo en las activas);
-   - `Anular`, en las activas o en revisión.
+   - `Carnet (PDF)` (solo en las `APTO`);
+   - `Anular`, en las `APTO` o en revisión.
+
+El estado de cada inscripción se muestra como `APTO` (pagó el mínimo y está habilitada), `NO APTO` (le falta pagar el mínimo) o `ANULADO`; las del portal o las que esperan un documento muestran además `En revisión`.
 
 Cada fila muestra la foto del postulante; si no tiene foto, sus iniciales. Al pie de la tabla se elige cuántas filas ver por página y se cambia de página.
 
@@ -789,7 +815,7 @@ Desde el listado también se puede:
 - `Nueva inscripción`;
 - `Excel`, con los filtros aplicados;
 - `Drive`: actualiza al momento las hojas `DATA` y `PAGOS` del proceso en el Drive de CEPRE UNU virtual, que usa el buscador de estudiantes. El sistema también lo hace solo cada 10 minutos. Al pasar el mouse muestra la última sincronización. El botón aparece solo cuando soporte técnico la configuró (manual de instalación, 6.16.11);
-- `Carnets`: un PDF con el carnet de todas las inscripciones activas que cumplen los filtros, uno por página.
+- `Carnets`: un PDF con el carnet de todas las inscripciones `APTO` que cumplen los filtros, uno por página.
 
 #### 16.1.3. Resultado esperado
 
@@ -847,7 +873,7 @@ Los hijos de trabajadores de la UNU con constancia de parentesco de RRHH no paga
 5. en `Constancia escaneada`, seleccionar `Elegir archivo` y subir el documento; el campo muestra el nombre del archivo y el botón `Cambiar`;
 6. seleccionar `Validar y continuar` y completar los pasos 2 a 4.
 
-Resultado: la inscripción queda `ACTIVA` con el pago `EXONERADO` (S/ 0) y la constancia guardada; se ve en el detalle de la inscripción (ver 16.7). La ficha de matrícula muestra `EXONERADO: NO REQUIERE PAGO.` y el N° de constancia.
+Resultado: la inscripción queda `APTO` con el pago `EXONERADO` (S/ 0) y la constancia guardada; se ve en el detalle de la inscripción (ver 16.7). La ficha de matrícula muestra `EXONERADO: NO REQUIERE PAGO.` y el N° de constancia.
 
 Controles del sistema:
 
@@ -855,6 +881,23 @@ Controles del sistema:
 - un mismo N° de constancia no se puede usar para dos postulantes distintos (el mismo postulante sí puede usarlo en otro proceso);
 - en el portal el postulante también puede elegir `Sin costo` y sube su constancia escaneada (ver 21.1): su inscripción queda **EN REVISIÓN** y el personal verifica la constancia original antes de aprobarla; si no se verifica, se anula;
 - el documento se guarda en una carpeta privada del servidor (`storage/app/private/beneficios/{proceso}`), no es público.
+
+#### 16.3.5. Documento aún no emitido: código de autorización
+
+A veces la resolución de una beca o la constancia de parentesco todavía no está emitida cuando el postulante viene a inscribirse. Si el proceso tiene `Código de autorización` (ver 13.1), el responsable de la matrícula puede dejarlo continuar:
+
+1. en el paso 1, elegir la modalidad de pago que pide el documento (por ejemplo, `BECA ACADÉMICA` o, con `Sin costo`, `PARENTESCO UNU`);
+2. marcar `La resolución aún no está emitida` (o `La constancia aún no está emitida`);
+3. el responsable escribe el `Código de autorización` (el campo lo oculta mientras se escribe);
+4. seleccionar `Validar y continuar` y completar los pasos 2 a 4.
+
+Resultado: la inscripción se registra sin el N° ni el documento y queda **EN REVISIÓN**. Cuando la resolución o constancia se emita, se registra su N° y se sube el escaneado en el detalle (`Subir`, ver 16.7) y luego se usa `Aprobar revisión` (ver 16.8). Sin el documento, la revisión no se puede aprobar.
+
+Controles del sistema:
+
+- si el código no es correcto, no se continúa; hay un límite de intentos por minuto;
+- el código no se muestra ni se guarda en la inscripción;
+- en el portal funciona igual, con el código que da el responsable de la matrícula al postulante, bajo su supervisión.
 
 ### 16.4. Paso 2 - Información personal
 
@@ -872,7 +915,7 @@ Registrar o recuperar los datos del postulante.
    - país de nacimiento, nacionalidad, ubigeo de nacimiento y de domicilio (al abrir el buscador se ofrecen los distritos de Ucayali; se puede escribir el distrito, la provincia o el código), y dirección;
    - celular, teléfono y correo electrónico;
    - nombre completo y celular del apoderado (ambos celulares con 9 dígitos y empezando en 9);
-   - identidad étnica y lengua materna: `CASTELLANO`, `NATIVA` (se elige la lengua nativa) o `EXTRANJERA` (se elige la lengua extranjera); por ejemplo, un postulante mestizo cuya lengua materna es el castellano marca `MESTIZO` y `CASTELLANO`;
+   - identidad étnica (opcional) y lengua materna: `CASTELLANO`, `NATIVA` (se elige la lengua nativa) o `EXTRANJERA` (se elige la lengua extranjera); por ejemplo, un postulante mestizo cuya lengua materna es el castellano marca `MESTIZO` y `CASTELLANO`;
    - discapacidad, si corresponde;
 3. seleccionar `Guardar y continuar`.
 
@@ -928,7 +971,7 @@ La inscripción queda registrada con:
 - un código correlativo del proceso (por ejemplo `2620001`);
 - un aula asignada automáticamente;
 - los pagos marcados en estado `REGISTRADO`;
-- estado `ACTIVA`, si lo pagado alcanza el mínimo de la regla.
+- estado `APTO`, si lo pagado alcanza el mínimo de la regla (si no, `NO APTO`).
 
 Al terminar, el sistema muestra el detalle de la inscripción, desde donde se pueden abrir la ficha y el carnet.
 
@@ -954,7 +997,7 @@ Revisar en una sola pantalla toda la información del postulante.
 1. en el listado, seleccionar `Ver detalle` (o hacer clic en el código de la inscripción);
 2. revisar:
    - código, estado, origen, proceso y fecha;
-   - `Datos del postulante` y `Postulación`, con el aula asignada;
+   - `Datos del postulante` y `Postulación`, con el aula asignada y, si el aula es virtual, el `Enlace de la clase`;
    - `Pago`: lo pagado frente al total, las obligaciones y sus pagos;
    - si la modalidad pide un documento, su N° y `Ver constancia` o `Ver resolución`, que abre el documento escaneado en otra pestaña. Si falta, aparece `Falta … escaneada`;
 3. usar `Ficha` y `Carnet` para abrir los documentos;
@@ -986,7 +1029,7 @@ Aprobar las inscripciones que los postulantes registraron en el portal (ver secc
 
 #### 16.8.3. Resultado esperado
 
-Al aprobarla, la inscripción deja de estar en revisión y queda `ACTIVA` si el pago alcanza el mínimo. El postulante podrá descargar su carnet desde el portal.
+Al aprobarla, la inscripción deja de estar en revisión y queda `APTO` si el pago alcanza el mínimo. El postulante podrá descargar su carnet desde el portal.
 
 Referencia de imagen:
 `[Figura GI-11: Inscripciones en revisión]`
@@ -997,7 +1040,7 @@ Referencia de imagen:
 2. registrar el `Motivo de anulación` (mínimo 10 caracteres);
 3. seleccionar `Anular` para confirmar.
 
-Solo se anulan inscripciones activas o en revisión. Al anular, el cupo del aula se libera y el carnet pasa a figurar como `NO VÁLIDO` en la verificación del QR.
+Solo se anulan inscripciones `APTO` o en revisión. Al anular, el cupo del aula se libera y el carnet pasa a figurar como `NO VÁLIDO` en la verificación del QR.
 
 ### 16.10. Asignar o cambiar el aula
 
@@ -1011,11 +1054,21 @@ Sirve para cambios puntuales que pide el postulante después de inscribirse, por
 
 1. en el menú de la fila o en el detalle, seleccionar `Editar postulación`;
 2. elegir la nueva sede, carrera o turno. Solo se ofrecen las carreras habilitadas en esa sede del proceso, y cada turno muestra sus cupos libres (los turnos sin cupo no se pueden elegir);
-3. seleccionar `Revisar y confirmar`;
-4. revisar el cambio (antes → después), escribir el `Motivo del cambio` (mínimo 10 caracteres) y seleccionar `Confirmar cambio`;
-5. volver a imprimir la ficha y el carnet.
+3. si cambia la carrera o el turno, elegir el pago de cada cambio en `Pago del cambio de carrera` y `Pago del cambio de turno`. La ayuda del campo muestra el monto de la regla y hasta cuándo se permite; solo se ofrecen los pagos libres del DNI del postulante que alcanzan el monto;
+4. seleccionar `Revisar y confirmar`;
+5. revisar el cambio (antes → después) y los pagos, escribir el `Motivo del cambio` (mínimo 10 caracteres) y seleccionar `Confirmar cambio`;
+6. volver a imprimir la ficha y el carnet.
 
-Si cambia el turno, se libera el aula y se asigna una con cupo del nuevo turno; si ninguna tiene cupo, no se guarda nada. La modalidad no se cambia aquí, porque depende del año de egreso, y los pagos registrados se mantienen. Cada cambio queda en el `Historial de cambios` del detalle, con la fecha, el usuario y el motivo. Las inscripciones anuladas no se pueden editar.
+**Cobro de los cambios.** El cambio de carrera y el de turno se cobran por separado, cada uno con su regla de pago (ver 13.4):
+
+- sin una regla vigente en la fecha del día, la pantalla muestra `El cambio de … no está habilitado` y no deja guardar;
+- si el postulante no tiene un pago libre que alcance el monto, aparece `Falta el pago del cambio`: hay que importar el TXT del banco o registrar el pago manual (ver 15) y volver a la pantalla;
+- si cambian la carrera y el turno a la vez, se necesitan dos pagos distintos;
+- el pago queda `REGISTRADO` en una obligación aparte (`CAMBIO DE CARRERA` o `CAMBIO DE TURNO`), visible en el bloque `Pago` del detalle, y no cambia el estado de la inscripción;
+- con una regla de S/ 0, el cambio se permite en sus fechas sin pago;
+- el cambio de solo la sede no se cobra.
+
+Si cambia el turno, se libera el aula y se asigna una con cupo del nuevo turno; si ninguna tiene cupo, no se guarda nada (tampoco se usa el pago). La modalidad no se cambia aquí, porque depende del año de egreso, y los pagos registrados se mantienen. Cada cambio queda en el `Historial de cambios` del detalle, con la fecha, el usuario, el motivo y el pago usado. Las inscripciones anuladas no se pueden editar.
 
 ## 17. Módulo Fotos
 
@@ -1063,23 +1116,23 @@ Es un PDF A4 con:
 - el parentesco, la observación y la declaración jurada;
 - las líneas de firma del postulante y del apoderado.
 
-Se abre con `Ficha (PDF)` desde el menú de la fila o con `Ficha` desde el detalle. No se genera para inscripciones anuladas.
+Se abre con `Ficha (PDF)` desde el menú de la fila o con `Ficha` desde el detalle. No se genera para inscripciones anuladas. Si la inscripción es `APTO`, el carnet sale en la segunda hoja del mismo PDF, para imprimir ambos juntos. La tabla de pagos muestra solo los pagos de la inscripción; los de un cambio de carrera o de turno se ven en el detalle.
 
 ### 18.2. Carnet
 
 Es un PDF con:
 
-- en la mitad izquierda, los datos del postulante (turno, modalidad, carrera, documento, apellidos y nombres), la foto, la sede y el proceso;
+- en la mitad izquierda, el nombre del proceso en la cabecera (por ejemplo, `PROCESO 2027-III`), los datos del postulante (turno, modalidad, carrera, documento, apellidos y nombres), la foto y la sede;
 - en la mitad derecha, la firma y el sello, el nombre y cargo del director, el código QR y la nota.
 
-Se genera solo para inscripciones `ACTIVAS`, una por una (`Carnet (PDF)` en el menú de la fila o `Carnet` en el detalle) o en lote (`Carnets` en el listado).
+Se genera solo para inscripciones `APTO`, una por una (`Carnet (PDF)` en el menú de la fila o `Carnet` en el detalle) o en lote (`Carnets` en el listado).
 
 ### 18.3. Verificación del carnet
 
 El QR del carnet abre una página pública que muestra el nombre, el DNI parcialmente oculto, el proceso, la sede, la carrera y el turno, y si el carnet es:
 
-- `VÁLIDO`: la inscripción está activa;
-- `NO VÁLIDO`: la inscripción está anulada o pendiente.
+- `VÁLIDO`: la inscripción es `APTO`;
+- `NO VÁLIDO`: la inscripción está anulada o es `NO APTO`.
 
 Referencias de imagen:
 `[Figura GI-13: Ficha de matrícula]`
@@ -1106,7 +1159,7 @@ Para cambiar de inscripción basta con elegir otra obligación en la lista de la
 
 ### 19.3. Resultado esperado
 
-El pago pasa a `REGISTRADO` y la obligación recalcula su saldo, pasando a `PARCIAL` o `PAGADO` según corresponda. Si la inscripción estaba pendiente y ahora alcanza el mínimo, queda `ACTIVA`.
+El pago pasa a `REGISTRADO` y la obligación recalcula su saldo, pasando a `PARCIAL` o `PAGADO` según corresponda. Si la inscripción era `NO APTO` y ahora alcanza el mínimo, queda `APTO`.
 
 Referencia de imagen:
 `[Figura GI-16: Validación de pagos]`
@@ -1121,17 +1174,17 @@ Analizar las inscripciones del proceso con indicadores y gráficos, y exportarla
 
 1. ingresar a `Inscripciones > Reporte de inscripciones`;
 2. elegir el proceso (o `Todos los procesos`) y, si corresponde, la modalidad, la sede, el turno y el estado;
-3. revisar los indicadores: `Inscritos` (y cuántos desde el portal), `Activas`, `Pendientes` (con saldo y pago parcial) y `Recaudado` frente a lo esperado;
+3. revisar los indicadores: `Inscritos` (y cuántos desde el portal), `Aptos`, `No aptos` (con saldo y pago parcial) y `Recaudado` frente a lo esperado;
 4. revisar los gráficos:
    - `Inscripciones por día`, hasta los últimos 31 días con inscripciones;
    - `Estado de las inscripciones`;
    - `Estado del pago`, `Sexo` y `Origen` (personal o portal en línea);
-   - `Por carrera`, `Por modalidad`, `Por turno` y `Por sede`, con barras divididas en activas, pendientes y anuladas;
+   - `Por carrera`, `Por modalidad`, `Por turno` y `Por sede`, con barras divididas en aptos, no aptos y anulados;
 5. al pasar el mouse sobre un gráfico se ve su detalle; el botón `Tabla` de cada gráfico muestra las cifras exactas;
 6. seleccionar `Exportar Excel` para descargar el listado con los mismos filtros;
 7. verificar el archivo generado.
 
-La exportación con el formato CEPRE incluye los códigos de Admisión cuando están registrados (ver 13.6). Sus dos primeras columnas son `NRO_REG` (el código de inscripción, el mismo `N° REG.` de la exportación de pagos) y `FECHA_Y_HORA`, y las filas salen en orden de registro. Así se puede pegar directamente en la hoja `DATA CEPRE-UNU` del Drive, igual que la exportación de pagos en la hoja `PAGOS`.
+La exportación con el formato CEPRE incluye los códigos de Admisión cuando están registrados (ver 13.6). Sus dos primeras columnas son `NRO_REG` (el código de inscripción, el mismo `N° REG.` de la exportación de pagos) y `FECHA_Y_HORA`, y las filas salen en orden de registro. Así se puede pegar directamente en la hoja `DATA CEPRE-UNU` del Drive, igual que la exportación de pagos en la hoja `PAGOS`. Al final agrega las columnas `AULA`, `TURNO` y `ESTADO` (`APTO`, `NO APTO` o `ANULADO`); con el filtro de estado se obtiene, por ejemplo, la lista de solo aptos o solo no aptos.
 
 ### 20.3. Resultado esperado
 
@@ -1162,14 +1215,15 @@ Diferencias con el asistente del personal:
 - no se permite una segunda inscripción en el mismo proceso;
 - no se sube foto: se toma en el CEPRE-UNU;
 - la inscripción queda **EN REVISIÓN** hasta que un gestor la verifica y la aprueba (ver 16.8); si no se verifica, se anula;
-- hay un límite de intentos por minuto para evitar abusos.
+- hay un límite de intentos por minuto para evitar abusos;
+- si la resolución o constancia aún no está emitida, el responsable de la matrícula puede dar el código de autorización del proceso (ver 16.3.5) y la inscripción continúa en revisión.
 
 ### 21.2. Consultar la inscripción
 
 1. el postulante entra a `/postulante` y elige consultar;
 2. ingresa su DNI y el N° de operación de cualquiera de sus pagos;
 3. el sistema muestra el estado de la inscripción y su aula;
-4. puede usar `Descargar ficha` y, si la inscripción está activa, `Descargar carnet`.
+4. puede usar `Descargar ficha` y, si la inscripción es `APTO`, `Descargar carnet` (la ficha también trae el carnet en la segunda hoja); si su aula es virtual, ve `Entrar a la clase virtual`.
 
 Si el postulante pagó pero no terminó de inscribirse, la consulta muestra el aviso `Aún no completa su inscripción` con el botón `Inscribirme`, que lo lleva a la inscripción en línea. Si no hay pago ni inscripción con esos datos, indica que no se encontró la inscripción.
 
@@ -1218,14 +1272,14 @@ Para una operación ordenada, se recomienda seguir este flujo:
 8. entregar carnets sin haber configurado la firma y el director;
 9. asignar permisos excesivos a usuarios operativos;
 10. confundir la lengua materna: quien habla castellano desde niño marca `CASTELLANO`, no `NATIVA`;
-11. ignorar los pendientes de `Para atender` en el inicio, sobre todo las inscripciones activas sin aula.
+11. ignorar los pendientes de `Para atender` en el inicio, sobre todo las inscripciones aptas sin aula.
 
 ## 25. Datos demo cargados para el manual
 
 Para elaborar capturas y demostraciones, los datos de prueba incluyen:
 
 - el proceso `2026-I`;
-- `50` inscripciones activas en la modalidad `ORDINARIO` y el turno `MAÑANA`;
+- `50` inscripciones `APTO` en la modalidad `ORDINARIO` y el turno `MAÑANA`;
 - personas con ubigeo de `UCAYALI / CORONEL PORTILLO`;
 - pagos registrados y aulas asignadas;
 - el usuario `gestor.cepre` con el rol `GESTOR DE INSCRIPCIONES CEPRE` (inscripciones, pagos y reportes; los permisos de fotos se asignan aparte).

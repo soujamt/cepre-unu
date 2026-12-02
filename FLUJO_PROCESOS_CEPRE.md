@@ -4,6 +4,8 @@
 
 Este documento resume con diagramas **qué se hace y en qué orden** para que el sistema funcione de punta a punta. Empieza en la puesta en marcha y termina cuando el postulante tiene su ficha y su carnet y aparece en los reportes.
 
+> **Actualizado en diciembre de 2026:** la inscripción se muestra como **APTO** (internamente ACTIVO) y **NO APTO** (internamente PENDIENTE); código de autorización del proceso para un documento aún no emitido; cambio de carrera y de turno cobrados por separado con su regla de pago; aulas virtuales con enlace; lista de estudiantes por aula; ficha con el carnet en la segunda hoja.
+
 > **Actualizado en noviembre de 2026** para la nueva interfaz (Inertia + React): nombres de botones y menús, avisos del paso de pago, DNI automático, lengua materna CASTELLANO, aviso de pago sin inscripción en la consulta del portal, y el seguimiento con gráficos en el inicio y en el reporte.
 
 Complementa a:
@@ -44,7 +46,7 @@ flowchart LR
     P["Portal del postulante<br/>inscripción en línea"] --> R["Revisión<br/>del personal"]
     F --> P
     R --> H
-    E --> H["Inscripción ACTIVA"]
+    E --> H["Inscripción APTO"]
     H --> K["Fotos, ficha<br/>y carnet con QR"]
     H --> I["Reportes<br/>y exportación Excel"]
 ```
@@ -104,15 +106,15 @@ flowchart TD
         M2[Carreras]
         M3["Modalidades CEPRE<br/>condición: egresado o en colegio"]
         M4["Turnos<br/>con horario"]
-        M5[Aulas]
-        M6[Conceptos de pago]
+        M5["Aulas<br/>físicas o virtuales con enlace"]
+        M6["Conceptos de pago<br/>con su uso"]
         M7[Colegios]
     end
 
     subgraph CFG["Configuración académica: por cada proceso"]
-        C1["Proceso<br/>fechas y año desde el<br/>que es EXTRAORDINARIO"] --> C2["Oferta del proceso<br/>modalidades y carreras<br/>por sede y modalidad"]
+        C1["Proceso<br/>fechas, año desde el que es<br/>EXTRAORDINARIO y código de autorización"] --> C2["Oferta del proceso<br/>modalidades y carreras<br/>por sede y modalidad"]
         C1 --> C3["Aulas del proceso<br/>turno + aula + capacidad"]
-        C1 --> C4["Reglas de pago<br/>monto, cuotas y documento requerido"]
+        C1 --> C4["Reglas de pago<br/>monto, cuotas y documento requerido;<br/>también cambio de carrera y de turno"]
         C1 --> C5["Carnet<br/>director, cargo, firma y nota"]
         C1 -.al final.-> C6["Códigos de Admisión<br/>opcional"]
     end
@@ -131,10 +133,10 @@ flowchart TD
 
 | # | Menú | Qué registrar | Depende de |
 |---|---|---|---|
-| 1 | Configuración académica › Procesos | Nombre con el periodo en romanos (por ejemplo `2027-I`), fecha y hora de inicio y fin, y el **año desde el que es EXTRAORDINARIO** | — |
+| 1 | Configuración académica › Procesos | Nombre con el periodo en romanos (por ejemplo `2027-I`), fecha y hora de inicio y fin, el **año desde el que es EXTRAORDINARIO** y, si se usa, el **código de autorización** (lo conoce solo el responsable de la matrícula; se guarda cifrado) | — |
 | 2 | Configuración académica › Oferta del proceso | Modalidades CEPRE habilitadas y carreras habilitadas en cada sede para cada modalidad | Proceso, Sedes, Carreras, Modalidades |
 | 3 | Configuración académica › Aulas por proceso › Asignar aulas | Turno, aula y capacidad | Proceso, Turnos, Aulas |
-| 4 | Configuración académica › Reglas de pago | Concepto, monto total, cuotas y monto mínimo de la primera, documento requerido (por ejemplo, N° de resolución de beca), vigencia y, si aplica, modalidad | Proceso, Conceptos de pago |
+| 4 | Configuración académica › Reglas de pago | Concepto, monto total, cuotas y monto mínimo de la primera, documento requerido (por ejemplo, N° de resolución de beca), vigencia y, si aplica, modalidad. Además, una regla para `CAMBIO DE CARRERA` y otra para `CAMBIO DE TURNO`, con su monto y las fechas en que se permite cada cambio | Proceso, Conceptos de pago |
 | 5 | Configuración académica › Carnet | Nombre y cargo del director, imagen de firma y sello, nota del carnet | — |
 | 6 | Configuración académica › Códigos de Admisión *(al final, opcional)* | Códigos que entrega Admisión por sede, modalidad y carrera; se registran a mano o con la plantilla Excel (`Descargar plantilla` / `Cargar plantilla`) | Proceso con oferta |
 
@@ -148,7 +150,7 @@ Ejemplos de reglas de pago, como en el sistema anterior:
 | Beca académica | S/ 50 (libros) | N° de resolución y resolución escaneada |
 | Media beca | S/ 250 | N° de resolución y resolución escaneada |
 
-Una regla de S/ 0 debe pedir un documento: toda exoneración necesita su sustento.
+Una regla de S/ 0 de inscripción debe pedir un documento: toda exoneración necesita su sustento. Las reglas de un cambio (carrera o turno) no piden documento y no aparecen en el paso 1.
 
 > **Importante:** cada turno en el que se inscribe necesita al menos un aula habilitada con capacidad (paso 3). El asistente solo ofrece los turnos que tienen aulas.
 
@@ -161,6 +163,8 @@ Una regla de S/ 0 debe pedir un documento: toda exoneración necesita su sustent
 - [ ] La **oferta del proceso** tiene habilitadas una modalidad para egresados y otra para quienes están en el colegio, y las carreras de cada sede.
 - [ ] Cada turno tiene **aulas habilitadas con capacidad** suficiente.
 - [ ] Hay **reglas de pago habilitadas y vigentes hoy** para el proceso.
+- [ ] Si se permiten cambios de carrera o de turno, sus **reglas de cambio** tienen las fechas correctas.
+- [ ] Si se aceptarán becas o exoneraciones con el documento aún en trámite, el proceso tiene **código de autorización**.
 - [ ] El **carnet** tiene configurados el director, el cargo y la firma.
 - [ ] El personal operativo tiene un rol con los permisos de inscripciones, pagos y fotos.
 - [ ] Se cuenta con el **TXT del banco** del día para cargar los pagos.
@@ -218,17 +222,18 @@ flowchart TD
     P4["Paso 4 · Postulación<br/>sede, carrera y turno<br/>revisión del resumen y foto"] --> V4{"¿Aula con cupo<br/>en ese turno?"}
     V4 -- No --> X4[Error: sin aulas disponibles]
     V4 -- Sí --> S4["Se registra la inscripción<br/>código correlativo + aula automática<br/>pagos pasan a REGISTRADO"]
-    S4 --> OK([Inscripción ACTIVA])
+    S4 --> OK([Inscripción APTO])
 ```
 
 Notas:
 
 - **Pago no encontrado:** si no hay un pago LIBRE con ese DNI y número de operación, el asistente muestra un aviso con qué revisar (TXT cargado, pago manual registrado, pago no usado antes). Si lo hay, lista **todos** los pagos libres del DNI, con el buscado ya marcado.
 - **Tipo de documento:** al validar el pago, si el número tiene 8 dígitos se elige **DNI** automáticamente; con otra longitud el usuario elige el tipo (por ejemplo, carné de extranjería).
+- **Identidad étnica:** es opcional.
 - **Lengua materna:** `CASTELLANO`, `NATIVA` (pide la lengua nativa) o `EXTRANJERA` (pide la lengua extranjera). Un postulante mestizo que habla castellano marca `MESTIZO` y `CASTELLANO`.
 - **Validación:** todos los datos los valida el servidor; los campos con error se marcan en rojo con su mensaje.
 - **Modalidad automática:** si el año de egreso es menor o igual al máximo del proceso, el postulante es egresado (ORDINARIO); si es mayor, está en el colegio (EXTRAORDINARIO O RESERVA). Se toma la modalidad CEPRE habilitada en el proceso para esa condición.
-- **Activación:** la inscripción queda ACTIVA en cuanto lo pagado alcanza el mínimo de la regla. Como el paso 1 ya lo exige, normalmente queda activa al terminar.
+- **Activación:** la inscripción queda **APTO** en cuanto lo pagado alcanza el mínimo de la regla; mientras no, es **NO APTO**. Como el paso 1 ya lo exige, normalmente queda APTO al terminar.
 - **Duplicados:** si el postulante ya tiene una inscripción en el mismo proceso, el sistema avisa y el personal decide si continuar.
 - **Aula:** se asigna sola, recorriendo las aulas del turno por lugar, piso y nombre, y tomando la primera con cupo. Puede cambiarse desde el menú de la fila en el listado (**Asignar aula**).
 
@@ -243,7 +248,7 @@ flowchart LR
     C --> D{"¿N° usado por<br/>otro postulante?"}
     D -- Sí --> X["Rechazado"]
     D -- No --> E["Pasos 2 a 4"]
-    E --> F(["Inscripción ACTIVA<br/>pago EXONERADO S/ 0<br/>constancia guardada"])
+    E --> F(["Inscripción APTO<br/>pago EXONERADO S/ 0<br/>constancia guardada"])
 ```
 
 - En el **portal** el postulante también elige **Sin costo**: DNI, N° de constancia y la constancia escaneada (PDF o foto). La inscripción queda **EN REVISIÓN** y una alerta le advierte que el personal verificará su constancia original y que, si no se verifica, será anulada. El administrativo compara el original con el escaneado del detalle y aprueba (sin documento no se puede aprobar), o la anula.
@@ -251,6 +256,23 @@ flowchart LR
 - La constancia se guarda en `storage/app/private/beneficios/{proceso}` y se ve en el detalle de la inscripción (**Ver constancia**). Desde ahí también se sube o reemplaza.
 - Las becas siguen con pago (S/ 50 o S/ 250), pero también suben su resolución escaneada, en el asistente del personal o en el portal. Sin el documento no se puede **Aprobar revisión**.
 - Los documentos subidos en asistentes que no se terminaron se borran solos al día siguiente.
+
+### 6.2. Documento aún no emitido: código de autorización
+
+```mermaid
+flowchart LR
+    A["Beca o exoneración<br/>sin resolución o constancia emitida"] --> B["Paso 1 · marcar<br/>La … aún no está emitida"]
+    B --> C{"¿Código de autorización<br/>del proceso correcto?"}
+    C -- No --> X["No continúa<br/>(intentos limitados)"]
+    C -- Sí --> D["Pasos 2 a 4<br/>sin N° ni documento"]
+    D --> E(["Inscripción EN REVISIÓN"])
+    E --> F["Cuando se emite: registrar el N° y subir<br/>el escaneado en el detalle"]
+    F --> G["Aprobar revisión"]
+```
+
+- Solo aparece si la regla pide documento y el proceso tiene código. Funciona en el asistente del personal y en el portal (el responsable da el código bajo su supervisión).
+- El código no se muestra ni se guarda en la inscripción; en la base está cifrado.
+- Sin el documento escaneado no se puede **Aprobar revisión**.
 
 ---
 
@@ -277,12 +299,12 @@ sequenceDiagram
     W->>S: Registra la inscripción EN REVISIÓN
     S-->>P: Código de inscripción
     G->>S: Inscripciones › Ver solo en revisión › Aprobar revisión
-    S->>S: Si el pago alcanza el mínimo: ACTIVA
+    S->>S: Si el pago alcanza el mínimo: APTO
     P->>W: Consulta con DNI + N° de operación
     alt Pagó pero no terminó de inscribirse
         W-->>P: Aviso "Aún no completa su inscripción" + botón Inscribirme
     else Tiene inscripción
-        W-->>P: Estado, aula y ficha; carnet si está ACTIVA
+        W-->>P: Estado, aula (y enlace si es virtual) y ficha; carnet si es APTO
     end
 ```
 
@@ -309,9 +331,10 @@ flowchart LR
 ```
 
 - **Fotos:** se guardan por DNI (sirven para todos los procesos), recortadas a 300 × 400 px. Se suben en lote con **Subir fotos** y se exportan con **Descargar ZIP** por proceso para la imprenta. La foto también aparece en el listado de inscripciones y en las últimas inscripciones del inicio; sin foto se muestran las iniciales.
-- **Ficha de matrícula:** datos del postulante, del colegio, de la postulación y la tabla de pagos, con espacio para firmas. Se abre desde el menú de la fila (**Ficha (PDF)**) o desde el detalle (**Ficha**).
-- **Carnet:** solo para inscripciones ACTIVAS. Se genera uno por uno (**Carnet (PDF)** o **Carnet** en el detalle) o en lote con los filtros del listado (**Carnets**).
-- **Verificación:** el QR del carnet lleva a una página pública que muestra el nombre, el DNI enmascarado y si la inscripción es **VÁLIDA** (ACTIVA) o **NO VÁLIDA** (anulada o pendiente).
+- **Ficha de matrícula:** datos del postulante, del colegio, de la postulación y la tabla de pagos de la inscripción, con espacio para firmas. Si la inscripción es APTO, el carnet sale en la segunda hoja. Se abre desde el menú de la fila (**Ficha (PDF)**) o desde el detalle (**Ficha**).
+- **Carnet:** solo para inscripciones APTO; muestra el nombre del proceso (por ejemplo, `PROCESO 2027-III`). Se genera uno por uno (**Carnet (PDF)** o **Carnet** en el detalle) o en lote con los filtros del listado (**Carnets**).
+- **Verificación:** el QR del carnet lleva a una página pública que muestra el nombre, el DNI enmascarado y si la inscripción es **VÁLIDA** (APTO) o **NO VÁLIDA** (anulada o NO APTO).
+- **Lista de estudiantes por aula:** en **Mantenedores › Turnos** (todas las aulas del turno, una hoja por aula) o en **Aulas por proceso** (una sola aula). Es un PDF generado al momento, con código, apellidos y nombres, DNI, carrera, estado y firma.
 
 ---
 
@@ -325,8 +348,8 @@ flowchart LR
     RE --> EX["Exportar Excel<br/>formato CEPRE"]
 ```
 
-- **Inicio:** muestra el proceso vigente con el avance del periodo y los días que faltan, los inscritos, las inscripciones y pagos validados de hoy, las activas, las que están en revisión, las que tienen saldo y lo **recaudado** frente a lo esperado. Tiene gráficos de inscripciones por día (últimos 14 días), estado de las inscripciones, carreras con más inscritos, estado del pago, turno y sede, la **ocupación de aulas** por turno y la lista **Para atender** (inscripciones en línea por aprobar, pagos por regularizar, inscripciones activas sin aula y pagos del banco sin usar), cada una con su enlace.
-- **Reporte de inscripciones:** con los mismos filtros que el Excel (proceso, modalidad, sede, turno y estado) muestra indicadores, recaudación y gráficos por día, estado, pago, sexo, origen (personal o portal), carrera, modalidad, turno y sede. Cada gráfico tiene la vista **Tabla** con las cifras exactas.
+- **Inicio:** muestra el proceso vigente con el avance del periodo y los días que faltan, los inscritos, las inscripciones y pagos validados de hoy, los aptos, las que están en revisión, las que tienen saldo y lo **recaudado** frente a lo esperado. Tiene gráficos de inscripciones por día (últimos 14 días), estado de las inscripciones, carreras con más inscritos, estado del pago, turno y sede, la **ocupación de aulas** por turno y la lista **Para atender** (inscripciones en línea por aprobar, pagos por regularizar, inscripciones aptas sin aula y pagos del banco sin usar), cada una con su enlace.
+- **Reporte de inscripciones:** con los mismos filtros que el Excel (proceso, modalidad, sede, turno y estado) muestra indicadores, recaudación y gráficos por día, estado, pago, sexo, origen (personal o portal), carrera, modalidad, turno y sede. Cada gráfico tiene la vista **Tabla** con las cifras exactas. El Excel agrega al final el aula, el turno y el estado (APTO, NO APTO o ANULADO).
 
 ---
 
@@ -336,16 +359,16 @@ flowchart LR
 
 ```mermaid
 stateDiagram-v2
-    [*] --> PENDIENTE: Postulación guardada
-    PENDIENTE --> ACTIVO: Lo pagado alcanza el mínimo
-    PENDIENTE --> EN_REVISION: Registrada desde el portal
-    EN_REVISION --> ACTIVO: Aprobada por un gestor
+    [*] --> NO_APTO: Postulación guardada
+    NO_APTO --> APTO: Lo pagado alcanza el mínimo
+    NO_APTO --> EN_REVISION: Registrada desde el portal o con documento en trámite
+    EN_REVISION --> APTO: Aprobada por un gestor
     EN_REVISION --> ANULADO: Anulada con motivo
-    ACTIVO --> ANULADO: Anulada con motivo (mín. 10 caracteres), libera el aula
+    APTO --> ANULADO: Anulada con motivo (mín. 10 caracteres), libera el aula
     ANULADO --> [*]
 ```
 
-> "EN REVISIÓN" no es un estado aparte: es una inscripción PENDIENTE marcada para revisión. En el listado aparece con su propia etiqueta y el aviso **En revisión (N)** con el botón **Ver solo en revisión**.
+> En pantalla y en los reportes se muestran **APTO** y **NO APTO**; internamente siguen siendo ACTIVO y PENDIENTE. "EN REVISIÓN" no es un estado aparte: es una inscripción marcada para revisión. En el listado aparece con su propia etiqueta y el aviso **En revisión (N)** con el botón **Ver solo en revisión**.
 
 ### 10.2. Pago (detalle del banco o manual)
 
@@ -380,7 +403,7 @@ stateDiagram-v2
 
 | Entidad | Estados |
 |---|---|
-| Inscripción | PENDIENTE (o EN REVISIÓN) · ACTIVO · ANULADO |
+| Inscripción | NO APTO (o EN REVISIÓN) · APTO · ANULADO (internamente PENDIENTE · ACTIVO · ANULADO) |
 | Pago | LIBRE · REGISTRADO (internamente PENDIENTE · ASOCIADO · OBSERVADO) |
 | Obligación de pago | PENDIENTE · PARCIAL · PAGADO · EXONERADO · ANULADO |
 | Validación de pago | PENDIENTE · VERIFICADO · RECHAZADO |
@@ -399,11 +422,12 @@ stateDiagram-v2
 7. **Ubigeo:** al abrir el buscador de ubigeo sin escribir se ofrecen los distritos de Ucayali, y al buscar, Ucayali aparece primero.
 8. **Exportación para Admisión y el Drive:** el Excel con el formato CEPRE empieza con `NRO_REG` (código de inscripción) y `FECHA_Y_HORA`, en orden de registro, como la hoja `DATA CEPRE-UNU` del Drive. Usa los códigos de Admisión del proceso cuando están registrados; si no, muestra los nombres de la sede y la carrera.
 9. **Sincronización con el Drive:** cada 10 minutos (y con el botón `Drive` del listado) el sistema reescribe las hojas `DATA CEPRE-UNU {periodo}` y `PAGOS {periodo}` del Drive de CEPRE UNU virtual mediante un Apps Script. Así el buscador de estudiantes muestra el aula al día aunque el sistema solo funcione en la red local.
-10. **Edición de la postulación:** sede, carrera o turno se cambian con confirmación y motivo; si cambia el turno se reasigna el aula. Cada cambio queda en el historial de la inscripción.
+10. **Edición de la postulación:** sede, carrera o turno se cambian con confirmación y motivo; si cambia el turno se reasigna el aula. El cambio de carrera y el de turno se cobran por separado: cada uno necesita su regla de pago vigente hoy (sus fechas dicen cuándo se permite) y un pago LIBRE del DNI del postulante que alcance el monto; el pago queda REGISTRADO en una obligación aparte y no cambia el estado de la inscripción. El cambio de solo la sede no se cobra. Cada cambio queda en el historial de la inscripción, con el pago usado.
 11. **Modalidad:** se sugiere por el año de egreso; el personal puede elegir otra habilitada y solo se ofrecen las carreras de esa sede y modalidad. En el portal siempre es la sugerida.
 12. **Pagos faltantes del TXT:** los que `Asociar pendientes` no asocia por DNI se asocian a mano desde el detalle de la importación; si el DNI del pago es otro, se exige un motivo que queda en la validación.
 13. **Foto en el asistente:** desde el paso 2 la ficha lateral muestra la foto registrada para el DNI (o permite subirla, solo al personal).
-14. **Exonerados:** las reglas de S/ 0 (Parentesco UNU) se inscriben como `Sin costo`, sin pago, y la obligación queda `EXONERADO`. Un N° de constancia no se repite entre postulantes distintos. Toda regla que pide documento exige subir el escaneado, en el asistente del personal y en el portal; las del portal quedan en revisión y no se aprueban sin él. Una inscripción en línea que no se verifica se anula.
+14. **Exonerados:** las reglas de S/ 0 (Parentesco UNU) se inscriben como `Sin costo`, sin pago, y la obligación queda `EXONERADO`. Un N° de constancia no se repite entre postulantes distintos. Toda regla que pide documento exige subir el escaneado, en el asistente del personal y en el portal; las del portal quedan en revisión y no se aprueban sin él. Una inscripción en línea que no se verifica se anula. Con el código de autorización del proceso, una beca o exoneración cuyo documento aún no se emite continúa y queda en revisión.
+15. **Aulas virtuales:** no tienen piso ni lugar; el enlace de la clase se ve en el detalle y, si la inscripción es APTO, en la consulta del portal.
 
 ---
 
@@ -412,4 +436,4 @@ stateDiagram-v2
 | # | Observación | Impacto | Sugerencia |
 |---|---|---|---|
 | 1 | `.env.example` usa `SESSION_DRIVER=database` y `CACHE_STORE=database`, pero no existen migraciones para las tablas `sessions` ni `cache`. | Una instalación hecha desde `.env.example` da error 500. `.env.red-local.example` usa `file` y no tiene el problema. | Crear las migraciones o cambiar el ejemplo a `file`. |
-| 2 | Solo se pueden anular inscripciones ACTIVAS o en revisión. | Una inscripción PENDIENTE hecha por el personal, que no llegó al mínimo, ocupa aula hasta completarse. | Permitir anularlas o liberar su aula al cerrar el proceso. |
+| 2 | Solo se pueden anular inscripciones APTO o en revisión. | Una inscripción NO APTO hecha por el personal, que no llegó al mínimo, ocupa aula hasta completarse. | Permitir anularlas o liberar su aula al cerrar el proceso. |

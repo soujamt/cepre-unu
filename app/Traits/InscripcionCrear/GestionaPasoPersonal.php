@@ -184,7 +184,7 @@ trait GestionaPasoPersonal
                 },
             ],
             'personaForm.tipo_lengua_materna' => ['required', 'in:'.collect(TipoLenguaMaternaPersona::cases())->pluck('value')->implode(',')],
-            'personaForm.id_identidad_etnica' => ['required', 'integer', 'exists:tbl_identidad_etnica,id_iet'],
+            'personaForm.id_identidad_etnica' => ['nullable', 'integer', 'exists:tbl_identidad_etnica,id_iet'],
             'personaForm.id_lengua_nativa' => [
                 'nullable',
                 'integer',
@@ -228,7 +228,6 @@ trait GestionaPasoPersonal
             'personaForm.id_ubigeo_domicilio.required' => 'El ubigeo de domicilio es obligatorio.',
             'personaForm.direccion.required' => 'La direccion es obligatoria.',
             'personaForm.tipo_lengua_materna.required' => 'El tipo de lengua materna es obligatorio.',
-            'personaForm.id_identidad_etnica.required' => 'La identidad etnica es obligatoria.',
             'personaForm.correo_electronico.email' => 'El correo electronico debe ser valido.',
             'personaForm.correo_electronico.required' => 'El correo electronico es obligatorio.',
             'personaForm.celular.required' => 'El celular es obligatorio.',
@@ -287,7 +286,7 @@ trait GestionaPasoPersonal
                         ? (int) $data['personaForm']['id_tipo_discapacidad']
                         : null,
                     'tipo_lengua_materna_per' => $data['personaForm']['tipo_lengua_materna'],
-                    'id_identidad_etnica' => (int) $data['personaForm']['id_identidad_etnica'],
+                    'id_identidad_etnica' => filled($data['personaForm']['id_identidad_etnica']) ? (int) $data['personaForm']['id_identidad_etnica'] : null,
                     'id_lengua_nativa' => $data['personaForm']['tipo_lengua_materna'] === TipoLenguaMaternaPersona::Nativa->value
                         ? (int) $data['personaForm']['id_lengua_nativa']
                         : null,

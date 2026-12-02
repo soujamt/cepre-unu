@@ -45,12 +45,12 @@ interface PropsReporte {
 
 const TODOS = 'todos';
 
-const nombreEstado: Record<string, string> = { ACTIVO: 'Activas', PENDIENTE: 'Pendientes', ANULADO: 'Anuladas' };
+const nombreEstado: Record<string, string> = { ACTIVO: 'Aptos', PENDIENTE: 'No aptos', ANULADO: 'Anulados' };
 
 const seriesEstado: SerieApilada<Grupo>[] = [
-    { clave: 'activas', nombre: 'Activas', color: colorGrafico.activo },
-    { clave: 'pendientes', nombre: 'Pendientes', color: colorGrafico.pendiente },
-    { clave: 'anuladas', nombre: 'Anuladas', color: colorGrafico.anulado },
+    { clave: 'activas', nombre: 'Aptos', color: colorGrafico.activo },
+    { clave: 'pendientes', nombre: 'No aptos', color: colorGrafico.pendiente },
+    { clave: 'anuladas', nombre: 'Anulados', color: colorGrafico.anulado },
 ];
 
 const coloresSerie = [colorGrafico.serie1, colorGrafico.serie2, colorGrafico.serie3, colorGrafico.neutro];
@@ -62,7 +62,7 @@ const partesCategoricas = (conteos: Conteo[]): Parte[] =>
     conteos.map((conteo, indice) => ({ clave: conteo.clave, nombre: titulo(conteo.nombre), total: conteo.total, color: coloresSerie[Math.min(indice, coloresSerie.length - 1)] }));
 
 const tablaGrupos = (primera: string, grupos: Grupo[]) => ({
-    columnas: [primera, 'Activas', 'Pendientes', 'Anuladas', 'Total'],
+    columnas: [primera, 'Aptos', 'No aptos', 'Anulados', 'Total'],
     filas: grupos.map((grupo) => [grupo.nombre, grupo.activas, grupo.pendientes, grupo.anuladas, grupo.total]),
 });
 
@@ -110,14 +110,14 @@ export default function ReporteInscripciones(props: PropsReporte) {
             <Resumen>
                 <ResumenItem etiqueta="Inscritos" valor={numero(resumen.total)} icono={Users} tono="info" detalle={`${numero(resumen.desdePortal)} desde el portal`} />
                 <ResumenItem
-                    etiqueta="Activas"
+                    etiqueta="Aptos"
                     valor={numero(resumen.activas)}
                     icono={CircleCheck}
                     tono="exito"
                     detalle={`${resumen.total === 0 ? 0 : Math.round((resumen.activas / resumen.total) * 100)}% · ${numero(resumen.anuladas)} anuladas`}
                 />
                 <ResumenItem
-                    etiqueta="Pendientes"
+                    etiqueta="No aptos"
                     valor={numero(resumen.pendientes)}
                     icono={Clock}
                     tono={resumen.pendientes > 0 ? 'aviso' : 'neutro'}

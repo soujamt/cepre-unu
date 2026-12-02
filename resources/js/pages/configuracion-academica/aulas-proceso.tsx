@@ -1,13 +1,14 @@
 import { router } from '@inertiajs/react';
-import { Layers } from '@keyline-icons/react/fill';
+import { FileText, Layers } from '@keyline-icons/react/fill';
 import { CampoTexto } from '@/components/campo';
 import { FiltroLista } from '@/components/filtro-lista';
 import { ListadoCatalogo } from '@/components/listado-catalogo';
 import type { OpcionProceso } from '@/components/selector-proceso';
 import { Badge } from '@/components/ui/badge';
 import { useCatalogo } from '@/hooks/use-catalogo';
+import { usePermiso } from '@/hooks/use-permiso';
 import { inicio } from '@/routes';
-import { asignar, destroy, estado, index, update } from '@/routes/aulas';
+import { asignar, destroy, estado, estudiantes, index, update } from '@/routes/aulas';
 import type { FiltrosCatalogo, Opcion, Paginado, Registro } from '@/types';
 
 interface Asignacion {
@@ -31,6 +32,7 @@ interface PropsAulasProceso {
 }
 
 export default function AulasProceso({ asignaciones, filtros, procesos, turnos }: PropsAulasProceso) {
+    const puede = usePermiso();
     const { formulario, control } = useCatalogo({
         vacio: { capacidad: '' },
         aFormulario: (asignacion: Asignacion) => ({ capacidad: String(asignacion.capacidad) }),
@@ -86,6 +88,14 @@ export default function AulasProceso({ asignaciones, filtros, procesos, turnos }
                             {asignacion.inscritos} / {asignacion.capacidad}
                         </span>
                     ),
+                },
+            ]}
+            accionesExtra={(asignacion) => [
+                {
+                    etiqueta: 'Lista de estudiantes',
+                    icono: FileText,
+                    visible: puede('inscripcion_indice'),
+                    alSeleccionar: () => window.open(estudiantes.url(asignacion.id), '_blank', 'noopener'),
                 },
             ]}
             campos={

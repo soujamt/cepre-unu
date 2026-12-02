@@ -13,9 +13,16 @@ enum EstadoInscripcion: string implements PresentableEnum
     case Activo = 'ACTIVO';
     case Anulado = 'ANULADO';
 
+    /**
+     * Nombre que ve el usuario, como en el sistema anterior: APTO o NO APTO.
+     */
     public function getNombre(): string
     {
-        return $this->value;
+        return match ($this) {
+            self::Pendiente => 'NO APTO',
+            self::Activo => 'APTO',
+            self::Anulado => 'ANULADO',
+        };
     }
 
     public function getColor(): string

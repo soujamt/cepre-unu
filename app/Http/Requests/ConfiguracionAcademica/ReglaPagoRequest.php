@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\ConfiguracionAcademica;
 
+use App\Enums\UsoConceptoPago;
 use App\Models\ConceptoPago;
 use App\Models\Proceso;
 use App\Models\ReglaPago;
@@ -23,7 +24,8 @@ class ReglaPagoRequest extends FormRequest
 
     /**
      * Sin cuotas, el máximo es 1 y no hay monto mínimo; exigir pago completo y
-     * permitir cuotas se excluyen entre sí.
+     * permitir cuotas se excluyen entre sí. Las reglas de un cambio o de otro pago no
+     * piden documento: el documento sustenta solo una exoneración de la inscripción.
      */
     protected function prepareForValidation(): void
     {
@@ -33,7 +35,15 @@ class ReglaPagoRequest extends FormRequest
             'permite_cuotas' => $permiteCuotas,
             'requiere_pago_completo' => $this->boolean('requiere_pago_completo'),
             'numero_maximo_cuotas' => $permiteCuotas ? $this->input('numero_maximo_cuotas') : 1,
+            ...($this->esDeInscripcion() ? [] : ['documento_requerido' => null]),
         ]);
+    }
+
+    private function esDeInscripcion(): bool
+    {
+        $concepto = filled($this->input('id_concepto_pago')) ? ConceptoPago::query()->find((int) $this->input('id_concepto_pago')) : null;
+
+        return ($concepto?->uso_cpg ?? UsoConceptoPago::Inscripcion) === UsoConceptoPago::Inscripcion;
     }
 
     /**
@@ -102,7 +112,7 @@ class ReglaPagoRequest extends FormRequest
             'numero_maximo_cuotas' => [Rule::excludeIf(! $permiteCuotas), 'required', 'integer', 'min:2'],
             'requiere_pago_completo' => ['boolean'],
             'documento_requerido' => [
-                Rule::requiredIf(fn (): bool => is_numeric($this->input('monto_total')) && (float) $this->input('monto_total') <= 0),
+                Rule::requiredIf(fn (): bool => $this->esDeInscripcion() && is_numeric($this->input('monto_total')) && (float) $this->input('monto_total') <= 0),
                 'nullable',
                 Rule::in(self::DOCUMENTOS_REQUERIDOS),
             ],

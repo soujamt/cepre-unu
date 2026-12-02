@@ -1,6 +1,6 @@
 import { ArrowRight, BadgePercent, CreditCard, Search } from '@keyline-icons/react/fill';
 import { Aviso } from '@/components/aviso';
-import { CampoArchivo, CampoSelect, CampoTexto } from '@/components/campo';
+import { CampoArchivo, CampoCasilla, CampoSelect, CampoTexto } from '@/components/campo';
 import type { ControlAsistente } from '@/components/asistente/use-asistente';
 import type { DatosAsistente, OpcionRegla } from '@/components/asistente/tipos';
 import { Button } from '@/components/ui/button';
@@ -113,30 +113,59 @@ export function PasoPago({ asistente, control, alSalir }: { asistente: DatosAsis
     );
 
     // N° de la constancia o resolución y, en el asistente del personal, el documento escaneado.
+    const documentoEnTramite = asistente.pago.documentoEnTramite;
+    const nombreDocumento = asistente.pago.nombreDocumento ?? 'documento';
+
+    // N° y escaneado del documento o, si aún no se emite, el código del responsable de la matrícula.
     const camposDocumento = documentoRequerido && (
         <>
-            <CampoTexto
-                etiqueta={documentoRequerido}
-                autoComplete="off"
-                value={String(pago.numero_documento_beneficio)}
-                onChange={(evento) => cambiar('pagoForm', 'numero_documento_beneficio', evento.target.value)}
-                error={errores['pagoForm.numero_documento_beneficio']}
-                ayuda={asistente.modoPublico ? `Muestre su ${asistente.pago.nombreDocumento ?? 'documento'} original al personal administrativo: la revisará antes de aprobar su inscripción.` : undefined}
-                requerido
-            />
-            {asistente.pago.pideArchivo && (
-                <CampoArchivo
-                    etiqueta={etiquetaEscaneado(asistente.pago.nombreDocumento)}
-                    nombre={asistente.pago.archivo}
-                    accept={TIPOS_DOCUMENTO_BENEFICIO}
-                    pesoMaximoMb={PESO_MAXIMO_DOCUMENTO_MB}
-                    alElegir={subirDocumento}
-                    error={errores.documentoBeneficio}
-                    ayuda="PDF, JPG o PNG de hasta 5 MB."
+            {asistente.pago.puedeDocumentoEnTramite && (
+                <CampoCasilla
+                    etiqueta={`La ${nombreDocumento} aún no está emitida`}
+                    descripcion="El responsable de la matrícula ingresa su código de autorización. La inscripción queda EN REVISIÓN hasta validar el documento."
+                    marcado={documentoEnTramite}
+                    alCambiar={(valor) => cambiar('pagoForm', 'documento_en_tramite', valor, true)}
+                    className="sm:col-span-2"
+                />
+            )}
+            {documentoEnTramite ? (
+                <CampoTexto
+                    etiqueta="Código de autorización"
+                    type="password"
+                    autoComplete="off"
+                    value={String(pago.codigo_autorizacion ?? '')}
+                    onChange={(evento) => cambiar('pagoForm', 'codigo_autorizacion', evento.target.value)}
+                    error={errores['pagoForm.codigo_autorizacion']}
+                    ayuda="Solo lo conoce el responsable de la matrícula."
                     className={sinPago ? undefined : 'sm:col-span-2'}
-                    disabled={procesando}
                     requerido
                 />
+            ) : (
+                <>
+                    <CampoTexto
+                        etiqueta={documentoRequerido}
+                        autoComplete="off"
+                        value={String(pago.numero_documento_beneficio)}
+                        onChange={(evento) => cambiar('pagoForm', 'numero_documento_beneficio', evento.target.value)}
+                        error={errores['pagoForm.numero_documento_beneficio']}
+                        ayuda={asistente.modoPublico ? `Muestre su ${nombreDocumento} original al personal administrativo: la revisará antes de aprobar su inscripción.` : undefined}
+                        requerido
+                    />
+                    {asistente.pago.pideArchivo && (
+                        <CampoArchivo
+                            etiqueta={etiquetaEscaneado(asistente.pago.nombreDocumento)}
+                            nombre={asistente.pago.archivo}
+                            accept={TIPOS_DOCUMENTO_BENEFICIO}
+                            pesoMaximoMb={PESO_MAXIMO_DOCUMENTO_MB}
+                            alElegir={subirDocumento}
+                            error={errores.documentoBeneficio}
+                            ayuda="PDF, JPG o PNG de hasta 5 MB."
+                            className={sinPago ? undefined : 'sm:col-span-2'}
+                            disabled={procesando}
+                            requerido
+                        />
+                    )}
+                </>
             )}
         </>
     );
@@ -169,9 +198,9 @@ export function PasoPago({ asistente, control, alSalir }: { asistente: DatosAsis
                         {camposDocumento}
                     </div>
                     {documentoRequerido &&
-                        (asistente.modoPublico ? (
-                            <Aviso tono="aviso" titulo="Su inscripción quedará en revisión">
-                                El personal administrativo del CEPRE-UNU verificará su {asistente.pago.nombreDocumento ?? 'documento'} original. Si no se verifica, su inscripción será anulada.
+                        (asistente.modoPublico || documentoEnTramite ? (
+                            <Aviso tono="aviso" titulo={asistente.modoPublico ? 'Su inscripción quedará en revisión' : 'La inscripción quedará EN REVISIÓN'}>
+                                El personal administrativo del CEPRE-UNU verificará la {nombreDocumento} original. Si no se verifica, la inscripción será anulada.
                             </Aviso>
                         ) : (
                             <Aviso tono="info" titulo="La inscripción quedará EXONERADA (S/ 0)">
@@ -266,6 +295,12 @@ export function PasoPago({ asistente, control, alSalir }: { asistente: DatosAsis
                                 </CampoSelect>
                                 {camposDocumento}
                             </div>
+
+                            {documentoEnTramite && (
+                                <Aviso tono="aviso" titulo="La inscripción quedará EN REVISIÓN">
+                                    Hasta validar la {nombreDocumento}: el personal administrativo la sube con su N° en el detalle de la inscripción. Si no se verifica, la inscripción será anulada.
+                                </Aviso>
+                            )}
 
                             {montoMinimo !== null && (
                                 <Aviso tono={alcanza ? 'exito' : 'aviso'} titulo={`Marcado ${soles(montoMarcado)} de un mínimo de ${soles(montoMinimo)}`}>

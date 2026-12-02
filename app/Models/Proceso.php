@@ -4,15 +4,18 @@ namespace App\Models;
 
 use App\Enums\EstadoProceso;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Hash;
 
 /**
  * Proceso de admisión. Su nombre identifica el periodo con el año y el número
  * del periodo en romanos (2026-I, 2026-II o 2026-III). La inscripción se abre en la fecha y hora de
  * inicio y se cierra en la fecha y hora de fin (hora de America/Lima).
  */
-#[Fillable(['codigo_pro', 'nombre_pro', 'fecha_inicio_pro', 'fecha_fin_pro', 'anio_egreso_max_ordinario_pro', 'estado_pro'])]
+#[Fillable(['codigo_pro', 'nombre_pro', 'fecha_inicio_pro', 'fecha_fin_pro', 'anio_egreso_max_ordinario_pro', 'codigo_autorizacion_pro', 'estado_pro'])]
+#[Hidden(['codigo_autorizacion_pro'])]
 #[Table('tbl_proceso', key: 'id_pro')]
 class Proceso extends LegacyModel
 {
@@ -126,5 +129,18 @@ class Proceso extends LegacyModel
     public function procesoAulas(): HasMany
     {
         return $this->hasMany(ProcesoAula::class, 'id_proceso', 'id_pro');
+    }
+
+    public function tieneCodigoAutorizacion(): bool
+    {
+        return filled($this->codigo_autorizacion_pro);
+    }
+
+    /**
+     * El código que da el responsable de la matrícula para continuar sin el documento.
+     */
+    public function codigoAutorizacionValido(?string $codigo): bool
+    {
+        return $this->tieneCodigoAutorizacion() && filled($codigo) && Hash::check(trim((string) $codigo), (string) $this->codigo_autorizacion_pro);
     }
 }

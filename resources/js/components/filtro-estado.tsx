@@ -39,8 +39,19 @@ export function ContadorFiltro({ cantidad }: { cantidad: number }) {
  * Filtro por estado: casillas con el color de cada estado. Los estados elegidos se
  * muestran dentro del botón (hasta dos; luego, la cantidad).
  */
-export function FiltroEstado({ seleccionados, alCambiar, valores = estadosCatalogo }: { seleccionados: string[]; alCambiar: (estados: string[]) => void; valores?: string[] }) {
-    const estados = todosLosEstados.filter((estado) => valores.includes(estado.valor));
+export function FiltroEstado({
+    seleccionados,
+    alCambiar,
+    valores = estadosCatalogo,
+    etiquetas = {},
+}: {
+    seleccionados: string[];
+    alCambiar: (estados: string[]) => void;
+    valores?: string[];
+    /** Nombres propios de una pantalla, por ejemplo APTO para ACTIVO en inscripciones. */
+    etiquetas?: Record<string, string>;
+}) {
+    const estados = todosLosEstados.filter((estado) => valores.includes(estado.valor)).map((estado) => ({ ...estado, etiqueta: etiquetas[estado.valor] ?? estado.etiqueta }));
     const elegidos = estados.filter((estado) => seleccionados.includes(estado.valor));
     const alternar = (valor: string, marcado: boolean): void => {
         alCambiar(marcado ? [...seleccionados, valor] : seleccionados.filter((estado) => estado !== valor));

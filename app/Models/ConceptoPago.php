@@ -3,11 +3,12 @@
 namespace App\Models;
 
 use App\Enums\EstadoCatalogo;
+use App\Enums\UsoConceptoPago;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['codigo_cpg', 'nombre_cpg', 'descripcion_cpg', 'permite_cuotas_cpg', 'estado_cpg'])]
+#[Fillable(['codigo_cpg', 'nombre_cpg', 'descripcion_cpg', 'uso_cpg', 'permite_cuotas_cpg', 'estado_cpg'])]
 #[Table('tbl_concepto_pago', key: 'id_cpg')]
 class ConceptoPago extends LegacyModel
 {
@@ -15,6 +16,7 @@ class ConceptoPago extends LegacyModel
     {
         return array_merge(parent::casts(), [
             'permite_cuotas_cpg' => 'boolean',
+            'uso_cpg' => UsoConceptoPago::class,
             'estado_cpg' => EstadoCatalogo::class,
         ]);
     }

@@ -13,7 +13,8 @@ use RuntimeException;
 
 /**
  * Cambio de sede, carrera o turno de una inscripción registrada, confirmado con un
- * motivo que queda en el historial.
+ * motivo que queda en el historial. El cambio de carrera y el de turno se cobran con
+ * un pago libre del postulante, según la regla de pago vigente de cada uno.
  */
 class InscripcionEdicionController extends Controller
 {
@@ -27,7 +28,7 @@ class InscripcionEdicionController extends Controller
             ->findOrFail($id);
 
         if (! $cambio->esEditable($registro)) {
-            return $this->alDetalle($inscripcion, 'Solo se pueden editar inscripciones activas o pendientes.', 'warning');
+            return $this->alDetalle($inscripcion, 'Solo se pueden editar inscripciones que no estén anuladas.', 'warning');
         }
 
         return Inertia::render('inscripciones/editar', [
@@ -47,6 +48,8 @@ class InscripcionEdicionController extends Controller
             ],
             'sedes' => $cambio->sedes($registro),
             'turnos' => $cambio->turnos($registro),
+            'requisitos' => $cambio->requisitosDeCambio($registro),
+            'pagosLibres' => $cambio->pagosLibres($registro),
         ]);
     }
 
@@ -55,7 +58,15 @@ class InscripcionEdicionController extends Controller
         $datos = $request->validated();
 
         try {
-            $cambio->aplicar($request->inscripcion()->id_ins, (int) $datos['sede'], (int) $datos['carrera'], (int) $datos['turno'], $datos['motivo']);
+            $cambio->aplicar(
+                $request->inscripcion()->id_ins,
+                (int) $datos['sede'],
+                (int) $datos['carrera'],
+                (int) $datos['turno'],
+                $datos['motivo'],
+                isset($datos['pago_carrera']) ? (int) $datos['pago_carrera'] : null,
+                isset($datos['pago_turno']) ? (int) $datos['pago_turno'] : null,
+            );
         } catch (RuntimeException $error) {
             return back()->withErrors(['cambios' => $error->getMessage()]);
         }

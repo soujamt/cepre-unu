@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['nombre_aul', 'piso_aul', 'lugar_aul', 'orden_aul', 'estado_aul'])]
+#[Fillable(['nombre_aul', 'piso_aul', 'lugar_aul', 'virtual_aul', 'enlace_aul', 'orden_aul', 'estado_aul'])]
 #[Table('tbl_aula', key: 'id_aul')]
 class Aula extends LegacyModel
 {
@@ -17,6 +17,7 @@ class Aula extends LegacyModel
     {
         return array_merge(parent::casts(), [
             'piso_aul' => PisoAula::class,
+            'virtual_aul' => 'boolean',
             'lugar_aul' => LugarAula::class,
             'orden_aul' => 'integer',
             'estado_aul' => EstadoCatalogo::class,
@@ -26,5 +27,13 @@ class Aula extends LegacyModel
     public function procesoAulas(): HasMany
     {
         return $this->hasMany(ProcesoAula::class, 'id_aula');
+    }
+
+    /**
+     * Piso y local del aula, o VIRTUAL si las clases son en línea.
+     */
+    public function ubicacion(): string
+    {
+        return $this->virtual_aul ? 'VIRTUAL' : implode(' · ', array_filter([$this->piso_aul?->getNombre(), $this->lugar_aul?->getNombre()]));
     }
 }

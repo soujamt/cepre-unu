@@ -169,7 +169,7 @@ test('the sync sends the DATA and PAGOS sheets of the proceso with the drive str
         ->and($fila['APELLIDO_CASADA'])->toBe('')
         ->and($fila['AULA'])->toBe('A-101')
         ->and($fila['TURNO'])->toBe('MAÑANA PRUEBA')
-        ->and($fila['ESTADO'])->toBe('ACTIVO')
+        ->and($fila['ESTADO'])->toBe('APTO')
         ->and($pagos['archivo'])->toBe('PAGOS 2027-II')
         ->and($pagos['pestana'])->toBe('PAGOS')
         ->and($pagos['encabezados'])->toBe(['NRO.', 'FECHA', 'DNI', 'REFERENCIA', 'IMPORTE', 'N° OPERACIÓN', 'UBICACIÓN', 'ESTADO', 'N° REG.', 'SEDE', 'OBSERVACIÓN'])

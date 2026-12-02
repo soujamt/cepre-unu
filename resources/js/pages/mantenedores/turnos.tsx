@@ -1,9 +1,10 @@
-import { Clock } from '@keyline-icons/react/fill';
+import { Clock, FileText } from '@keyline-icons/react/fill';
 import { CampoTexto } from '@/components/campo';
 import { ListadoCatalogo } from '@/components/listado-catalogo';
 import { useCatalogo } from '@/hooks/use-catalogo';
+import { usePermiso } from '@/hooks/use-permiso';
 import { inicio } from '@/routes';
-import { destroy, estado, index, store, update } from '@/routes/turnos';
+import { destroy, estado, estudiantes, index, store, update } from '@/routes/turnos';
 import type { FiltrosCatalogo, Paginado, Registro } from '@/types';
 
 interface Turno {
@@ -14,12 +15,15 @@ interface Turno {
     descripcion: string;
     horaInicio: string;
     horaFin: string;
+    /** Aulas y estudiantes del turno en el proceso actual. */
     aulas: number;
+    estudiantes: number;
     estado: string;
     registro: Registro | null;
 }
 
-export default function Turnos({ turnos, filtros }: { turnos: Paginado<Turno>; filtros: FiltrosCatalogo }) {
+export default function Turnos({ turnos, filtros, proceso }: { turnos: Paginado<Turno>; filtros: FiltrosCatalogo; proceso: string | null }) {
+    const puede = usePermiso();
     const { formulario, control } = useCatalogo({
         vacio: { codigo: '', nombre: '', hora_inicio: '', hora_fin: '' },
         aFormulario: (turno: Turno) => ({ codigo: turno.codigo, nombre: turno.nombre, hora_inicio: turno.horaInicio, hora_fin: turno.horaFin }),
@@ -39,8 +43,17 @@ export default function Turnos({ turnos, filtros }: { turnos: Paginado<Turno>; f
             vacio={{ icono: Clock, titulo: 'No se encontraron turnos registrados.' }}
             columnas={[
                 { clave: 'codigo', titulo: 'Código', className: 'w-28', celda: (turno) => <span className="font-mono text-xs font-medium text-zinc-600 dark:text-zinc-300">{turno.codigo}</span> },
-                { clave: 'nombre', titulo: 'Nombre', className: 'whitespace-normal font-medium text-zinc-800 dark:text-zinc-100', celda: (turno) => turno.descripcion },
-                { clave: 'aulas', titulo: 'Aulas', className: 'w-24 tabular-nums', celda: (turno) => turno.aulas },
+                { clave: 'nombre', titulo: 'Nombre', className: 'min-w-56 whitespace-normal font-medium text-zinc-800 dark:text-zinc-100', celda: (turno) => turno.descripcion },
+                { clave: 'aulas', titulo: proceso ? `Aulas ${proceso}` : 'Aulas', className: 'w-28 tabular-nums', celda: (turno) => turno.aulas },
+                { clave: 'estudiantes', titulo: 'Estudiantes', className: 'w-28 tabular-nums', celda: (turno) => turno.estudiantes },
+            ]}
+            accionesExtra={(turno) => [
+                {
+                    etiqueta: 'Lista de estudiantes por aula',
+                    icono: FileText,
+                    visible: proceso !== null && turno.aulas > 0 && puede('inscripcion_indice'),
+                    alSeleccionar: () => window.open(estudiantes.url(turno.id), '_blank', 'noopener'),
+                },
             ]}
             campos={
                 <>

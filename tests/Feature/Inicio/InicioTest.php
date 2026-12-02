@@ -37,7 +37,7 @@ test('the dashboard summarizes the enabled process', function () {
             ->where('resumen.enRevision', 0)
             ->where('resumen.conSaldo', 1)
             ->where('resumen.pagoParcial', 1)
-            ->where('graficos.porEstado.0', ['clave' => 'ACTIVO', 'nombre' => 'ACTIVO', 'total' => 49])
+            ->where('graficos.porEstado.0', ['clave' => 'ACTIVO', 'nombre' => 'APTO', 'total' => 49])
             ->has('graficos.porDia', 14)
             ->where('graficos.porDia.13.fecha', now()->toDateString())
             ->where('graficos.porDia.13.total', 1)
@@ -48,7 +48,7 @@ test('the dashboard summarizes the enabled process', function () {
             ->where('alertas.0.detalle', '1 inscripción con saldo pendiente o pago parcial.')
             ->has('recientes', 6)
             ->where('recientes.0.id', encode($inscripciones->last()->id_ins))
-            ->where('recientes.0.estado', 'Activo')
+            ->where('recientes.0.estado', 'Apto')
             ->where('recientes.0.foto', fn (string $foto): bool => str_starts_with($foto, route('fotos.ver', $documentoConFoto)))
             ->where('recientes.1.foto', null));
 });
