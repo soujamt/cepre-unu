@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Usuario;
+use App\Support\NovedadesSistema;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Middleware;
@@ -16,8 +17,11 @@ class HandleInertiaRequests extends Middleware
      */
     protected $rootView = 'app';
 
+    public function __construct(private NovedadesSistema $novedades) {}
+
     /**
-     * Datos compartidos con todas las páginas: la aplicación, el usuario y sus permisos.
+     * Datos compartidos con todas las páginas: la aplicación (con la versión de las
+     * novedades), el usuario, sus permisos y las novedades que aún no vio.
      *
      * Los avisos (toasts) no van aquí: se envían con Inertia::flash() para que no
      * queden guardados en el historial del navegador.
@@ -30,9 +34,10 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'app' => [
                 'nombre' => config('app.name'),
-                'version' => config('app.version'),
+                'version' => $this->novedades->versionActual(),
             ],
             'auth' => fn (): array => $this->datosDeSesion($request->user()),
+            'novedades' => fn (): ?array => $request->user() instanceof Usuario ? $this->novedades->avisoPendiente($request->user()) : null,
         ];
     }
 

@@ -11,7 +11,7 @@
 
 > **Cambios en la versión 1.3:** se renovó la interfaz. Las pantallas cambian sin recargar la página, los formularios se abren en un panel lateral a la derecha, las acciones delicadas (eliminar, anular, cambiar de estado) piden confirmación en un diálogo y los mensajes aparecen abajo a la derecha. El menú lateral agrupa los módulos en secciones que se pueden plegar, y el tema claro u oscuro se elige con el botón de la barra superior. Los módulos, permisos y procedimientos no cambian.
 
-> **Cambios en la versión 1.7:** el estado de la inscripción se muestra como `APTO` (antes ACTIVA) y `NO APTO` (antes PENDIENTE) en todo el sistema: listado, filtros, detalle, inicio, reportes, Excel, portal y Drive; la identidad étnica es opcional; el proceso tiene un `Código de autorización` que conoce el responsable de la matrícula para continuar una beca o exoneración cuyo documento aún no se emite (la inscripción queda en revisión); los conceptos de pago tienen un `Uso`, y el cambio de carrera y el de turno se cobran por separado, cada uno con su regla de pago (sus fechas dicen cuándo se permite) y un pago libre del postulante; las aulas pueden ser virtuales, con el enlace de la clase en lugar de piso y lugar; `Turnos` muestra las aulas y los estudiantes de cada turno en el proceso actual y descarga la lista de estudiantes por aula en PDF; la ficha de matrícula trae el carnet en la segunda hoja y el carnet muestra el nombre del proceso; y el Excel del reporte de inscripciones agrega el aula, el turno y el estado.
+> **Cambios en la versión 1.7:** el estado de la inscripción se muestra como `APTO` (antes ACTIVA) y `NO APTO` (antes PENDIENTE) en todo el sistema: listado, filtros, detalle, inicio, reportes, Excel, portal y Drive; la identidad étnica es opcional; el proceso tiene un `Código de autorización` que conoce el responsable de la matrícula para continuar una beca o exoneración cuyo documento aún no se emite (la inscripción queda en revisión); los conceptos de pago tienen un `Uso`, y el cambio de carrera y el de turno se cobran por separado, cada uno con su regla de pago (sus fechas dicen cuándo se permite) y un pago libre del postulante; las aulas pueden ser virtuales, con el enlace de la clase en lugar de piso y lugar; `Turnos` muestra las aulas y los estudiantes de cada turno en el proceso actual y descarga la lista de estudiantes por aula en PDF; la ficha de matrícula trae el carnet en la segunda hoja y el carnet muestra el nombre del proceso; el Excel del reporte de inscripciones agrega el aula, el turno y el estado; y el sistema tiene la pantalla `Novedades` (el número de versión, abajo en el menú lateral) con lo que cambió en cada versión y cómo usarlo. La primera vez que cada usuario entra después de una actualización, el sistema le muestra lo nuevo (ver 9.4).
 
 > **Cambios en la versión 1.6:** los exonerados (por ejemplo, Parentesco UNU, de S/ 0) se inscriben con la opción `Sin costo` del paso 1, sin registrar un pago, y quedan `EXONERADOS`; toda modalidad que pide documento (constancia o resolución) exige subirlo escaneado en el asistente; el detalle de la inscripción muestra el documento y permite subirlo o reemplazarlo; en el portal, el exonerado también se inscribe con `Sin costo` y sube su constancia escaneada, y la inscripción queda en revisión hasta que el personal verifica el documento original (si no se verifica, se anula); en el portal la beca también sube su resolución; ninguna inscripción con beca o exoneración se aprueba sin el documento escaneado; los pagos manuales ya no admiten importe 0; y la barra superior tiene el botón `Portal del postulante`.
 
@@ -236,6 +236,17 @@ El usuario debe comprender rápidamente el estado actual de las inscripciones y 
 
 Referencia de imagen:
 `[Figura SA-03: Panel principal con indicadores]`
+
+### 9.4. Novedades del sistema
+
+Cada actualización del sistema queda registrada en la pantalla `Novedades`, con lo que cambió y cómo usarlo. Se abre con el número de versión que aparece abajo en el menú lateral (por ejemplo, `v1.7`).
+
+- **Aviso al entrar:** la primera vez que un usuario entra después de una actualización, se abre la ventana `Novedades de la versión ...` con la lista de cambios. `Entendido` la cierra y `Ver cómo usarlo` abre la pantalla de novedades. En los dos casos no vuelve a salir para ese usuario hasta la siguiente versión, aunque entre desde otro equipo. Mientras no la vea, el número de versión del menú lateral muestra un punto azul.
+- **Pantalla `Novedades`:** la versión actual muestra cada cambio con el módulo donde está, una explicación, los pasos de `Cómo usarlo` y el botón `Ir a la pantalla`. Debajo están las versiones anteriores, con un resumen de lo que trajo cada una.
+- **Según el perfil:** cada usuario ve solo los cambios de las pantallas a las que tiene acceso. Por ejemplo, el gestor no ve los cambios de `Reglas de pago` si su rol no tiene ese permiso.
+
+Referencia de imagen:
+`[Figura SA-03B: Aviso de novedades al entrar y pantalla Novedades]`
 
 ## 10. Manual del perfil SuperAdministrador
 

@@ -1,6 +1,7 @@
 import { Head, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { AvisoNovedades } from '@/components/aviso-novedades';
 import { EncabezadoApp, TituloPagina } from '@/components/encabezado-app';
 import { MenuLateral } from '@/components/menu-lateral';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
@@ -42,6 +43,8 @@ export default function AppLayout({ titulo, subtitulo, icono, migas, children }:
                     </div>
                 </div>
             </main>
+
+            <AvisoNovedades />
         </div>
     );
 }

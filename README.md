@@ -21,6 +21,7 @@ Sistema de gestión académica y de inscripciones del Centro Preuniversitario de
 - **Cambios con cobro**: el cambio de carrera y el de turno se cobran por separado, cada uno con su regla de pago (sus fechas dicen cuándo se permite) y un pago libre del postulante, dentro de una transacción que reasigna el aula y guarda el historial.
 - **Portal del postulante**: inscripción con el DNI que pagó, revisión del personal antes de activarla, y ficha y carnet descargables con enlaces firmados.
 - **Permisos por rol**: el menú, los botones y las rutas se filtran con los mismos permisos.
+- **Novedades del sistema**: cada versión registra en `config/novedades.php` qué cambió y cómo usarlo. La primera vez que un usuario entra después de una actualización ve un aviso con lo nuevo (filtrado por sus permisos), y la pantalla `Novedades` guarda el historial de versiones.
 - **Interfaz** con tema claro y oscuro, tablas con filtros en la URL, formularios en paneles laterales y confirmaciones en diálogos.
 
 ## Estructura del frontend
