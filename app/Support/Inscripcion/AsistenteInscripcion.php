@@ -312,7 +312,8 @@ abstract class AsistenteInscripcion
                 'personaForm' => $this->personaForm,
                 'generalForm' => $this->generalForm,
                 'postulacionForm' => $this->postulacionForm,
-                'pagoForm' => $this->pagoForm,
+                // El código de autorización nunca vuelve al navegador.
+                'pagoForm' => [...$this->pagoForm, 'codigo_autorizacion' => ''],
             ],
             'pagosSeleccionados' => collect($this->pagosSeleccionados)->filter()->keys()->map(fn (mixed $id): int => (int) $id)->values()->all(),
             'proceso' => [
@@ -330,7 +331,9 @@ abstract class AsistenteInscripcion
                 'sinPago' => $this->esPagoSinCosto(),
                 'documentoRequerido' => $regla?->documento_requerido_rpa,
                 'nombreDocumento' => $regla?->nombreDocumento(),
-                'pideArchivo' => $this->pideDocumentoEscaneado($regla),
+                'pideArchivo' => $this->pideDocumentoEscaneado($regla) && ! $this->documentoEnTramite(),
+                'puedeDocumentoEnTramite' => $this->puedeDocumentoEnTramite($regla),
+                'documentoEnTramite' => $this->documentoEnTramite(),
                 'archivo' => $this->tieneDocumentoBeneficio() ? ($this->documentoBeneficio['nombre'] ?? null) : null,
                 'montoMinimo' => $regla === null ? null : (float) $this->montoMinimoRegla($regla),
                 'montoMarcado' => (float) $this->montoPagosSeleccionados(),

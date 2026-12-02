@@ -1,11 +1,11 @@
 import { Banknote } from '@keyline-icons/react/fill';
-import { CampoArea, CampoCasilla, CampoTexto } from '@/components/campo';
+import { CampoArea, CampoCasilla, CampoSelect, CampoTexto } from '@/components/campo';
 import { ListadoCatalogo } from '@/components/listado-catalogo';
 import { Badge } from '@/components/ui/badge';
 import { useCatalogo } from '@/hooks/use-catalogo';
 import { inicio } from '@/routes';
 import { destroy, estado, index, store, update } from '@/routes/conceptos-pago';
-import type { FiltrosCatalogo, Paginado, Registro } from '@/types';
+import type { FiltrosCatalogo, Opcion, Paginado, Registro } from '@/types';
 
 interface ConceptoPago {
     id: number;
@@ -13,18 +13,22 @@ interface ConceptoPago {
     nombre: string;
     descripcion: string | null;
     permiteCuotas: boolean;
+    /** Inscripción, cambio de carrera, cambio de turno u otro pago. */
+    uso: string;
+    usoNombre: string;
     reglas: number;
     estado: string;
     registro: Registro | null;
 }
 
-export default function ConceptosPago({ conceptos, filtros }: { conceptos: Paginado<ConceptoPago>; filtros: FiltrosCatalogo }) {
+export default function ConceptosPago({ conceptos, filtros, usos }: { conceptos: Paginado<ConceptoPago>; filtros: FiltrosCatalogo; usos: Opcion[] }) {
     const { formulario, control } = useCatalogo({
-        vacio: { codigo: '', nombre: '', descripcion: '', permite_cuotas: false },
+        vacio: { codigo: '', nombre: '', descripcion: '', uso: 'INSCRIPCION', permite_cuotas: false },
         aFormulario: (concepto: ConceptoPago) => ({
             codigo: concepto.codigo,
             nombre: concepto.nombre,
             descripcion: concepto.descripcion ?? '',
+            uso: concepto.uso,
             permite_cuotas: concepto.permiteCuotas,
         }),
         idDe: (concepto) => concepto.id,
@@ -54,6 +58,7 @@ export default function ConceptosPago({ conceptos, filtros }: { conceptos: Pagin
                         </>
                     ),
                 },
+                { clave: 'uso', titulo: 'Uso', celda: (concepto) => <Badge variant={concepto.uso === 'INSCRIPCION' ? 'secondary' : 'info'}>{concepto.usoNombre}</Badge> },
                 {
                     clave: 'cuotas',
                     titulo: 'Cuotas',
@@ -86,6 +91,20 @@ export default function ConceptosPago({ conceptos, filtros }: { conceptos: Pagin
                         error={formulario.errors.descripcion}
                         maxLength={1000}
                     />
+                    <CampoSelect
+                        etiqueta="Uso"
+                        value={formulario.data.uso}
+                        onChange={(evento) => formulario.setData('uso', evento.target.value)}
+                        error={formulario.errors.uso}
+                        ayuda="Inscripción: sus reglas salen en el asistente. Cambio de carrera o de turno: su regla se cobra al editar la postulación."
+                        requerido
+                    >
+                        {usos.map((uso) => (
+                            <option key={uso.valor} value={uso.valor}>
+                                {uso.nombre}
+                            </option>
+                        ))}
+                    </CampoSelect>
                     <CampoCasilla
                         etiqueta="Permite cuotas"
                         descripcion="Las reglas de pago con este concepto podrán dividirse en cuotas."

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Mantenedores;
 
 use App\Enums\EstadoCatalogo;
+use App\Enums\UsoConceptoPago;
 use App\Http\Controllers\CatalogoController;
 use App\Http\Requests\Mantenedores\ConceptoPagoRequest;
 use App\Models\ConceptoPago;
@@ -27,6 +28,8 @@ class ConceptoPagoController extends CatalogoController
                 'nombre' => $concepto->nombre_cpg,
                 'descripcion' => $concepto->descripcion_cpg,
                 'permiteCuotas' => (bool) $concepto->permite_cuotas_cpg,
+                'uso' => $concepto->uso_cpg->value,
+                'usoNombre' => $concepto->uso_cpg->getNombre(),
                 'reglas' => $concepto->reglas_pago_count,
                 'estado' => $concepto->estado_cpg->value,
                 'registro' => $this->registro($concepto->creado_en),
@@ -35,6 +38,7 @@ class ConceptoPagoController extends CatalogoController
         return Inertia::render('mantenedores/conceptos-pago', [
             'conceptos' => $conceptos,
             'filtros' => $filtros,
+            'usos' => array_map(fn (UsoConceptoPago $uso): array => ['valor' => $uso->value, 'nombre' => $uso->getNombre()], UsoConceptoPago::cases()),
         ]);
     }
 
@@ -69,7 +73,7 @@ class ConceptoPagoController extends CatalogoController
     }
 
     /**
-     * @return array{codigo_cpg: string, nombre_cpg: string, descripcion_cpg: ?string, permite_cuotas_cpg: bool}
+     * @return array{codigo_cpg: string, nombre_cpg: string, descripcion_cpg: ?string, uso_cpg: string, permite_cuotas_cpg: bool}
      */
     private function datos(ConceptoPagoRequest $request): array
     {
@@ -77,6 +81,7 @@ class ConceptoPagoController extends CatalogoController
             'codigo_cpg' => $request->validated('codigo'),
             'nombre_cpg' => $request->validated('nombre'),
             'descripcion_cpg' => $request->validated('descripcion'),
+            'uso_cpg' => $request->validated('uso') ?? UsoConceptoPago::Inscripcion->value,
             'permite_cuotas_cpg' => $request->boolean('permite_cuotas'),
         ];
     }

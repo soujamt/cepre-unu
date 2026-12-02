@@ -101,12 +101,12 @@ const accesosRapidos: { titulo: string; descripcion: string; icono: NombreIcono;
     { titulo: 'Usuarios', descripcion: 'Usuarios, roles y permisos', icono: 'usuarios', tono: 'neutro', href: usuarios.url(), permiso: 'usuario_indice' },
 ];
 
-const nombreEstado: Record<string, string> = { ACTIVO: 'Activas', PENDIENTE: 'Pendientes', ANULADO: 'Anuladas' };
+const nombreEstado: Record<string, string> = { ACTIVO: 'Aptos', PENDIENTE: 'No aptos', ANULADO: 'Anulados' };
 
 const seriesEstado: SerieApilada<Grupo>[] = [
-    { clave: 'activas', nombre: 'Activas', color: colorGrafico.activo },
-    { clave: 'pendientes', nombre: 'Pendientes', color: colorGrafico.pendiente },
-    { clave: 'anuladas', nombre: 'Anuladas', color: colorGrafico.anulado },
+    { clave: 'activas', nombre: 'Aptos', color: colorGrafico.activo },
+    { clave: 'pendientes', nombre: 'No aptos', color: colorGrafico.pendiente },
+    { clave: 'anuladas', nombre: 'Anulados', color: colorGrafico.anulado },
 ];
 
 const coloresSerie = [colorGrafico.serie1, colorGrafico.serie2, colorGrafico.serie3, colorGrafico.neutro];
@@ -284,7 +284,7 @@ export default function Inicio({ proceso, resumen, graficos, actividadHoy, alert
 
                     <Resumen>
                         <ResumenItem
-                            etiqueta="Activas"
+                            etiqueta="Aptos"
                             valor={numero(resumen.activas)}
                             icono={CircleCheck}
                             tono="exito"
@@ -345,7 +345,7 @@ export default function Inicio({ proceso, resumen, graficos, actividadHoy, alert
                             titulo="Carreras con más inscritos"
                             descripcion={graficos.porCarrera.length > 8 ? `Las 8 con más inscritos de ${graficos.porCarrera.length} carreras.` : 'Inscritos por carrera y estado.'}
                             accion={puede('reporte_inscripcion_indice') ? <EnlaceVer href={reporteInscripciones.url()}>Reporte</EnlaceVer> : undefined}
-                            tabla={{ columnas: ['Carrera', 'Activas', 'Pendientes', 'Anuladas', 'Total'], filas: graficos.porCarrera.map((grupo) => [grupo.nombre, grupo.activas, grupo.pendientes, grupo.anuladas, grupo.total]) }}
+                            tabla={{ columnas: ['Carrera', 'Aptos', 'No aptos', 'Anulados', 'Total'], filas: graficos.porCarrera.map((grupo) => [grupo.nombre, grupo.activas, grupo.pendientes, grupo.anuladas, grupo.total]) }}
                         >
                             <BarrasApiladas filas={graficos.porCarrera} series={seriesEstado} maximoFilas={8} />
                         </TarjetaGrafico>

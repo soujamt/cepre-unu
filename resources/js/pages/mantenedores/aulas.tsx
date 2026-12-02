@@ -1,5 +1,5 @@
-import { Building } from '@keyline-icons/react/fill';
-import { CampoSelect, CampoTexto } from '@/components/campo';
+import { Building, Link } from '@keyline-icons/react/fill';
+import { CampoCasilla, CampoSelect, CampoTexto } from '@/components/campo';
 import { ListadoCatalogo } from '@/components/listado-catalogo';
 import { Badge } from '@/components/ui/badge';
 import { useCatalogo } from '@/hooks/use-catalogo';
@@ -10,8 +10,11 @@ import type { FiltrosCatalogo, Opcion, Paginado, Registro } from '@/types';
 interface Aula {
     id: number;
     nombre: string;
-    piso: string;
-    lugar: string;
+    piso: string | null;
+    lugar: string | null;
+    /** Clases en línea: sin piso ni local, con el enlace de la clase. */
+    virtual: boolean;
+    enlace: string | null;
     orden: number;
     /** Asignaciones del aula en los procesos. */
     uso: number;
@@ -34,8 +37,8 @@ const claseLugar: Record<string, string> = {
 
 export default function Aulas({ aulas, filtros, pisos, lugares }: PropsAulas) {
     const { formulario, control } = useCatalogo({
-        vacio: { nombre: '', piso: '', lugar: '', orden: '' },
-        aFormulario: (aula: Aula) => ({ nombre: aula.nombre, piso: aula.piso, lugar: aula.lugar, orden: String(aula.orden) }),
+        vacio: { nombre: '', virtual: false, piso: '', lugar: '', enlace: '', orden: '' },
+        aFormulario: (aula: Aula) => ({ nombre: aula.nombre, virtual: aula.virtual, piso: aula.piso ?? '', lugar: aula.lugar ?? '', enlace: aula.enlace ?? '', orden: String(aula.orden) }),
         idDe: (aula) => aula.id,
         nombreDe: (aula) => aula.nombre,
         rutas: { store, update, estado, destroy },
@@ -52,58 +55,70 @@ export default function Aulas({ aulas, filtros, pisos, lugares }: PropsAulas) {
             vacio={{ icono: Building, titulo: 'No se encontraron aulas registradas.' }}
             columnas={[
                 { clave: 'nombre', titulo: 'Nombre', className: 'font-medium text-zinc-800 dark:text-zinc-100', celda: (aula) => aula.nombre },
-                { clave: 'piso', titulo: 'Piso', celda: (aula) => aula.piso },
+                { clave: 'piso', titulo: 'Piso', celda: (aula) => aula.piso ?? '—' },
                 {
                     clave: 'lugar',
                     titulo: 'Lugar',
-                    celda: (aula) => (
-                        <Badge variant="secondary" className={claseLugar[aula.lugar]}>
-                            {aula.lugar}
-                        </Badge>
-                    ),
+                    celda: (aula) =>
+                        aula.virtual ? (
+                            <span className="inline-flex items-center gap-2">
+                                <Badge variant="info">VIRTUAL</Badge>
+                                {aula.enlace && (
+                                    <a href={aula.enlace} target="_blank" rel="noopener noreferrer" className="text-index-600 dark:text-index-300 inline-flex items-center gap-1 text-xs hover:underline">
+                                        <Link className="size-3.5" />
+                                        Enlace
+                                    </a>
+                                )}
+                            </span>
+                        ) : (
+                            <Badge variant="secondary" className={claseLugar[aula.lugar ?? '']}>
+                                {aula.lugar}
+                            </Badge>
+                        ),
                 },
                 { clave: 'orden', titulo: 'Orden', className: 'w-20 tabular-nums', celda: (aula) => aula.orden },
                 { clave: 'uso', titulo: 'Uso', className: 'w-24 tabular-nums', celda: (aula) => aula.uso },
             ]}
             campos={
                 <>
-                    <CampoTexto
-                        etiqueta="Nombre"
-                        value={formulario.data.nombre}
-                        onChange={(evento) => formulario.setData('nombre', evento.target.value)}
-                        error={formulario.errors.nombre}
-                        requerido
+                    <CampoTexto etiqueta="Nombre" value={formulario.data.nombre} onChange={(evento) => formulario.setData('nombre', evento.target.value)} error={formulario.errors.nombre} requerido />
+                    <CampoCasilla
+                        etiqueta="Aula virtual"
+                        descripcion="Clases en línea: no tiene piso ni local, lleva el enlace de la clase."
+                        marcado={formulario.data.virtual}
+                        alCambiar={(valor) => formulario.setData('virtual', valor)}
+                        error={formulario.errors.virtual}
                     />
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <CampoSelect
-                            etiqueta="Piso"
-                            value={formulario.data.piso}
-                            onChange={(evento) => formulario.setData('piso', evento.target.value)}
-                            error={formulario.errors.piso}
-                            requerido
-                        >
-                            <option value="">Seleccionar</option>
-                            {pisos.map((piso) => (
-                                <option key={piso.valor} value={piso.valor}>
-                                    {piso.nombre}
-                                </option>
-                            ))}
-                        </CampoSelect>
-                        <CampoSelect
-                            etiqueta="Lugar"
-                            value={formulario.data.lugar}
-                            onChange={(evento) => formulario.setData('lugar', evento.target.value)}
-                            error={formulario.errors.lugar}
-                            requerido
-                        >
-                            <option value="">Seleccionar</option>
-                            {lugares.map((lugar) => (
-                                <option key={lugar.valor} value={lugar.valor}>
-                                    {lugar.nombre}
-                                </option>
-                            ))}
-                        </CampoSelect>
-                    </div>
+                    {formulario.data.virtual ? (
+                        <CampoTexto
+                            etiqueta="Enlace de la clase"
+                            type="url"
+                            inputMode="url"
+                            value={formulario.data.enlace}
+                            onChange={(evento) => formulario.setData('enlace', evento.target.value)}
+                            error={formulario.errors.enlace}
+                            ayuda="Por ejemplo, el enlace de Google Meet o Zoom. Se puede agregar después."
+                        />
+                    ) : (
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <CampoSelect etiqueta="Piso" value={formulario.data.piso} onChange={(evento) => formulario.setData('piso', evento.target.value)} error={formulario.errors.piso} requerido>
+                                <option value="">Seleccionar</option>
+                                {pisos.map((piso) => (
+                                    <option key={piso.valor} value={piso.valor}>
+                                        {piso.nombre}
+                                    </option>
+                                ))}
+                            </CampoSelect>
+                            <CampoSelect etiqueta="Lugar" value={formulario.data.lugar} onChange={(evento) => formulario.setData('lugar', evento.target.value)} error={formulario.errors.lugar} requerido>
+                                <option value="">Seleccionar</option>
+                                {lugares.map((lugar) => (
+                                    <option key={lugar.valor} value={lugar.valor}>
+                                        {lugar.nombre}
+                                    </option>
+                                ))}
+                            </CampoSelect>
+                        </div>
+                    )}
                     <CampoTexto
                         etiqueta="Orden"
                         type="number"
@@ -122,7 +137,7 @@ export default function Aulas({ aulas, filtros, pisos, lugares }: PropsAulas) {
 
 Aulas.layout = {
     titulo: 'Aulas',
-    subtitulo: 'Aulas por piso y local; se asignan a los turnos de cada proceso.',
+    subtitulo: 'Aulas por piso y local, o virtuales con su enlace; se asignan a los turnos de cada proceso.',
     icono: 'aulas',
     migas: [{ titulo: 'Inicio', href: inicio.url() }, { titulo: 'Mantenedores' }, { titulo: 'Aulas', href: index.url() }],
 };

@@ -115,6 +115,19 @@ class Inscripcion extends LegacyModel
     }
 
     /**
+     * Obligación de la inscripción (no la de un cambio de carrera o de turno): la última.
+     */
+    public function obligacionInscripcion(): ?InscripcionObligacionPago
+    {
+        $this->loadMissing('obligacionesPago.reglaPago.conceptoPago');
+
+        return $this->obligacionesPago
+            ->filter(fn (InscripcionObligacionPago $obligacion): bool => $obligacion->reglaPago?->esDeInscripcion() ?? true)
+            ->sortByDesc('id_iop')
+            ->first();
+    }
+
+    /**
      * Estado del pago de la inscripción según sus obligaciones: SIN REGLA, EXONERADO,
      * PAGADO, PARCIAL o PENDIENTE (requiere las obligaciones cargadas).
      */

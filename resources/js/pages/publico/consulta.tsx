@@ -13,7 +13,7 @@ interface Resultado {
     codigo: string;
     nombre: string;
     estado: string;
-    aula: { nombre: string; detalle: string } | null;
+    aula: { nombre: string; detalle: string; enlace: string | null } | null;
     datos: { etiqueta: string; valor: string | null }[];
     enlaces: { ficha: string; carnet: string | null } | null;
 }
@@ -101,6 +101,11 @@ export default function Consulta() {
                         <p className="text-xs font-semibold tracking-[0.18em] text-zinc-500 uppercase dark:text-zinc-400">Su aula</p>
                         <p className="mt-1 text-xl font-semibold text-zinc-900 dark:text-white">{resultado.aula?.nombre ?? 'Por asignar'}</p>
                         {resultado.aula && <p className="text-sm text-zinc-500 dark:text-zinc-400">{resultado.aula.detalle}</p>}
+                        {resultado.aula?.enlace && (
+                            <a href={resultado.aula.enlace} target="_blank" rel="noopener noreferrer" className="text-index-600 dark:text-index-300 mt-1 inline-block text-sm font-medium hover:underline">
+                                Entrar a la clase virtual
+                            </a>
+                        )}
                     </div>
 
                     <dl className="mt-5 grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">

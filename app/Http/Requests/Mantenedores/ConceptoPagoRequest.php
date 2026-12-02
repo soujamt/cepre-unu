@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Mantenedores;
 
+use App\Enums\UsoConceptoPago;
 use App\Http\Requests\CatalogoRequest;
 use App\Models\ConceptoPago;
 use Closure;
@@ -32,6 +33,7 @@ class ConceptoPagoRequest extends CatalogoRequest
             'codigo' => ['required', 'string', 'max:20', 'regex:/^[A-Za-z0-9_-]+$/', Rule::unique('tbl_concepto_pago', 'codigo_cpg')->ignore($concepto?->id_cpg, 'id_cpg')],
             'nombre' => ['required', 'string', 'max:255', Rule::unique('tbl_concepto_pago', 'nombre_cpg')->ignore($concepto?->id_cpg, 'id_cpg')],
             'descripcion' => ['nullable', 'string', 'max:1000'],
+            'uso' => ['nullable', Rule::enum(UsoConceptoPago::class)],
             'permite_cuotas' => [
                 'boolean',
                 function (string $attribute, mixed $value, Closure $fail) use ($concepto): void {
@@ -53,6 +55,7 @@ class ConceptoPagoRequest extends CatalogoRequest
     public function messages(): array
     {
         return [
+            'uso.enum' => 'Seleccione un uso válido.',
             'codigo.required' => 'El código es obligatorio.',
             'codigo.max' => 'El código no debe superar los 20 caracteres.',
             'codigo.regex' => 'El código solo admite letras, números, guion y guion bajo.',

@@ -126,6 +126,32 @@ test('aula requires a valid piso, lugar and orden', function () {
         ]);
 });
 
+test('a virtual aula has no piso or lugar and keeps the class link', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosAula($usuario, ['aula_indice', 'aula_crear']);
+
+    $this->actingAs($usuario)
+        ->post(route('mantenedor-aulas.store'), ['nombre' => 'Virtual 1', 'virtual' => true, 'piso' => 'PISO 1', 'lugar' => 'UNU', 'enlace' => 'https://meet.google.com/abc-defg-hij', 'orden' => '9'])
+        ->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('tbl_aula', [
+        'nombre_aul' => 'VIRTUAL 1',
+        'virtual_aul' => true,
+        'piso_aul' => null,
+        'lugar_aul' => null,
+        'enlace_aul' => 'https://meet.google.com/abc-defg-hij',
+    ]);
+});
+
+test('the class link of a virtual aula must be a web address', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosAula($usuario, ['aula_indice', 'aula_crear']);
+
+    $this->actingAs($usuario)
+        ->post(route('mantenedor-aulas.store'), ['nombre' => 'Virtual 2', 'virtual' => true, 'enlace' => 'aula virtual', 'orden' => '9'])
+        ->assertSessionHasErrors(['enlace' => 'Ingrese un enlace válido, por ejemplo https://meet.google.com/...']);
+});
+
 test('authorized users can update an aula', function () {
     $usuario = Usuario::factory()->create();
     otorgarPermisosAula($usuario, ['aula_indice', 'aula_editar']);

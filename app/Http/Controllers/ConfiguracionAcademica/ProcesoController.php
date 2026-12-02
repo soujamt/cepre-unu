@@ -9,6 +9,7 @@ use App\Models\Proceso;
 use App\Support\EstadoAcademicoSynchronizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -41,6 +42,7 @@ class ProcesoController extends CatalogoController
                 'cierreValor' => $proceso->fecha_fin_pro?->format('Y-m-d\TH:i') ?? '',
                 'extraordinarioDesde' => $proceso->anioExtraordinarioDesde(),
                 'extraordinarioAutomatico' => $proceso->anio_egreso_max_ordinario_pro === null,
+                'tieneCodigoAutorizacion' => $proceso->tieneCodigoAutorizacion(),
                 'uso' => $proceso->proceso_carreras_count + $proceso->proceso_modalidades_count + $proceso->reglas_pago_count,
                 'estado' => $proceso->estado_pro->value,
                 'registro' => $this->registro($proceso->creado_en),
@@ -97,7 +99,7 @@ class ProcesoController extends CatalogoController
     }
 
     /**
-     * @return array{codigo_pro: string, nombre_pro: string, fecha_inicio_pro: string, fecha_fin_pro: string, anio_egreso_max_ordinario_pro: ?int}
+     * @return array{codigo_pro: string, nombre_pro: string, fecha_inicio_pro: string, fecha_fin_pro: string, anio_egreso_max_ordinario_pro: ?int, codigo_autorizacion_pro?: string}
      */
     private function datos(ProcesoRequest $request): array
     {
@@ -110,6 +112,8 @@ class ProcesoController extends CatalogoController
             'fecha_inicio_pro' => $request->validated('fecha_inicio'),
             'fecha_fin_pro' => $request->validated('fecha_fin'),
             'anio_egreso_max_ordinario_pro' => filled($desde) ? (int) $desde - 1 : null,
+            // Vacío conserva el código actual; se guarda cifrado.
+            ...(filled($request->validated('codigo_autorizacion')) ? ['codigo_autorizacion_pro' => Hash::make(trim((string) $request->validated('codigo_autorizacion')))] : []),
         ];
     }
 }

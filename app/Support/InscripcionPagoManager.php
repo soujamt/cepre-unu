@@ -458,6 +458,13 @@ class InscripcionPagoManager
             return;
         }
 
+        // Solo el pago de la inscripción la activa; el de un cambio de carrera o de turno, no.
+        $obligacion->loadMissing('reglaPago.conceptoPago');
+
+        if ($obligacion->reglaPago !== null && ! $obligacion->reglaPago->esDeInscripcion()) {
+            return;
+        }
+
         if (round((float) $obligacion->monto_pagado_iop, 2) < $this->montoMinimoParaActivar($obligacion)) {
             return;
         }

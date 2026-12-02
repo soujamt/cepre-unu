@@ -19,6 +19,7 @@ use App\Models\Pais;
 use App\Models\Permiso;
 use App\Models\PermisoAccion;
 use App\Models\Persona;
+use App\Models\Proceso;
 use App\Models\ProcesoAula;
 use App\Models\ProcesoCarrera;
 use App\Models\ReglaPago;
@@ -49,6 +50,7 @@ use Database\Seeders\UbigeoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
@@ -561,6 +563,31 @@ test('the portal does not reveal which inscripcion already used a constancia', f
         ->assertSet('pagoValidado', false)
         ->respuesta()
         ->assertSessionHasErrors(['pagoForm.numero_documento_beneficio' => 'Esa constancia ya está registrada para otro postulante. Acérquese al personal administrativo del CEPRE-UNU.']);
+});
+
+test('an online scholarship without its resolution continues with the responsible code', function () {
+    Proceso::query()->where('codigo_pro', '2026_1')->update(['codigo_autorizacion_pro' => Hash::make('BECA2026')]);
+    $persona = personaDelPortal('46027897');
+    pagoLibreDelPortal('46027897', 50, '5050');
+    $beca = ReglaPago::query()->whereHas('conceptoPago', fn ($query) => $query->where('codigo_cpg', 'BECA_ACA'))->firstOrFail();
+
+    $componente = AsistentePrueba::portal(test())
+        ->set('pagoForm.numero_documento', '46027897')
+        ->set('pagoForm.numero_operacion', '5050')
+        ->call('buscarPagosPasoPago')
+        ->set('pagoForm.id_regla_pago', (string) $beca->id_rpa)
+        ->set('pagoForm.documento_en_tramite', true)
+        ->set('pagoForm.codigo_autorizacion', 'BECA2026')
+        ->call('confirmarPasoPago')
+        ->assertHasNoErrors()
+        ->assertSet('pasoActual', 2);
+
+    completarPortalHastaRegistrar($componente, $persona);
+    $obligacion = Inscripcion::query()->sole()->obligacionesPago()->sole();
+
+    expect(Inscripcion::query()->sole()->enRevision())->toBeTrue()
+        ->and($obligacion->numero_documento_beneficio_iop)->toBeNull()
+        ->and($obligacion->archivo_documento_beneficio_iop)->toBeNull();
 });
 
 test('an online scholarship uploads its scanned resolution before continuing', function () {

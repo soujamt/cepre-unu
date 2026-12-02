@@ -41,15 +41,27 @@ class InscripcionesFormatoCepreExport implements FromCollection, ShouldAutoSize,
      */
     private ?array $codigosAdmision = null;
 
+    /**
+     * Relaciones extra para las columnas AULA y TURNO.
+     */
+    public const RELACIONES_AULA = ['turno', 'procesoAula.aula'];
+
+    /**
+     * Con $conAulaYEstado se agregan al final AULA, TURNO y ESTADO (APTO / NO APTO),
+     * como en la hoja del Drive; el formato para Admisión no las lleva.
+     */
     public function __construct(
         public Collection $inscripciones,
+        public bool $conAulaYEstado = false,
     ) {}
 
     public function collection(): Collection
     {
         return $this->inscripciones
             ->values()
-            ->map(fn (Inscripcion $inscripcion): array => $this->mapInscripcion($inscripcion))
+            ->map(fn (Inscripcion $inscripcion): array => $this->conAulaYEstado
+                ? [...$this->mapInscripcion($inscripcion), $inscripcion->procesoAula?->aula?->nombre_aul, $inscripcion->turno?->nombre_tur, $inscripcion->estado_ins->getNombre()]
+                : $this->mapInscripcion($inscripcion))
             ->values();
     }
 
@@ -92,6 +104,7 @@ class InscripcionesFormatoCepreExport implements FromCollection, ShouldAutoSize,
             'CODIGO_LUGAR_INSCRIPCION',
             'CODIGO_CARRERA',
             'OBSERVACION',
+            ...($this->conAulaYEstado ? ['AULA', 'TURNO', 'ESTADO'] : []),
         ];
     }
 
@@ -100,7 +113,7 @@ class InscripcionesFormatoCepreExport implements FromCollection, ShouldAutoSize,
         return [
             AfterSheet::class => function (AfterSheet $event): void {
                 $highestRow = max(1, $event->sheet->getHighestRow());
-                $range = "A1:AJ{$highestRow}";
+                $range = 'A1:'.$event->sheet->getHighestColumn().$highestRow;
 
                 $event->sheet->getStyle($range)->applyFromArray([
                     'font' => [

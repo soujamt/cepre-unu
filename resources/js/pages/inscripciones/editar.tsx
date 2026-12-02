@@ -9,6 +9,7 @@ import { Panel } from '@/components/panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { nombreEstadoInscripcion } from '@/lib/estado-inscripcion';
 import { inicio } from '@/routes';
 import { detalle, index, postulacion } from '@/routes/inscripciones';
 
@@ -23,6 +24,23 @@ interface OpcionTurno {
     nombre: string;
     libres: number;
 }
+
+interface RequisitoCambio {
+    disponible: boolean;
+    concepto: string | null;
+    monto: number | null;
+    hasta: string | null;
+}
+
+interface PagoLibre {
+    id: number;
+    operacion: string | null;
+    monto: number;
+    fecha: string | null;
+    ubicacion: string | null;
+}
+
+type CambioCobrado = 'carrera' | 'turno';
 
 interface PropsEditar {
     inscripcion: {
@@ -41,6 +59,8 @@ interface PropsEditar {
     };
     sedes: OpcionSede[];
     turnos: OpcionTurno[];
+    requisitos: Record<CambioCobrado, RequisitoCambio>;
+    pagosLibres: PagoLibre[];
 }
 
 interface Cambio {
@@ -49,9 +69,13 @@ interface Cambio {
     despues: string;
 }
 
-export default function Editar({ inscripcion, sedes, turnos }: PropsEditar) {
+const soles = (monto: number): string => `S/ ${monto.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const nombresCambio: Record<CambioCobrado, string> = { carrera: 'cambio de carrera', turno: 'cambio de turno' };
+
+export default function Editar({ inscripcion, sedes, turnos, requisitos, pagosLibres }: PropsEditar) {
     const [confirmando, setConfirmando] = useState(false);
-    const formulario = useForm({ sede: inscripcion.sede, carrera: inscripcion.carrera, turno: inscripcion.turno, motivo: '' });
+    const formulario = useForm({ sede: inscripcion.sede, carrera: inscripcion.carrera, turno: inscripcion.turno, motivo: '', pago_carrera: '', pago_turno: '' });
     const { data } = formulario;
 
     const nombreSede = (valor: string): string => sedes.find((sede) => sede.valor === valor)?.nombre ?? '—';
@@ -73,9 +97,26 @@ export default function Editar({ inscripcion, sedes, turnos }: PropsEditar) {
         .map(({ campo, antes, despues }) => ({ campo, antes, despues }));
 
     const cambiaTurno = data.turno !== inscripcion.turno;
+    /** El cambio de carrera y el de turno se cobran por separado, cada uno con su regla de pago. */
+    const cobrados = (['carrera', 'turno'] as const).filter((cambio) => (cambio === 'carrera' ? data.carrera !== '' && data.carrera !== inscripcion.carrera : cambiaTurno));
+    const campoPago = (cambio: CambioCobrado): 'pago_carrera' | 'pago_turno' => (cambio === 'carrera' ? 'pago_carrera' : 'pago_turno');
+    const pideCobro = (cambio: CambioCobrado): boolean => requisitos[cambio].disponible && (requisitos[cambio].monto ?? 0) > 0;
+    const pagoElegido = (cambio: CambioCobrado): PagoLibre | undefined => pagosLibres.find((pago) => String(pago.id) === data[campoPago(cambio)]);
+    const pagosPara = (cambio: CambioCobrado): PagoLibre[] => {
+        const otro = data[campoPago(cambio === 'carrera' ? 'turno' : 'carrera')];
+
+        return pagosLibres.filter((pago) => pago.monto >= (requisitos[cambio].monto ?? 0) && (String(pago.id) !== otro || !cobrados.includes(cambio === 'carrera' ? 'turno' : 'carrera')));
+    };
+    const cobrosListos = cobrados.every((cambio) => requisitos[cambio].disponible && (!pideCobro(cambio) || pagoElegido(cambio) !== undefined));
     /** Error general del servidor: no hubo cambios o el nuevo turno no tiene cupo. */
     const errorCambios = (formulario.errors as Partial<Record<string, string>>).cambios;
     const completo = data.sede !== '' && data.carrera !== '' && data.turno !== '';
+
+    const resumenPago = (cambio: CambioCobrado): string => {
+        const pago = pagoElegido(cambio);
+
+        return pideCobro(cambio) && pago ? `Op. ${pago.operacion ?? '—'} · ${soles(pago.monto)}` : 'Sin costo';
+    };
 
     const cambiarSede = (sede: string): void => {
         const conservaCarrera = carrerasDeSede(sede).some((carrera) => carrera.valor === data.carrera);
@@ -101,7 +142,7 @@ export default function Editar({ inscripcion, sedes, turnos }: PropsEditar) {
                         <Badge variant="default" className="font-mono text-[13px]">
                             {inscripcion.codigo}
                         </Badge>
-                        <InsigniaEstado estado={inscripcion.estado} />
+                        <InsigniaEstado estado={nombreEstadoInscripcion(inscripcion.estado)} />
                         {inscripcion.enRevision && <Badge variant="aviso">En revisión</Badge>}
                     </div>
                     <h2 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-white">{inscripcion.postulante}</h2>
@@ -159,6 +200,54 @@ export default function Editar({ inscripcion, sedes, turnos }: PropsEditar) {
                             ))}
                         </CampoSelect>
 
+                        {cobrados.map((cambio) => {
+                            const requisito = requisitos[cambio];
+
+                            if (!requisito.disponible) {
+                                return (
+                                    <Aviso key={cambio} tono="peligro" titulo={`El ${nombresCambio[cambio]} no está habilitado`}>
+                                        No hay una regla de pago vigente para el {nombresCambio[cambio]} en estas fechas. Configúrela en Reglas de pago con el concepto del cambio.
+                                    </Aviso>
+                                );
+                            }
+
+                            if (!pideCobro(cambio)) {
+                                return (
+                                    <Aviso key={cambio} tono="info" titulo={`El ${nombresCambio[cambio]} es sin costo`}>
+                                        La regla vigente{requisito.hasta ? ` hasta el ${requisito.hasta}` : ''} no cobra este cambio.
+                                    </Aviso>
+                                );
+                            }
+
+                            const opciones = pagosPara(cambio);
+
+                            return (
+                                <div key={cambio} className="space-y-3">
+                                    <CampoSelect
+                                        etiqueta={`Pago del ${nombresCambio[cambio]}`}
+                                        value={data[campoPago(cambio)]}
+                                        onChange={(evento) => formulario.setData(campoPago(cambio), evento.target.value)}
+                                        error={formulario.errors[campoPago(cambio)]}
+                                        ayuda={`${requisito.concepto ?? 'Regla vigente'}: ${soles(requisito.monto ?? 0)}${requisito.hasta ? `, hasta el ${requisito.hasta}` : ''}. Solo pagos libres del DNI del postulante.`}
+                                        disabled={opciones.length === 0}
+                                        requerido
+                                    >
+                                        <option value="">{opciones.length === 0 ? 'Sin pagos libres que alcancen el monto' : 'Seleccione el pago'}</option>
+                                        {opciones.map((pago) => (
+                                            <option key={pago.id} value={String(pago.id)}>
+                                                {`Op. ${pago.operacion ?? '—'} · ${soles(pago.monto)}${pago.fecha ? ` · ${pago.fecha}` : ''}`}
+                                            </option>
+                                        ))}
+                                    </CampoSelect>
+                                    {opciones.length === 0 && (
+                                        <Aviso tono="aviso" titulo="Falta el pago del cambio">
+                                            El postulante no tiene un pago libre de {soles(requisito.monto ?? 0)} o más. Importe el TXT del banco o registre el pago a mano en Pagos y vuelva a esta pantalla.
+                                        </Aviso>
+                                    )}
+                                </div>
+                            );
+                        })}
+
                         {errorCambios && !confirmando && (
                             <Aviso tono="peligro" titulo="No se guardó el cambio">
                                 {errorCambios}
@@ -169,7 +258,7 @@ export default function Editar({ inscripcion, sedes, turnos }: PropsEditar) {
                             <Button variant="outline" asChild>
                                 <Enlace href={detalle.url(inscripcion.id)}>Cancelar</Enlace>
                             </Button>
-                            <Button onClick={() => setConfirmando(true)} disabled={cambios.length === 0 || !completo}>
+                            <Button onClick={() => setConfirmando(true)} disabled={cambios.length === 0 || !completo || !cobrosListos}>
                                 <Repeat className="size-4.5" />
                                 Revisar y confirmar
                             </Button>
@@ -193,7 +282,7 @@ export default function Editar({ inscripcion, sedes, turnos }: PropsEditar) {
                         ))}
                     </dl>
                     <p className="mt-5 border-t border-zinc-200/70 pt-4 text-xs text-pretty text-zinc-500 dark:border-white/[0.06] dark:text-zinc-400">
-                        La modalidad depende del año de egreso y no cambia aquí. Los pagos registrados se mantienen.
+                        La modalidad depende del año de egreso y no cambia aquí. Los pagos registrados se mantienen; el cambio de carrera y el de turno se cobran aparte según su regla de pago.
                     </p>
                 </Panel>
             </div>
@@ -214,6 +303,12 @@ export default function Editar({ inscripcion, sedes, turnos }: PropsEditar) {
                                     <ArrowRight className="size-4 shrink-0 text-zinc-400" />
                                     <span className="font-medium text-zinc-900 dark:text-white">{cambio.despues}</span>
                                 </span>
+                            </li>
+                        ))}
+                        {cobrados.map((cambio) => (
+                            <li key={`pago-${cambio}`} className="grid gap-1.5 px-3.5 py-3 text-sm">
+                                <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Pago del {nombresCambio[cambio]}</span>
+                                <span className="font-medium text-zinc-900 dark:text-white">{resumenPago(cambio)}</span>
                             </li>
                         ))}
                     </ul>

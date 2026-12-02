@@ -471,9 +471,11 @@ trait GestionaPasoPostulacion
 
         $this->dispatch(
             'toast',
-            message: $activa
-                ? "Inscripcion {$inscripcion->codigo_ins} registrada. Quedo activa y los pagos quedaron registrados."
-                : 'Postulacion guardada. La inscripcion sigue pendiente hasta completar el pago.',
+            message: match (true) {
+                $activa => "Inscripcion {$inscripcion->codigo_ins} registrada. Quedo activa y los pagos quedaron registrados.",
+                (bool) $inscripcion?->enRevision() => "Inscripcion {$inscripcion->codigo_ins} registrada EN REVISION hasta validar su documento.",
+                default => 'Postulacion guardada. La inscripcion sigue pendiente hasta completar el pago.',
+            },
             type: 'success',
         );
         $this->despuesDeRegistrar($inscripcion);

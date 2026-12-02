@@ -1,4 +1,5 @@
 import { CreditCard } from '@keyline-icons/react/fill';
+import { Aviso } from '@/components/aviso';
 import { CampoCasilla, CampoSelect, CampoTexto } from '@/components/campo';
 import { FiltroLista } from '@/components/filtro-lista';
 import { ListadoCatalogo } from '@/components/listado-catalogo';
@@ -46,7 +47,7 @@ interface PropsReglasPago {
     filtros: FiltrosCatalogo & { proceso: string };
     procesosFiltro: Opcion[];
     procesos: (Opcion & { habilitado: boolean; inicio: string | null; fin: string | null })[];
-    conceptos: (Opcion & { permiteCuotas: boolean })[];
+    conceptos: (Opcion & { permiteCuotas: boolean; uso: string })[];
     modalidades: Opcion[];
     documentos: string[];
 }
@@ -79,6 +80,9 @@ export default function ReglasPago({ reglas, filtros, procesosFiltro, procesos, 
 
     const datos = formulario.data;
     const concepto = conceptos.find((opcion) => opcion.valor === datos.id_concepto_pago);
+    /** Regla de un cambio de carrera o de turno: sus fechas dicen cuándo se permite el cambio. */
+    const esDeCambio = concepto?.uso === 'CAMBIO_CARRERA' || concepto?.uso === 'CAMBIO_TURNO';
+    const esDeInscripcion = concepto === undefined || concepto.uso === 'INSCRIPCION';
     const procesoElegido = procesos.find((opcion) => opcion.valor === datos.id_proceso);
     const procesosFormulario = procesos.filter((opcion) => opcion.habilitado || opcion.valor === datos.id_proceso);
 
@@ -219,6 +223,12 @@ export default function ReglasPago({ reglas, filtros, procesosFiltro, procesos, 
                         </CampoSelect>
                     </div>
 
+                    {esDeCambio && (
+                        <Aviso tono="info" titulo="Regla de un cambio">
+                            Las fechas de vigencia son las fechas en que se permite el {concepto?.uso === 'CAMBIO_CARRERA' ? 'cambio de carrera' : 'cambio de turno'}. Al editar la postulación se cobra con un pago libre del postulante que alcance el monto.
+                        </Aviso>
+                    )}
+
                     <div className="grid gap-4 sm:grid-cols-2">
                         <CampoTexto
                             etiqueta="Monto total (S/)"
@@ -226,17 +236,19 @@ export default function ReglasPago({ reglas, filtros, procesosFiltro, procesos, 
                             value={datos.monto_total}
                             onChange={(evento) => formulario.setData('monto_total', evento.target.value.replace(/[^\d.]/g, ''))}
                             error={formulario.errors.monto_total}
-                            ayuda="0 si es sin costo (exonerados); entonces debe pedir un documento."
+                            ayuda={esDeInscripcion ? '0 si es sin costo (exonerados); entonces debe pedir un documento.' : '0 si no se cobra.'}
                             requerido
                         />
-                        <CampoSelect etiqueta="Documento requerido" value={datos.documento_requerido} onChange={(evento) => formulario.setData('documento_requerido', evento.target.value)} error={formulario.errors.documento_requerido}>
-                            <option value="">Ninguno</option>
-                            {documentos.map((documento) => (
-                                <option key={documento} value={documento}>
-                                    {documento}
-                                </option>
-                            ))}
-                        </CampoSelect>
+                        {esDeInscripcion && (
+                            <CampoSelect etiqueta="Documento requerido" value={datos.documento_requerido} onChange={(evento) => formulario.setData('documento_requerido', evento.target.value)} error={formulario.errors.documento_requerido}>
+                                <option value="">Ninguno</option>
+                                {documentos.map((documento) => (
+                                    <option key={documento} value={documento}>
+                                        {documento}
+                                    </option>
+                                ))}
+                            </CampoSelect>
+                        )}
                     </div>
 
                     <div className="space-y-3">

@@ -9,6 +9,7 @@ type Variante = 'exito' | 'destructive' | 'aviso' | 'info' | 'secondary' | 'defa
 const variantes: Record<string, Variante> = {
     HABILITADO: 'exito',
     ACTIVO: 'exito',
+    APTO: 'exito',
     PAGADO: 'exito',
     VERIFICADO: 'exito',
     PROCESADO: 'exito',
@@ -19,6 +20,7 @@ const variantes: Record<string, Variante> = {
     OBSERVADO: 'destructive',
     'NO VÁLIDO': 'destructive',
     PENDIENTE: 'aviso',
+    'NO APTO': 'aviso',
     PARCIAL: 'aviso',
     'EN REVISIÓN': 'aviso',
     LIBRE: 'info',

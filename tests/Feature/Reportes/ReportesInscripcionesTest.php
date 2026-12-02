@@ -303,7 +303,39 @@ test('authorized users can export reporte inscripciones with names instead of ad
         expect($rows)->toHaveCount(1)
             ->and($fila[array_search('NUMERO_DOCUMENTO', $headings, true)])->toBe($contextoA['inscripcion']->persona->numero_documento_per)
             ->and($fila[array_search('CODIGO_LUGAR_INSCRIPCION', $headings, true)])->toBe('SEDE REPORTE 10 / MODALIDAD REPORTE 10')
-            ->and($fila[array_search('CODIGO_CARRERA', $headings, true)])->toBe('CARRERA REPORTE 10');
+            ->and($fila[array_search('CODIGO_CARRERA', $headings, true)])->toBe('CARRERA REPORTE 10')
+            ->and(array_slice($headings, -3))->toBe(['AULA', 'TURNO', 'ESTADO'])
+            ->and($fila[array_search('ESTADO', $headings, true)])->toBe('APTO');
+
+        return true;
+    });
+
+    Carbon::setTestNow();
+});
+
+test('the reporte filters aptos and no aptos by inscription state', function () {
+    Carbon::setTestNow('2026-04-17 09:30:00');
+    Excel::fake();
+
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosReporteInscripcion($usuario, ['reporte_inscripcion_indice', 'reporte_inscripcion_exportar_excel']);
+
+    $apto = crearContextoReporteInscripcion(12, 'ACTIVO');
+    crearContextoReporteInscripcion(13, 'PENDIENTE');
+
+    $this->actingAs($usuario)
+        ->get(route('reportes.inscripciones.index', ['proceso' => 'todos']))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('opciones.estados', [
+            ['valor' => 'PENDIENTE', 'nombre' => 'NO APTO'],
+            ['valor' => 'ACTIVO', 'nombre' => 'APTO'],
+            ['valor' => 'ANULADO', 'nombre' => 'ANULADO'],
+        ]));
+
+    $this->get(route('reportes.inscripciones.exportar', ['proceso' => 'todos', 'estado' => 'ACTIVO']));
+
+    Excel::assertDownloaded('reporte-inscripciones-20260417-093000.xlsx', function (InscripcionesFormatoCepreExport $export) use ($apto): bool {
+        expect($export->collection())->toHaveCount(1)
+            ->and($export->collection()->first()[0])->toBe($apto['inscripcion']->codigo_ins);
 
         return true;
     });

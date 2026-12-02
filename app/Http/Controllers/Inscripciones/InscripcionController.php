@@ -219,8 +219,8 @@ class InscripcionController extends Controller
             'aulas' => $aulas->map(fn (ProcesoAula $procesoAula): array => [
                 'id' => $procesoAula->id_pau,
                 'nombre' => $procesoAula->aula?->nombre_aul,
-                'piso' => $procesoAula->aula?->piso_aul?->getNombre(),
-                'lugar' => $procesoAula->aula?->lugar_aul?->getNombre(),
+                'piso' => $procesoAula->aula?->virtual_aul ? 'VIRTUAL' : $procesoAula->aula?->piso_aul?->getNombre(),
+                'lugar' => $procesoAula->aula?->virtual_aul ? 'EN LÍNEA' : $procesoAula->aula?->lugar_aul?->getNombre(),
                 'ocupados' => $procesoAula->inscripciones_count,
                 'capacidad' => $procesoAula->capacidad_pau,
             ])->values(),

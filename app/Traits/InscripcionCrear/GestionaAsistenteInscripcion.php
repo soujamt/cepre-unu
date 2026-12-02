@@ -141,10 +141,14 @@ trait GestionaAsistenteInscripcion
     ];
 
     /**
-     * sin_pago: modalidad sin costo (exonerado con documento), solo en el asistente del personal.
+     * sin_pago: modalidad sin costo (exonerado con documento).
+     * documento_en_tramite y codigo_autorizacion: el documento (resolución o constancia) aún no
+     * se emite y el responsable de la matrícula da el código del proceso para continuar.
      *
      * @var array{
      *   sin_pago:bool,
+     *   documento_en_tramite:bool,
+     *   codigo_autorizacion:string,
      *   id_regla_pago:string,
      *   numero_documento:string,
      *   numero_operacion:string,
@@ -153,6 +157,8 @@ trait GestionaAsistenteInscripcion
      */
     public array $pagoForm = [
         'sin_pago' => false,
+        'documento_en_tramite' => false,
+        'codigo_autorizacion' => '',
         'id_regla_pago' => '',
         'numero_documento' => '',
         'numero_operacion' => '',
@@ -166,6 +172,12 @@ trait GestionaAsistenteInscripcion
      * @var array{ruta: string, nombre: string}|null
      */
     public ?array $documentoBeneficio = null;
+
+    /**
+     * El código de autorización del proceso se verificó: la inscripción continúa sin el
+     * documento y queda en revisión. Solo lo cambia el servidor.
+     */
+    public bool $documentoAutorizado = false;
 
     /**
      * Pagos LIBRES del DNI que se encontraron en el paso 1.

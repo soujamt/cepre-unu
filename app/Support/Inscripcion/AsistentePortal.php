@@ -137,6 +137,11 @@ class AsistentePortal extends AsistenteInscripcion
         $this->documentoPagado = '';
     }
 
+    protected function permitirIntentoCodigo(): bool
+    {
+        return $this->permitirIntento('codigo');
+    }
+
     /**
      * Sin un pago que respalde el DNI no se muestran datos registrados ni de RENIEC.
      */
@@ -254,7 +259,7 @@ class AsistentePortal extends AsistenteInscripcion
             ...parent::vista(),
             'registrada' => $inscripcion === null ? null : [
                 'codigo' => $inscripcion->codigo_ins,
-                'estado' => $inscripcion->enRevision() ? 'EN REVISIÓN' : $inscripcion->estado_ins->value,
+                'estado' => $inscripcion->enRevision() ? 'EN REVISIÓN' : $inscripcion->estado_ins->getNombre(),
                 'proceso' => $inscripcion->proceso?->nombre_pro,
                 'sede' => $inscripcion->sede?->nombre_sed,
                 'carrera' => $inscripcion->carrera?->nombre_car,

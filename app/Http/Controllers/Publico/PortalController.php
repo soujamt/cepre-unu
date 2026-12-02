@@ -44,7 +44,7 @@ class PortalController extends Controller
         $inscripcion = $request->inscripcion();
         $persona = $inscripcion->persona;
         $aula = $inscripcion->procesoAula?->aula;
-        $obligacion = $inscripcion->obligacionesPago->sortByDesc('id_iop')->first();
+        $obligacion = $inscripcion->obligacionInscripcion();
         $anulada = $inscripcion->estado_ins === EstadoInscripcion::Anulado;
 
         return response()->json([
@@ -53,7 +53,9 @@ class PortalController extends Controller
             'estado' => $inscripcion->enRevision() ? 'EN REVISIÓN' : $inscripcion->estado_ins->getNombre(),
             'aula' => $aula ? [
                 'nombre' => $aula->nombre_aul,
-                'detalle' => trim($aula->piso_aul?->getNombre().' · '.$aula->lugar_aul?->getNombre(), ' ·'),
+                'detalle' => $aula->virtual_aul ? 'Clases virtuales' : $aula->ubicacion(),
+                // El enlace de la clase se muestra recién con la inscripción APTA.
+                'enlace' => $aula->virtual_aul && $inscripcion->estado_ins === EstadoInscripcion::Activo ? $aula->enlace_aul : null,
             ] : null,
             'datos' => [
                 ['etiqueta' => 'Proceso', 'valor' => $inscripcion->proceso?->nombre_pro],

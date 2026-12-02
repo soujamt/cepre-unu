@@ -51,8 +51,8 @@ class AulaProcesoController extends CatalogoController
                 'id' => $asignacion->id_pau,
                 'proceso' => $asignacion->proceso?->nombre_pro,
                 'aula' => $asignacion->aula?->nombre_aul,
-                'piso' => $asignacion->aula?->piso_aul?->value,
-                'lugar' => $asignacion->aula?->lugar_aul?->value,
+                'piso' => $asignacion->aula?->virtual_aul ? 'VIRTUAL' : $asignacion->aula?->piso_aul?->value,
+                'lugar' => $asignacion->aula?->virtual_aul ? 'EN LÍNEA' : $asignacion->aula?->lugar_aul?->value,
                 'turno' => $asignacion->turno?->nombre_tur,
                 'capacidad' => $asignacion->capacidad_pau,
                 'inscritos' => $asignacion->inscripciones_count,
@@ -100,8 +100,8 @@ class AulaProcesoController extends CatalogoController
                 ->map(fn (Aula $aula): array => [
                     'id' => $aula->id_aul,
                     'nombre' => $aula->nombre_aul,
-                    'piso' => $aula->piso_aul->value,
-                    'lugar' => $aula->lugar_aul->value,
+                    'piso' => $aula->virtual_aul ? 'VIRTUAL' : $aula->piso_aul?->value,
+                    'lugar' => $aula->virtual_aul ? 'EN LÍNEA' : $aula->lugar_aul?->value,
                     'asignada' => in_array($aula->id_aul, $asignadas, true),
                 ]),
         ]);

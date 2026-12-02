@@ -149,7 +149,7 @@ export function PasoPersonal({ asistente, control }: { asistente: DatosAsistente
                             <Opciones opciones={catalogos.tiposDiscapacidad} vacio="Seleccionar tipo" />
                         </CampoSelect>
                     )}
-                    <CampoSelect etiqueta="Identidad étnica" value={texto('id_identidad_etnica')} onChange={(evento) => cambiar('personaForm', 'id_identidad_etnica', evento.target.value)} error={errores['personaForm.id_identidad_etnica']} requerido>
+                    <CampoSelect etiqueta="Identidad étnica" value={texto('id_identidad_etnica')} onChange={(evento) => cambiar('personaForm', 'id_identidad_etnica', evento.target.value)} error={errores['personaForm.id_identidad_etnica']}>
                         <Opciones opciones={catalogos.identidadesEtnicas} vacio="Seleccionar identidad" />
                     </CampoSelect>
                     <CampoSelect etiqueta="Lengua materna" value={texto('tipo_lengua_materna')} onChange={(evento) => cambiar('personaForm', 'tipo_lengua_materna', evento.target.value, true)} error={errores['personaForm.tipo_lengua_materna']} requerido>

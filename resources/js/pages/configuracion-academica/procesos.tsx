@@ -20,6 +20,8 @@ interface Proceso {
     extraordinarioDesde: number;
     /** No se configuró: se usa el año de apertura del proceso. */
     extraordinarioAutomatico: boolean;
+    /** Tiene código de autorización para documentos en trámite (no se muestra). */
+    tieneCodigoAutorizacion: boolean;
     /** Carreras, modalidades y reglas de pago configuradas. */
     uso: number;
     estado: string;
@@ -43,12 +45,14 @@ function ayudaExtraordinario(desde: string, apertura: string): string {
 
 export default function Procesos({ procesos, filtros }: { procesos: Paginado<Proceso>; filtros: FiltrosCatalogo }) {
     const { formulario, control } = useCatalogo({
-        vacio: { nombre: '', fecha_inicio: '', fecha_fin: '', anio_extraordinario_desde: '' },
+        vacio: { nombre: '', fecha_inicio: '', fecha_fin: '', anio_extraordinario_desde: '', codigo_autorizacion: '', tiene_codigo: false },
         aFormulario: (proceso: Proceso) => ({
             nombre: proceso.nombre,
             fecha_inicio: proceso.aperturaValor,
             fecha_fin: proceso.cierreValor,
             anio_extraordinario_desde: proceso.extraordinarioAutomatico ? '' : String(proceso.extraordinarioDesde),
+            codigo_autorizacion: '',
+            tiene_codigo: proceso.tieneCodigoAutorizacion,
         }),
         idDe: (proceso) => proceso.id,
         nombreDe: (proceso) => proceso.nombre,
@@ -130,6 +134,19 @@ export default function Procesos({ procesos, filtros }: { procesos: Paginado<Pro
                         onChange={(evento) => formulario.setData('anio_extraordinario_desde', evento.target.value.replace(/\D/g, ''))}
                         error={formulario.errors.anio_extraordinario_desde}
                         ayuda={ayudaExtraordinario(formulario.data.anio_extraordinario_desde, formulario.data.fecha_inicio)}
+                    />
+                    <CampoTexto
+                        etiqueta="Código de autorización"
+                        type="password"
+                        autoComplete="new-password"
+                        value={formulario.data.codigo_autorizacion}
+                        onChange={(evento) => formulario.setData('codigo_autorizacion', evento.target.value)}
+                        error={formulario.errors.codigo_autorizacion}
+                        ayuda={
+                            formulario.data.tiene_codigo
+                                ? 'Ya tiene un código. Escriba uno nuevo solo si quiere cambiarlo.'
+                                : 'Solo lo conoce el responsable de la matrícula: con él, una beca o exoneración sin documento emitido continúa y queda EN REVISIÓN.'
+                        }
                     />
                 </>
             }

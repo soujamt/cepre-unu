@@ -39,6 +39,8 @@
         .jurada { text-align: center; font-size: 9.5px; margin: 10px 0 0; }
         .firmas td { width: 50%; text-align: center; padding: 96px 14px 0; font-size: 11px; }
         .firmas .trazo { border-top: 1.2px solid #222; padding-top: 3px; }
+        .salto { page-break-after: always; }
+@include('pdf.partials.carnet-estilos')
     </style>
 </head>
 <body>
@@ -156,5 +158,11 @@
             <td><div class="trazo">APODERADO (EN CASO DE SER MENOR DE EDAD)</div></td>
         </tr>
     </table>
+
+    {{-- Con la inscripción activa, el carnet sale en la segunda hoja de la ficha. --}}
+    @if ($carnet ?? null)
+        <div class="salto"></div>
+        @include('pdf.partials.carnet', ['carnet' => $carnet])
+    @endif
 </body>
 </html>

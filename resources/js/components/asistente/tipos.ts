@@ -40,8 +40,11 @@ export interface DatosAsistente {
         documentoRequerido: string | null;
         /** "constancia" o "resolución". */
         nombreDocumento: string | null;
-        /** El personal debe subir el documento escaneado. */
+        /** Se debe subir el documento escaneado. */
         pideArchivo: boolean;
+        /** El proceso tiene código de autorización para continuar sin el documento emitido. */
+        puedeDocumentoEnTramite: boolean;
+        documentoEnTramite: boolean;
         /** Nombre del documento escaneado ya subido. */
         archivo: string | null;
         montoMinimo: number | null;
