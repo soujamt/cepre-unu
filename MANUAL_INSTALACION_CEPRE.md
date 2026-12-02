@@ -2,10 +2,10 @@
 ## CENTRO PREUNIVERSITARIO - CEPRE UNU
 ### MANUAL DE INSTALACION DEL SISTEMA
 
-**Versión:** 1.5  
+**Versión:** 1.6  
 **Sistema:** CEPRE UNU  
 **Dirigido a:** personal técnico, soporte, desarrollo e implementación  
-**Fecha:** Noviembre 2026
+**Fecha:** Diciembre 2026
 
 > **Cambios en la versión 1.1:** se agregó la sección 6.16, sobre la instalación automatizada con scripts y el uso del sistema en una red local con IP estática.
 
@@ -16,6 +16,8 @@
 > **Cambios en la versión 1.5:** comando `cepre:limpiar-datos` para dejar el sistema listo para el proceso real, con respaldo previo (6.16.13).
 
 > **Cambios en la versión 1.4:** documentos escaneados de exonerados y becas (constancias y resoluciones): carpeta, respaldo, límite de subida de PHP y limpieza diaria (6.16.12). `actualizar-sistema` e `instalar-entorno` cierran los procesos de Node del proyecto antes de reinstalar las dependencias JS y reintentan una vez si `npm ci` falla (6.16.8).
+
+> **Cambios en la versión 1.6:** después de actualizar, el sistema muestra a cada usuario las novedades de la versión. Para registrar lo que trae una actualización, se agregan sus cambios al inicio de `config/novedades.php` antes de subirla (6.16.7).
 
 ---
 
@@ -532,6 +534,9 @@ Para actualizar **sin perder datos** no se usa `instalar-entorno`, que borra la 
    - cierra los procesos de Node del proyecto (por ejemplo, un `npm run dev` olvidado), reinstala las dependencias JS (con un reintento si falla) y compila los assets;
    - limpia las cachés de Laravel.
 4. Iniciar el sistema con `iniciar-red-local.bat`.
+5. Entrar al sistema: aparece el aviso `Novedades de la versión ...` con lo que cambió. Cada usuario lo ve una vez, la primera vez que entra después de la actualización, y lo puede volver a consultar con el número de versión del menú lateral.
+
+**Registrar las novedades de una versión (desarrollo).** Antes de subir una actualización a `main`, agregar sus cambios **al inicio** de `config/novedades.php`: número de versión, fecha, título y, por cada cambio, el módulo, la descripción, los pasos de uso, la ruta de la pantalla y el permiso que la abre. La primera versión de la lista es la versión que muestra el sistema. La prueba `tests/Feature/Novedades/NovedadesTest.php` comprueba que cada ruta del archivo exista.
 
 Si `git pull` avisa de cambios locales en `iniciar-red-local.bat` (por la IP y el puerto), guardarlos con `git stash`, hacer `git pull origin main` y recuperarlos con `git stash pop`.
 

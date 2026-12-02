@@ -26,6 +26,7 @@ use App\Http\Controllers\Mantenedores\ConceptoPagoController;
 use App\Http\Controllers\Mantenedores\ModalidadController;
 use App\Http\Controllers\Mantenedores\SedeController;
 use App\Http\Controllers\Mantenedores\TurnoController;
+use App\Http\Controllers\NovedadController;
 use App\Http\Controllers\Pagos\ImportacionPagoController;
 use App\Http\Controllers\Pagos\PagoController;
 use App\Http\Controllers\Pagos\ValidarPagoController;
@@ -96,6 +97,10 @@ Route::redirect('/', '/inicio');
 Route::middleware('auth')->group(function (): void {
     // Dashboard
     Route::get('/inicio', InicioController::class)->name('inicio');
+
+    // Novedades del sistema
+    Route::get('/novedades', [NovedadController::class, 'index'])->name('novedades.index');
+    Route::post('/novedades/vistas', [NovedadController::class, 'marcarVistas'])->name('novedades.vistas');
 
     // Seguridad
     Route::catalogo('/seguridad/usuarios', 'usuarios', 'usuario', UsuarioController::class, 'usuario');

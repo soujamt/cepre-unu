@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { ChevronDown } from '@keyline-icons/react/fill';
+import { ChevronDown, Megaphone } from '@keyline-icons/react/fill';
 import { useEffect, useState } from 'react';
 import { Enlace } from '@/components/enlace';
 import { Marca } from '@/components/marca';
@@ -10,6 +10,7 @@ import { iconos } from '@/lib/iconos';
 import { hrefActivo, itemInicio, seccionesMenu } from '@/lib/navegacion';
 import type { ItemMenu, SeccionMenu } from '@/lib/navegacion';
 import { cn } from '@/lib/utils';
+import { index as novedades } from '@/routes/novedades';
 
 function ItemDelMenu({ item, activo, alNavegar }: { item: ItemMenu; activo: boolean; alNavegar?: () => void }) {
     const Icono = iconos[item.icono];
@@ -81,7 +82,9 @@ function Seccion({
  */
 export function MenuLateral({ alNavegar, className }: { alNavegar?: () => void; className?: string }) {
     const { url } = usePage();
-    const { version } = usePage().props.app;
+    const { app, novedades: pendientes } = usePage().props;
+    const { version } = app;
+    const hayNovedades = pendientes !== null;
     const puede = usePermiso();
 
     const secciones = seccionesMenu
@@ -131,9 +134,16 @@ export function MenuLateral({ alNavegar, className }: { alNavegar?: () => void; 
                 </div>
                 <div className="flex items-center justify-between px-2 pt-2.5">
                     <span className="text-[11px] text-zinc-500">CEPRE UNU © {new Date().getFullYear()}</span>
-                    <span className="rounded-md border border-white/10 bg-white/[0.03] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
-                        {version}
-                    </span>
+                    <Enlace
+                        href={novedades.url()}
+                        onClick={alNavegar}
+                        title="Novedades del sistema"
+                        aria-label={`Novedades del sistema, versión ${version}${hayNovedades ? ' (hay novedades sin ver)' : ''}`}
+                        className="relative flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.03] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-zinc-100 focus-visible:ring-2 focus-visible:ring-white/15 focus-visible:outline-none"
+                    >
+                        <Megaphone className="size-3" />v{version}
+                        {hayNovedades && <span className="absolute -end-1 -top-1 size-2 rounded-full bg-index-500 ring-2 ring-menu" aria-hidden />}
+                    </Enlace>
                 </div>
             </div>
         </aside>

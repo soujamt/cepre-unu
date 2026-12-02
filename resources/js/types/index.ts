@@ -26,6 +26,30 @@ export interface Auth {
     permisos: PermisosSesion;
 }
 
+/**
+ * Cambio de una versión del sistema: qué cambió, dónde y cómo usarlo.
+ */
+export interface CambioNovedad {
+    titulo: string;
+    modulo: string | null;
+    descripcion: string;
+    pasos: string[];
+    /** Pantalla del cambio ("Ir a la pantalla"). */
+    enlace: string | null;
+}
+
+/**
+ * Versión del sistema con los cambios que el usuario puede ver.
+ */
+export interface VersionNovedades {
+    version: string;
+    fecha: string;
+    titulo: string;
+    resumen: string;
+    actual: boolean;
+    cambios: CambioNovedad[];
+}
+
 export interface Miga {
     titulo: string;
     href?: string;

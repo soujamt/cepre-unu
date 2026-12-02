@@ -19,6 +19,7 @@ import {
     Layers,
     ListChecks,
     MapPin,
+    Megaphone,
     Repeat,
     School,
     ShieldKey,
@@ -61,6 +62,7 @@ export const iconos = {
     reportes: ChartBar,
     detalle: FileText,
     editarInscripcion: Repeat,
+    novedades: Megaphone,
     componentes: LayoutDashboard,
 } satisfies Record<string, Icono>;
 
