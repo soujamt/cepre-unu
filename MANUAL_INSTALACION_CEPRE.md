@@ -2,7 +2,7 @@
 ## CENTRO PREUNIVERSITARIO - CEPRE UNU
 ### MANUAL DE INSTALACION DEL SISTEMA
 
-**Versión:** 1.6  
+**Versión:** 1.7  
 **Sistema:** CEPRE UNU  
 **Dirigido a:** personal técnico, soporte, desarrollo e implementación  
 **Fecha:** Diciembre 2026
@@ -18,6 +18,8 @@
 > **Cambios en la versión 1.4:** documentos escaneados de exonerados y becas (constancias y resoluciones): carpeta, respaldo, límite de subida de PHP y limpieza diaria (6.16.12). `actualizar-sistema` e `instalar-entorno` cierran los procesos de Node del proyecto antes de reinstalar las dependencias JS y reintentan una vez si `npm ci` falla (6.16.8).
 
 > **Cambios en la versión 1.6:** después de actualizar, el sistema muestra a cada usuario las novedades de la versión. Para registrar lo que trae una actualización, se agregan sus cambios al inicio de `config/novedades.php` antes de subirla (6.16.7).
+
+> **Cambios en la versión 1.7:** actualización a la versión 1.8 del sistema (sedes, filiales y convenios), con las revisiones que hay que hacer antes de volver a inscribir (6.16.14). Las novedades pueden llevar capturas de pantalla con los pasos numerados (6.16.7).
 
 ---
 
@@ -536,7 +538,7 @@ Para actualizar **sin perder datos** no se usa `instalar-entorno`, que borra la 
 4. Iniciar el sistema con `iniciar-red-local.bat`.
 5. Entrar al sistema: aparece el aviso `Novedades de la versión ...` con lo que cambió. Cada usuario lo ve una vez, la primera vez que entra después de la actualización, y lo puede volver a consultar con el número de versión del menú lateral.
 
-**Registrar las novedades de una versión (desarrollo).** Antes de subir una actualización a `main`, agregar sus cambios **al inicio** de `config/novedades.php`: número de versión, fecha, título y, por cada cambio, el módulo, la descripción, los pasos de uso, la ruta de la pantalla y el permiso que la abre. La primera versión de la lista es la versión que muestra el sistema. La prueba `tests/Feature/Novedades/NovedadesTest.php` comprueba que cada ruta del archivo exista.
+**Registrar las novedades de una versión (desarrollo).** Antes de subir una actualización a `main`, agregar sus cambios **al inicio** de `config/novedades.php`: número de versión, fecha, título y, por cada cambio, el módulo, la descripción, los pasos de uso, la ruta de la pantalla y el permiso que la abre. La primera versión de la lista es la versión que muestra el sistema. Cada cambio puede llevar además una `captura`: una imagen en `public/assets/novedades/<versión>/`, tomada con datos de prueba (nunca con datos reales de postulantes), y las marcas numeradas que señalan dónde se hace cada paso (`paso`, y la posición `x`, `y` en % de la imagen). La prueba `tests/Feature/Novedades/NovedadesTest.php` comprueba que cada ruta del archivo exista, que cada captura exista y que sus marcas apunten a pasos reales.
 
 Si `git pull` avisa de cambios locales en `iniciar-red-local.bat` (por la IP y el puerto), guardarlos con `git stash`, hacer `git pull origin main` y recuperarlos con `git stash pop`.
 
@@ -691,6 +693,45 @@ Después de las pruebas, el comando `cepre:limpiar-datos` deja el sistema listo 
 6. Si el comando avisa que el carnet tiene el director ficticio de los datos de prueba, cambiarlo en **Configuración académica › Carnet**. Si se sincronizaba con el Drive, borrar allí las hojas de los procesos anteriores.
 
 Para deshacer la limpieza: importar `datos-borrados.sql` (o la base completa) en MySQL y devolver las carpetas `fotos` y `beneficios` a `storage\app\private`.
+
+### 6.16.14. Actualizar a la versión 1.8: sedes, filiales y convenios (diciembre 2026)
+
+La versión 1.8 da a cada sede o filial sus aulas, sus turnos y su número de registro, y agrega los convenios con municipalidades. No trae dependencias nuevas ni cambia los scripts de Windows: se actualiza como indica 6.16.7, pero **antes de volver a inscribir** hay que revisar las sedes y las aulas.
+
+**Actualizar**
+
+1. Avisar que nadie inscriba mientras dura la actualización (unos 10 minutos). Cerrar la ventana de `iniciar-red-local` y, si está abierto con el proyecto, VS Code.
+2. En una consola, dentro de la carpeta del proyecto:
+
+   ```powershell
+   git stash
+   git pull origin main
+   git stash pop
+   ```
+
+   `git stash` guarda los cambios locales de `iniciar-red-local` (la IP y el puerto). La 1.8 no toca ese archivo, así que `git stash pop` los recupera sin conflictos.
+3. Hacer doble clic en `actualizar-sistema.bat`. Además de respaldar la base, aplica tres migraciones:
+   - `tbl_sede` recibe el número de dos dígitos para el registro (`numero_sed`), asignado según el orden en que se crearon las sedes, y el tipo (`tipo_sed`: SEDE, FILIAL o CONVENIO). Las sedes cuyo nombre empieza con `FILIAL` quedan como FILIAL;
+   - `tbl_aula` recibe su sede (`id_sede`): las aulas que ya existían pasan a la sede con número 01;
+   - se crean la tabla `tbl_proceso_convenio` (convenios de cada proceso) y el permiso `CONVENIOS`.
+
+   Si falla, **no** iniciar el sistema: revisar el mensaje con la tabla de 6.16.8 y, si hace falta, restaurar el respaldo.
+4. Iniciar con `iniciar-red-local.bat`. El número de versión del menú lateral debe decir `v1.8`.
+
+**Revisar antes de inscribir** (con un usuario administrador)
+
+1. **Mantenedores › Sedes:** la columna `N° reg.` debe mostrar 01 para la sede central (Callería) y 02 para la filial Aguaytía, cada una con su tipo. Si el orden quedó al revés, corregirlo antes de inscribir: ese número forma parte del N° de registro (`{AA}{P}{SS}{NNNN}`; por ejemplo, `262010001` es del 2026-II, de la sede 01 y el primero).
+2. **Mantenedores › Aulas:** todas las aulas existentes quedaron en la sede 01. Si alguna es de la filial, editarla y cambiarle la sede. Registrar las aulas de la filial que falten.
+3. **Configuración académica › Aulas por proceso:** asignar las aulas de la filial a sus turnos. **Una sede sin aulas habilitadas en el proceso no ofrece turnos**, y no se puede inscribir en ella. **Oferta del proceso** muestra los turnos de cada sede con sus aulas y cupos.
+4. **Seguridad › Roles:** el rol ADMINISTRADOR ya ve **Configuración académica › Convenios**. A los demás roles que lo necesiten, marcarles el permiso `CONVENIOS` en `Permisos del rol`.
+5. **Convenios**, solo cuando haya uno firmado: crear la municipalidad en Sedes con el tipo `Convenio`, registrarle sus aulas y asignarlas a sus turnos, marcar sus carreras en la Oferta del proceso (modalidad ordinario) y crear el convenio del proceso en **Convenios**, con su N° y su cupo. El paso a paso está en el manual de usuario (13.7 y 16.3.6).
+
+**Qué cambia para el personal**
+
+- La primera vez que cada usuario entra, ve el aviso de la 1.8, con una captura de cada cambio.
+- Las inscripciones ya registradas conservan su número; las nuevas llevan el número de su sede.
+- La lista de estudiantes por aula y por turno se descarga en Excel (antes en PDF).
+- Al leer el QR del carnet, la verificación muestra la modalidad de pago y el monto pagado.
 
 ## 7. Verificación de la instalación local
 
