@@ -128,20 +128,42 @@ class Inscripcion extends LegacyModel
     }
 
     /**
-     * Estado del pago de la inscripción según sus obligaciones: SIN REGLA, EXONERADO,
-     * PAGADO, PARCIAL o PENDIENTE (requiere las obligaciones cargadas).
+     * Estado del pago de la inscripción según sus obligaciones: CONVENIO (paga la
+     * municipalidad), SIN REGLA, EXONERADO, PAGADO, PARCIAL o PENDIENTE (requiere las
+     * obligaciones cargadas).
      */
     public function estadoPagoGeneral(): string
     {
         $obligaciones = $this->obligacionesPago;
 
         return match (true) {
+            $obligaciones->isEmpty() && $this->esPorConvenio() => 'CONVENIO',
             $obligaciones->isEmpty() => 'SIN REGLA',
             $obligaciones->every(fn ($obligacion) => $obligacion->estado_iop === EstadoObligacionPago::Exonerado) => 'EXONERADO',
             $obligaciones->every(fn ($obligacion) => in_array($obligacion->estado_iop, [EstadoObligacionPago::Pagado, EstadoObligacionPago::Exonerado], true)) => 'PAGADO',
             $obligaciones->contains(fn ($obligacion) => $obligacion->estado_iop === EstadoObligacionPago::Parcial) => 'PARCIAL',
             default => 'PENDIENTE',
         };
+    }
+
+    /**
+     * Inscripción de un convenio con una municipalidad: su sede es de tipo convenio.
+     */
+    public function esPorConvenio(): bool
+    {
+        return (bool) $this->sede?->esConvenio();
+    }
+
+    /**
+     * Convenio del proceso con el que se inscribió, si es de una municipalidad.
+     */
+    public function convenio(): ?ProcesoConvenio
+    {
+        if (! $this->esPorConvenio()) {
+            return null;
+        }
+
+        return ProcesoConvenio::query()->where('id_proceso', $this->id_proceso)->where('id_sede', $this->id_sede)->first();
     }
 
     /**

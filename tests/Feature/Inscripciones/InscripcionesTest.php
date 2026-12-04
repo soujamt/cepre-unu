@@ -162,6 +162,7 @@ function crearContextoListadoInscripcion(int $indice, string $estado = 'PENDIENT
     ]);
 
     $aula = Aula::query()->create([
+        'id_sede' => $sede->id_sed,
         'nombre_aul' => "AULA {$indice}",
         'piso_aul' => 'PISO 1',
         'lugar_aul' => 'UNU',

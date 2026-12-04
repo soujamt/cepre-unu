@@ -1,8 +1,8 @@
-import { ArrowRight, BadgePercent, CreditCard, Search } from '@keyline-icons/react/fill';
+import { ArrowRight, BadgePercent, CreditCard, Landmark, Search } from '@keyline-icons/react/fill';
 import { Aviso } from '@/components/aviso';
 import { CampoArchivo, CampoCasilla, CampoSelect, CampoTexto } from '@/components/campo';
 import type { ControlAsistente } from '@/components/asistente/use-asistente';
-import type { DatosAsistente, OpcionRegla } from '@/components/asistente/tipos';
+import type { DatosAsistente, OpcionConvenio, OpcionRegla } from '@/components/asistente/tipos';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { etiquetaEscaneado, PESO_MAXIMO_DOCUMENTO_MB, TIPOS_DOCUMENTO_BENEFICIO } from '@/lib/documento-beneficio';
@@ -10,21 +10,37 @@ import { cn } from '@/lib/utils';
 
 const soles = (monto: number): string => `S/ ${monto.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+type Tipo = 'pago' | 'sin_costo' | 'convenio';
+
 /**
- * Con pago (lo normal) o sin costo: exonerados con documento, como Parentesco UNU.
+ * Con pago (lo normal), sin costo (exonerados con documento, como Parentesco UNU) o por
+ * convenio con una municipalidad (solo el personal: paga la municipalidad).
  */
-function TipoDeInscripcion({ sinPago, reglasSinCosto, alCambiar, deshabilitado }: { sinPago: boolean; reglasSinCosto: OpcionRegla[]; alCambiar: (sinPago: boolean) => void; deshabilitado: boolean }) {
+function TipoDeInscripcion({
+    tipo,
+    reglasSinCosto,
+    convenios,
+    alCambiar,
+    deshabilitado,
+}: {
+    tipo: Tipo;
+    reglasSinCosto: OpcionRegla[];
+    convenios: OpcionConvenio[];
+    alCambiar: (tipo: Tipo) => void;
+    deshabilitado: boolean;
+}) {
     const conceptos = reglasSinCosto.map((regla) => regla.concepto ?? regla.nombre).join(', ');
     const opciones = [
-        { valor: false, titulo: 'Con pago', descripcion: 'Pago del banco (TXT) o registrado en Pagos.', Icono: CreditCard },
-        { valor: true, titulo: 'Sin costo', descripcion: `Exonerados con documento: ${conceptos}.`, Icono: BadgePercent },
-    ];
+        { valor: 'pago' as const, titulo: 'Con pago', descripcion: 'Pago del banco (TXT) o registrado en Pagos.', Icono: CreditCard, visible: true },
+        { valor: 'sin_costo' as const, titulo: 'Sin costo', descripcion: `Exonerados con documento: ${conceptos}.`, Icono: BadgePercent, visible: reglasSinCosto.length > 0 },
+        { valor: 'convenio' as const, titulo: 'Por convenio', descripcion: 'Alumnos de una municipalidad con convenio: paga la municipalidad.', Icono: Landmark, visible: convenios.length > 0 },
+    ].filter((opcion) => opcion.visible);
 
     return (
-        <fieldset className="grid gap-3 sm:grid-cols-2">
+        <fieldset className="grid grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-3">
             <legend className="sr-only">Tipo de inscripción</legend>
             {opciones.map(({ valor, titulo, descripcion, Icono }) => {
-                const activo = sinPago === valor;
+                const activo = tipo === valor;
 
                 return (
                     <label
@@ -67,7 +83,7 @@ export function PasoPago({ asistente, control, alSalir }: { asistente: DatosAsis
         );
     }
 
-    if (asistente.pago.reglas.length === 0 && asistente.pago.reglasSinCosto.length === 0) {
+    if (asistente.pago.reglas.length === 0 && asistente.pago.reglasSinCosto.length === 0 && asistente.pago.convenios.length === 0) {
         return (
             <div className="space-y-4">
                 <Aviso tono="aviso" titulo="No hay modalidades de pago vigentes en el proceso activo.">
@@ -83,8 +99,8 @@ export function PasoPago({ asistente, control, alSalir }: { asistente: DatosAsis
     if (asistente.editandoInscripcion && asistente.tienePagoValidado) {
         return (
             <div className="space-y-4">
-                <Aviso tono="exito" titulo="Esta inscripción ya tiene su pago registrado.">
-                    Las cuotas siguientes se registran desde Inscripciones › Validar pagos.
+                <Aviso tono="exito" titulo={asistente.pago.porConvenio ? 'Esta inscripción es por convenio.' : 'Esta inscripción ya tiene su pago registrado.'}>
+                    {asistente.pago.porConvenio ? 'Paga la municipalidad: no se registran pagos del alumno.' : 'Las cuotas siguientes se registran desde Inscripciones › Validar pagos.'}
                 </Aviso>
                 <Button onClick={() => accion('irPaso', 2)}>
                     Continuar con los datos
@@ -94,8 +110,18 @@ export function PasoPago({ asistente, control, alSalir }: { asistente: DatosAsis
         );
     }
 
-    const { montoMinimo, montoMarcado, sinPago, reglasSinCosto, documentoRequerido } = asistente.pago;
+    const { montoMinimo, montoMarcado, sinPago, porConvenio, reglasSinCosto, convenios, documentoRequerido } = asistente.pago;
     const alcanza = montoMinimo !== null && montoMarcado >= montoMinimo;
+    const tipo: Tipo = porConvenio ? 'convenio' : sinPago ? 'sin_costo' : 'pago';
+    const convenioElegido = convenios.find((convenio) => convenio.valor === String(pago.id_convenio)) ?? null;
+
+    const cambiarTipo = (nuevo: Tipo): void => {
+        if (nuevo === 'convenio') {
+            cambiar('pagoForm', 'por_convenio', true, true);
+        } else {
+            cambiar('pagoForm', 'sin_pago', nuevo === 'sin_costo', true);
+        }
+    };
 
     const campoDni = (
         <CampoTexto
@@ -172,9 +198,58 @@ export function PasoPago({ asistente, control, alSalir }: { asistente: DatosAsis
 
     return (
         <div className="space-y-6">
-            {reglasSinCosto.length > 0 && <TipoDeInscripcion sinPago={sinPago} reglasSinCosto={reglasSinCosto} alCambiar={(valor) => cambiar('pagoForm', 'sin_pago', valor, true)} deshabilitado={procesando} />}
+            {(reglasSinCosto.length > 0 || convenios.length > 0) && (
+                <TipoDeInscripcion tipo={tipo} reglasSinCosto={reglasSinCosto} convenios={convenios} alCambiar={cambiarTipo} deshabilitado={procesando} />
+            )}
 
-            {sinPago ? (
+            {porConvenio ? (
+                <div className="space-y-4">
+                    <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                        Proceso {asistente.proceso.nombre}. El alumno no paga: paga la municipalidad. Solo se inscribe en la modalidad ordinario, en las carreras y turnos del convenio.
+                    </p>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        {campoDni}
+                        <CampoSelect
+                            etiqueta="Convenio"
+                            value={String(pago.id_convenio)}
+                            onChange={(evento) => cambiar('pagoForm', 'id_convenio', evento.target.value, true)}
+                            error={errores['pagoForm.id_convenio']}
+                            requerido
+                        >
+                            <option value="">Seleccionar convenio</option>
+                            {convenios.map((convenio) => (
+                                <option key={convenio.valor} value={convenio.valor}>
+                                    {convenio.nombre} ({convenio.inscritos} de {convenio.cupo})
+                                </option>
+                            ))}
+                        </CampoSelect>
+                    </div>
+                    {convenioElegido &&
+                        (convenioElegido.motivo ? (
+                            <Aviso tono="aviso" titulo="No se puede inscribir por este convenio">
+                                {convenioElegido.motivo}
+                            </Aviso>
+                        ) : (
+                            <>
+                                <CampoCasilla
+                                    etiqueta="Presentó los requisitos del convenio"
+                                    descripcion="Certificado de estudios de 4.° y 5.° de secundaria en un colegio del distrito y constancia de morador."
+                                    marcado={Boolean(pago.requisitos_convenio)}
+                                    alCambiar={(valor) => cambiar('pagoForm', 'requisitos_convenio', valor)}
+                                />
+                                {pago.requisitos_convenio ? (
+                                    <Aviso tono="info" titulo={`La inscripción quedará APTA · inscritos ${convenioElegido.inscritos} de ${convenioElegido.cupo}`}>
+                                        No se crea un pago: lo paga la municipalidad.
+                                    </Aviso>
+                                ) : (
+                                    <Aviso tono="aviso" titulo="La inscripción quedará NO APTA y EN REVISIÓN">
+                                        Cuando el alumno presente los requisitos, verifíquelos y apruebe la revisión desde el detalle de la inscripción.
+                                    </Aviso>
+                                )}
+                            </>
+                        ))}
+                </div>
+            ) : sinPago ? (
                 <div className="space-y-4">
                     <p className="text-sm text-zinc-500 dark:text-zinc-400">
                         Proceso {asistente.proceso.nombre}. Para postulantes exonerados, como los hijos de trabajadores de la UNU con constancia de RRHH. No necesitan un pago registrado.
@@ -317,7 +392,9 @@ export function PasoPago({ asistente, control, alSalir }: { asistente: DatosAsis
 
             <div className="flex flex-col-reverse gap-3 border-t border-zinc-100 pt-5 sm:flex-row sm:items-center sm:justify-between dark:border-white/[0.06]">
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    {sinPago
+                    {porConvenio
+                        ? 'La sede queda fija en la municipalidad del convenio.'
+                        : sinPago
                         ? asistente.modoPublico
                             ? 'Sin verificación de su constancia, la inscripción se anula.'
                             : 'El documento queda guardado al terminar la inscripción.'

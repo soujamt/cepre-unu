@@ -25,6 +25,7 @@ const variantes: Record<string, Variante> = {
     'EN REVISIÓN': 'aviso',
     LIBRE: 'info',
     EXONERADO: 'info',
+    CONVENIO: 'info',
     'SIN REGLA': 'secondary',
     REGISTRADO: 'default',
     CERRADO: 'secondary',

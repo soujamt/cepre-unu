@@ -10,6 +10,9 @@ export type Formularios = {
 
 export type OpcionRegla = Opcion & { documento: string | null; concepto: string | null };
 
+/** Convenio del proceso con una municipalidad; motivo dice por qué hoy no se puede inscribir. */
+export type OpcionConvenio = Opcion & { inscritos: number; cupo: number; motivo: string | null };
+
 export interface DatosAsistente {
     modoPublico: boolean;
     paso: number;
@@ -37,6 +40,10 @@ export interface DatosAsistente {
         /** Exoneraciones del proceso, para avisar en el portal que las inscribe el personal. */
         exoneraciones: Exoneracion[];
         sinPago: boolean;
+        /** Alumno de un convenio con una municipalidad (solo el personal). */
+        porConvenio: boolean;
+        /** Convenios habilitados del proceso; en el portal, ninguno. */
+        convenios: OpcionConvenio[];
         documentoRequerido: string | null;
         /** "constancia" o "resolución". */
         nombreDocumento: string | null;
@@ -76,6 +83,9 @@ export interface DatosAsistente {
         sedes: Opcion[];
         carreras: Opcion[];
         turnos: Opcion[];
+        /** Por convenio: la sede queda fija en la municipalidad. */
+        convenio: { municipalidad: string; numero: string } | null;
+        avisoConvenio: string | null;
     };
     foto: { puedeCambiar: boolean; actual: string | null };
     registrada?: {

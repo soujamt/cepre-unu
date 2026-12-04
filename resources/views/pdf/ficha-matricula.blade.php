@@ -75,6 +75,9 @@
                     {!! $fila('Modalidad', $inscripcion->modalidadAdmision?->nombre_mad) !!}
                     {!! $fila('Turno', $inscripcion->turno?->nombre_tur) !!}
                     {!! $fila('Carrera', $inscripcion->carrera?->nombre_car) !!}
+                    @if ($convenio)
+                        {!! $fila('Convenio', 'N° '.$convenio->numero_convenio_pcv) !!}
+                    @endif
                 </table>
             </td>
             <td class="der">
@@ -114,6 +117,12 @@
     </table>
 
     <div class="seccion" style="margin-top: 14px;">INFORMACIÓN DE PAGO</div>
+    @if ($convenio)
+    <table class="datos" style="width: 62%;">
+        {!! $fila('Modalidad de pago', 'CONVENIO', '34%') !!}
+    </table>
+    <p class="negrita" style="margin: 10px 0 0;">PAGO A CARGO DE LA MUNICIPALIDAD (CONVENIO N° {{ $convenio->numero_convenio_pcv }}).</p>
+    @else
     <table class="datos" style="width: 62%;">
         {!! $fila('Modalidad de pago', $regla?->conceptoPago?->nombre_cpg, '34%') !!}
         {!! $fila('Importe mínimo', $minimo === null ? null : number_format($minimo, 2), '34%') !!}
@@ -145,6 +154,7 @@
             <td><strong>S/. {{ number_format((float) $pagos->sum('monto_ipa'), 2) }}</strong></td>
         </tr>
     </table>
+    @endif
 
     <p class="negrita" style="margin: 24px 0 0;">PARENTESCO UNU / BECA ACADÉMICA: {{ $obligacion?->numero_documento_beneficio_iop ?? '-' }}</p>
     <p class="negrita" style="margin: 2px 0 16px;">OBSERVACIÓN: {{ $inscripcion->observacion_ins ?? '-' }}</p>

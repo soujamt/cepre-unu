@@ -107,7 +107,10 @@ test('authorized users can access sedes page', function () {
             ->where('sedes.data.0.codigo', 'SEDCAL')
             ->where('sedes.data.0.ubigeo.codigo', '250101')
             ->where('sedes.data.0.ubigeo.etiqueta', '250101 | UCAYALI / CORONEL PORTILLO / CALLERIA')
-            ->where('sedes.data.0.inscritos', 0));
+            ->where('sedes.data.0.inscritos', 0)
+            ->where('sedes.data.0.numero', 1)
+            ->where('sedes.data.0.tipo', 'SEDE')
+            ->where('siguienteNumero', 2));
 });
 
 test('authenticated users without permiso cannot access sedes page', function () {
@@ -126,7 +129,9 @@ test('authorized users can register a sede with its ubigeo', function () {
     $this->actingAs($usuario)
         ->post(route('sedes.store'), [
             'codigo' => 'filagu',
+            'numero' => '2',
             'nombre' => 'Filial Aguaytía',
+            'tipo' => 'FILIAL',
             'id_ubigeo' => '250101',
             'direccion' => 'Jr. Los Pinos 123',
         ])
@@ -135,24 +140,36 @@ test('authorized users can register a sede with its ubigeo', function () {
 
     $this->assertDatabaseHas('tbl_sede', [
         'codigo_sed' => 'FILAGU',
+        'numero_sed' => 2,
         'nombre_sed' => 'FILIAL AGUAYTÍA',
+        'tipo_sed' => 'FILIAL',
         'id_ubigeo' => '250101',
         'direccion_sed' => 'JR. LOS PINOS 123',
         'estado_sed' => 'HABILITADO',
     ]);
 });
 
-test('sede requires a valid ubigeo and a unique code', function () {
+test('sede requires a valid ubigeo, a unique code and a unique registration number', function () {
     $usuario = Usuario::factory()->create();
     otorgarPermisosSede($usuario, ['sede_indice', 'sede_crear']);
     crearSedePrueba('SEDCAL', 'SEDE CALLERIA');
 
     $this->actingAs($usuario)
-        ->post(route('sedes.store'), ['codigo' => 'sedcal', 'nombre' => 'Otra sede', 'id_ubigeo' => '999999'])
+        ->post(route('sedes.store'), ['codigo' => 'sedcal', 'numero' => '1', 'nombre' => 'Otra sede', 'tipo' => 'OTRO', 'id_ubigeo' => '999999'])
         ->assertSessionHasErrors([
             'codigo' => 'Ya existe una sede con ese código.',
+            'numero' => 'Otra sede ya usa ese número para el registro.',
+            'tipo' => 'Seleccione un tipo de sede válido.',
             'id_ubigeo' => 'Seleccione un ubigeo válido.',
         ]);
+});
+
+test('a new sede takes the next registration number and the sede type by default', function () {
+    crearSedePrueba('SEDCAL', 'SEDE CALLERIA');
+    $convenio = crearSedePrueba('CONCVE', 'CONVENIO CAMPO VERDE');
+
+    expect($convenio->numero_sed)->toBe(2)
+        ->and($convenio->tipo_sed->value)->toBe('SEDE');
 });
 
 test('authorized users can update a sede without address', function () {
@@ -162,7 +179,7 @@ test('authorized users can update a sede without address', function () {
     $sede->update(['direccion_sed' => 'JR. LOS PINOS 123']);
 
     $this->actingAs($usuario)
-        ->put(route('sedes.update', $sede), ['codigo' => 'SEDCAL', 'nombre' => 'Sede central Callería', 'id_ubigeo' => '250101', 'direccion' => '  '])
+        ->put(route('sedes.update', $sede), ['codigo' => 'SEDCAL', 'numero' => '1', 'nombre' => 'Sede central Callería', 'tipo' => 'SEDE', 'id_ubigeo' => '250101', 'direccion' => '  '])
         ->assertSessionHasNoErrors()
         ->assertSessionHas(SessionKey::FLASH_DATA.'.toast.message', 'Sede actualizada correctamente.');
 

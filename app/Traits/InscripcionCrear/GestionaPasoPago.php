@@ -3,12 +3,15 @@
 namespace App\Traits\InscripcionCrear;
 
 use App\Enums\EstadoImportacionBancoDetalle;
+use App\Enums\EstadoInscripcion;
 use App\Enums\EstadoObligacionPago;
 use App\Enums\EstadoValidacionPago;
 use App\Models\ImportacionBancoDetalle;
 use App\Models\Inscripcion;
 use App\Models\InscripcionObligacionPago;
+use App\Models\ProcesoConvenio;
 use App\Models\ReglaPago;
+use App\Models\Sede;
 use App\Support\Inscripcion\DocumentoBeneficio;
 use App\Support\InscripcionPagoManager;
 use App\Support\ValidadorVigenciaInscripcion;
@@ -30,6 +33,10 @@ use RuntimeException;
  * también en el portal, donde la inscripción queda en revisión hasta que el personal
  * verifica el original (si no, la anula).
  *
+ * Los alumnos de un convenio con una municipalidad no pagan por su cuenta (paga la
+ * municipalidad): el personal elige "Por convenio" y el convenio del proceso; se comprueba
+ * que esté habilitado, en fechas y con cupo, y la sede queda fija en la municipalidad.
+ *
  * Lo usa el componente pages::inscripciones.inscripcion-crear, que declara
  * el estado (formularios y propiedades) sobre el que trabajan estos métodos.
  */
@@ -38,8 +45,12 @@ trait GestionaPasoPago
     private function cargarPagoExistente(Inscripcion $inscripcion): void
     {
         $obligacion = $inscripcion->obligacionInscripcion();
+        $convenio = $inscripcion->convenio();
 
         $this->pagoForm = array_merge($this->formularioPagoBase(), [
+            'por_convenio' => $convenio !== null,
+            'id_convenio' => (string) ($convenio?->id_pcv ?? ''),
+            'requisitos_convenio' => $convenio !== null && ! $inscripcion->enRevision(),
             'id_regla_pago' => (string) ($obligacion?->id_regla_pago ?? ''),
             'numero_documento' => (string) ($inscripcion->persona?->numero_documento_per ?? ''),
             'numero_documento_beneficio' => (string) ($obligacion?->numero_documento_beneficio_iop ?? ''),
@@ -95,11 +106,13 @@ trait GestionaPasoPago
         $sinPago = filter_var($valor, FILTER_VALIDATE_BOOLEAN);
 
         $this->pagoForm['sin_pago'] = $sinPago;
+        $this->dejarConvenio();
         $this->pagoForm['id_regla_pago'] = '';
         $this->pagoForm['numero_operacion'] = '';
         $this->pagoForm['numero_documento_beneficio'] = '';
         $this->descartarDocumentoBeneficio();
         $this->limpiarBusquedaPago();
+        $this->ajustarSedeAlConvenio();
 
         $reglasSinCosto = $this->reglasSinCosto();
 
@@ -108,9 +121,104 @@ trait GestionaPasoPago
         }
     }
 
+    /**
+     * Elige "Por convenio" (solo el personal): no se buscan pagos ni documentos. Si el
+     * proceso tiene un solo convenio, queda elegido.
+     */
+    public function updatedPagoFormPorConvenio(mixed $valor): void
+    {
+        $porConvenio = ! $this->esModoPublico() && filter_var($valor, FILTER_VALIDATE_BOOLEAN);
+
+        $this->updatedPagoFormSinPago(false);
+        $this->pagoForm['por_convenio'] = $porConvenio;
+
+        $convenios = $this->conveniosDisponibles();
+
+        if ($porConvenio && $convenios->count() === 1) {
+            $this->pagoForm['id_convenio'] = (string) $convenios->first()->id_pcv;
+        }
+
+        $this->ajustarSedeAlConvenio();
+    }
+
+    public function updatedPagoFormIdConvenio(): void
+    {
+        $this->pagoValidado = false;
+        $this->ajustarSedeAlConvenio();
+    }
+
     public function updatedPagosSeleccionados(): void
     {
         $this->pagoValidado = false;
+    }
+
+    public function esPorConvenio(): bool
+    {
+        return ! $this->esModoPublico() && filter_var($this->pagoForm['por_convenio'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /**
+     * Convenios habilitados del proceso activo, para el personal (el portal no los muestra).
+     *
+     * @return EloquentCollection<int, ProcesoConvenio>
+     */
+    public function conveniosDisponibles(): EloquentCollection
+    {
+        $proceso = $this->procesoPostulacionActivo();
+
+        if ($this->esModoPublico() || $proceso === null) {
+            return new EloquentCollection;
+        }
+
+        return ProcesoConvenio::query()
+            ->disponiblesEn($proceso)
+            ->get()
+            ->sortBy(fn (ProcesoConvenio $convenio): string => (string) $convenio->sede?->nombre_sed)
+            ->values();
+    }
+
+    public function convenioSeleccionado(): ?ProcesoConvenio
+    {
+        $idConvenio = (string) ($this->pagoForm['id_convenio'] ?? '');
+
+        if (! $this->esPorConvenio() || $idConvenio === '') {
+            return null;
+        }
+
+        return $this->conveniosDisponibles()->first(fn (ProcesoConvenio $convenio): bool => (string) $convenio->id_pcv === $idConvenio);
+    }
+
+    /**
+     * Por convenio, la sede es la municipalidad; al dejar el convenio se quita esa sede.
+     */
+    private function ajustarSedeAlConvenio(): void
+    {
+        $sedeConvenio = (string) ($this->convenioSeleccionado()?->id_sede ?? '');
+        $sedeActual = (string) ($this->postulacionForm['id_sede'] ?? '');
+
+        if ($sedeConvenio === $sedeActual) {
+            return;
+        }
+
+        if ($sedeConvenio !== '' || ($sedeActual !== '' && (bool) Sede::query()->find((int) $sedeActual)?->esConvenio())) {
+            $this->postulacionForm['id_sede'] = $sedeConvenio;
+            $this->updatedPostulacionFormIdSede();
+        }
+    }
+
+    private function dejarConvenio(): void
+    {
+        $this->pagoForm['por_convenio'] = false;
+        $this->pagoForm['id_convenio'] = '';
+        $this->pagoForm['requisitos_convenio'] = false;
+    }
+
+    /**
+     * El alumno presentó los requisitos del convenio (certificado de estudios y constancia de morador).
+     */
+    public function cumpleRequisitosConvenio(): bool
+    {
+        return filter_var($this->pagoForm['requisitos_convenio'] ?? false, FILTER_VALIDATE_BOOLEAN);
     }
 
     /**
@@ -256,6 +364,10 @@ trait GestionaPasoPago
             return false;
         }
 
+        if ((bool) Inscripcion::query()->find($this->inscripcionId)?->esPorConvenio()) {
+            return true;
+        }
+
         return InscripcionObligacionPago::query()
             ->where('id_inscripcion', $this->inscripcionId)
             ->where(function ($query): void {
@@ -304,6 +416,12 @@ trait GestionaPasoPago
 
         if (! $contextoProceso['disponible']) {
             $this->dispatch('toast', message: $contextoProceso['mensaje'], type: 'warning');
+
+            return;
+        }
+
+        if ($this->esPorConvenio()) {
+            $this->confirmarPagoPorConvenio();
 
             return;
         }
@@ -380,6 +498,38 @@ trait GestionaPasoPago
         }
 
         $this->pagoConfirmado('Exoneración validada. Continúe con los datos del postulante.');
+    }
+
+    /**
+     * Por convenio: basta el DNI y un convenio habilitado, en fechas y con cupo.
+     */
+    private function confirmarPagoPorConvenio(): void
+    {
+        $this->validate([
+            'pagoForm.numero_documento' => ['required', 'regex:/^\d{8,12}$/'],
+            'pagoForm.id_convenio' => ['required'],
+        ], [
+            'pagoForm.numero_documento.required' => 'Ingrese el DNI o CE del postulante.',
+            'pagoForm.numero_documento.regex' => 'El documento debe tener entre 8 y 12 dígitos.',
+            'pagoForm.id_convenio.required' => 'Seleccione el convenio de la municipalidad.',
+        ]);
+
+        $convenio = $this->convenioSeleccionado();
+
+        if ($convenio === null) {
+            $this->addError('pagoForm.id_convenio', 'El convenio no está habilitado en el proceso activo.');
+
+            return;
+        }
+
+        if (($motivo = $convenio->motivoNoDisponible($this->inscripcionId)) !== null) {
+            $this->addError('pagoForm.id_convenio', $motivo);
+
+            return;
+        }
+
+        $this->ajustarSedeAlConvenio();
+        $this->pagoConfirmado('Convenio validado. Continúe con los datos del postulante.');
     }
 
     /**
@@ -512,6 +662,16 @@ trait GestionaPasoPago
      */
     private function registrarPagosDeInscripcion(Inscripcion $inscripcion): void
     {
+        if ($this->esPorConvenio()) {
+            $this->registrarInscripcionPorConvenio($inscripcion);
+
+            return;
+        }
+
+        if ($inscripcion->sede()->first()?->esConvenio()) {
+            throw new RuntimeException('La sede es de un convenio: para inscribir en ella, elija "Por convenio" en el paso 1.');
+        }
+
         $sinCosto = $this->esPagoSinCosto();
         $ids = $this->idsPagosSeleccionados();
 
@@ -558,6 +718,37 @@ trait GestionaPasoPago
 
         if ($this->pideDocumentoEscaneado($reglaPago) && ! $this->documentoPendienteAutorizado()) {
             app(DocumentoBeneficio::class)->adjuntarTemporal($obligacion, $this->documentoBeneficio['ruta'] ?? null);
+        }
+    }
+
+    /**
+     * Sin obligaciones de pago: paga la municipalidad. El cupo se vuelve a comprobar con
+     * el convenio bloqueado, para que dos registros a la vez no lo pasen. La inscripción
+     * nueva queda APTA si el alumno presentó los requisitos del convenio; si no, NO APTA y
+     * en revisión hasta que el personal los verifique y apruebe la revisión.
+     */
+    private function registrarInscripcionPorConvenio(Inscripcion $inscripcion): void
+    {
+        $seleccionado = $this->convenioSeleccionado();
+
+        if (! $this->pagoValidado || $seleccionado === null) {
+            throw new RuntimeException('El convenio ya no está habilitado. Vuelva al paso 1 y elija el convenio.');
+        }
+
+        $convenio = ProcesoConvenio::query()->with('sede')->lockForUpdate()->findOrFail($seleccionado->id_pcv);
+
+        if ((int) $convenio->id_sede !== (int) $inscripcion->id_sede || (int) $convenio->id_proceso !== (int) $inscripcion->id_proceso) {
+            throw new RuntimeException('La sede de la postulación no es la del convenio. Vuelva al paso 1 y elija el convenio.');
+        }
+
+        if (($motivo = $convenio->motivoNoDisponible($inscripcion->id_ins)) !== null) {
+            throw new RuntimeException($motivo);
+        }
+
+        if ($this->inscripcionId === null) {
+            $inscripcion->update($this->cumpleRequisitosConvenio()
+                ? ['estado_ins' => EstadoInscripcion::Activo->value, 'requiere_revision_ins' => false]
+                : ['estado_ins' => EstadoInscripcion::Pendiente->value, 'requiere_revision_ins' => true]);
         }
     }
 
@@ -649,12 +840,15 @@ trait GestionaPasoPago
     }
 
     /**
-     * @return array{sin_pago:bool,documento_en_tramite:bool,codigo_autorizacion:string,id_regla_pago:string,numero_documento:string,numero_operacion:string,numero_documento_beneficio:string}
+     * @return array{sin_pago:bool,por_convenio:bool,id_convenio:string,requisitos_convenio:bool,documento_en_tramite:bool,codigo_autorizacion:string,id_regla_pago:string,numero_documento:string,numero_operacion:string,numero_documento_beneficio:string}
      */
     private function formularioPagoBase(): array
     {
         return [
             'sin_pago' => false,
+            'por_convenio' => false,
+            'id_convenio' => '',
+            'requisitos_convenio' => false,
             'documento_en_tramite' => false,
             'codigo_autorizacion' => '',
             'id_regla_pago' => '',

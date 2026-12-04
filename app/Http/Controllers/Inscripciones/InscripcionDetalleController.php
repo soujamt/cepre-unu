@@ -34,6 +34,7 @@ class InscripcionDetalleController extends Controller
         $persona = $registro->persona;
         $aula = $registro->procesoAula?->aula;
         $obligaciones = $registro->obligacionesPago;
+        $convenio = $registro->convenio();
 
         return Inertia::render('inscripciones/detalle', [
             'inscripcion' => [
@@ -51,6 +52,7 @@ class InscripcionDetalleController extends Controller
                     'pagado' => (float) $obligaciones->sum('monto_pagado_iop'),
                     'total' => (float) $obligaciones->sum('monto_total_iop'),
                 ],
+                'convenio' => $convenio === null ? null : ['numero' => $convenio->numero_convenio_pcv],
                 'faltaDocumento' => $obligaciones->contains(fn (InscripcionObligacionPago $obligacion): bool => $obligacion->faltaDocumentoBeneficio()),
             ],
             'persona' => [
@@ -70,6 +72,7 @@ class InscripcionDetalleController extends Controller
             'postulacion' => [
                 'carrera' => $registro->carrera?->nombre_car,
                 'sede' => $registro->sede?->nombre_sed,
+                'tipoSede' => $registro->sede?->etiquetaTipo() ?? 'Sede',
                 'modalidad' => $registro->modalidadAdmision?->nombre_mad,
                 'turno' => $registro->turno?->nombre_tur,
                 'aula' => $aula === null ? null : implode(' · ', array_filter([$aula->nombre_aul, $aula->ubicacion()])),

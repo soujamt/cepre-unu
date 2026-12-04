@@ -389,18 +389,20 @@ Referencia de imagen:
 
 #### 12.2.1. Objetivo
 
-Registrar las sedes donde funciona el CEPRE-UNU, por ejemplo `PUCALLPA - CALLERÍA`.
+Registrar los lugares donde se inscribe el postulante: la sede central (por ejemplo `PUCALLPA - CALLERÍA`), las filiales (por ejemplo `AGUAYTÍA`) y las municipalidades con convenio (ver 13.7).
 
 #### 12.2.2. Procedimiento
 
 1. ingresar a `Mantenedores > Sedes`;
 2. seleccionar `Nueva` o editar una existente;
 3. registrar código, nombre, ubigeo y dirección;
-4. guardar.
+4. elegir el `Tipo`: `SEDE`, `FILIAL` o `CONVENIO` (municipalidad con convenio);
+5. revisar el `N° para el registro` (01, 02…): el sistema propone el siguiente libre y no se puede repetir;
+6. guardar.
 
 #### 12.2.3. Resultado esperado
 
-La sede queda disponible para configurar sus carreras en la oferta de cada proceso.
+La sede queda disponible para registrar sus aulas y configurar sus carreras en la oferta de cada proceso. Su `N° para el registro` forma parte del número de registro de sus inscripciones (ver 16.6.3), y su tipo aparece en la ficha y en la verificación del carnet. Las sedes de tipo `CONVENIO` no se ofrecen en las inscripciones normales ni en el portal: solo en la opción `Por convenio` del asistente (ver 16.3.6). Una municipalidad se registra una sola vez y se reutiliza cada año.
 
 Referencia de imagen:
 `[Figura SA-22: Módulo de sedes]`
@@ -444,14 +446,14 @@ Registrar los turnos de estudio con su horario, por ejemplo mañana (7:00 a 12:0
 
 #### 12.4.3. Resultado esperado
 
-El turno queda disponible para asignar aulas a un proceso. En el asistente solo aparecen los turnos con aulas en el proceso.
+El turno queda disponible para asignar aulas a un proceso. En el asistente, cada sede ofrece solo los turnos donde tiene aulas habilitadas en el proceso: si una filial solo tiene aulas en la mañana, solo se puede inscribir en la mañana.
 
 Las aulas de cada turno se asignan por proceso en `Configuración académica > Aulas por proceso` (ver 13.3): allí se elige el turno, las aulas y la capacidad de cada una. La lista de turnos muestra, para el proceso actual:
 
 - `Aulas 2027-I` (con el nombre del proceso): cuántas aulas habilitadas tiene el turno;
 - `Estudiantes`: cuántas inscripciones no anuladas tiene el turno.
 
-En el menú de cada turno, `Lista de estudiantes por aula` descarga un PDF con una hoja por aula del turno: el aula (o su enlace, si es virtual), la capacidad y los estudiantes en orden alfabético con su código, DNI, carrera, estado y una columna para la firma. Se genera al momento, así que siempre está al día con los cambios de turno, de aula y las anulaciones. La lista de una sola aula se descarga desde `Aulas por proceso` con `Lista de estudiantes`.
+En el menú de cada turno, `Lista de estudiantes por aula (Excel)` descarga un Excel con una hoja por aula del turno, de todas las sedes: la sede, el aula (o su enlace, si es virtual), la capacidad y los estudiantes en orden alfabético con su N° de registro, DNI, carrera, estado y una columna para la firma, lista para imprimir. Se genera al momento, así que siempre está al día con los cambios de turno, de aula y las anulaciones. La lista de una sola aula se descarga desde `Aulas por proceso` con `Lista de estudiantes (Excel)`.
 
 Referencia de imagen:
 `[Figura SA-28: Módulo de turnos]`
@@ -466,13 +468,13 @@ Registrar las aulas, físicas o virtuales, que luego se asignan a cada proceso y
 
 1. ingresar a `Mantenedores > Aulas`;
 2. seleccionar `Nueva`;
-3. completar el nombre y el orden;
+3. elegir la `Sede` a la que pertenece el aula (sede central, filial o municipalidad con convenio) y completar el nombre y el orden;
 4. si es un aula física, elegir el lugar y el piso; si las clases son en línea, marcar `Aula virtual` y pegar el `Enlace de la clase` (por ejemplo, de Google Meet o Zoom; se puede agregar después);
 5. guardar.
 
 #### 12.5.3. Resultado esperado
 
-El aula queda disponible para asignarse a un proceso. El lugar, el piso y el nombre definen el orden en que el sistema llena las aulas. Las aulas virtuales aparecen como `VIRTUAL` en las listas; el enlace se ve en el detalle de la inscripción y, cuando la inscripción es `APTO`, el postulante lo ve en la consulta del portal (`Entrar a la clase virtual`).
+El aula queda disponible para asignarse a un proceso. Cada aula es de una sede: solo reciben alumnos de esa sede. El filtro de sede de la lista muestra las aulas de una sola sede. El lugar, el piso y el nombre definen el orden en que el sistema llena las aulas. Las aulas virtuales aparecen como `VIRTUAL` en las listas; el enlace se ve en el detalle de la inscripción y, cuando la inscripción es `APTO`, el postulante lo ve en la consulta del portal (`Entrar a la clase virtual`).
 
 Referencia de imagen:
 `[Figura SA-10: Módulo de aulas]`
@@ -577,6 +579,8 @@ Definir qué modalidades se abren en el proceso y qué carreras se ofrecen en ca
 
 Si el proceso no tiene aulas asignadas, la pantalla lo advierte; desde `Ver aulas por proceso` se puede ir a asignarlas.
 
+Debajo de cada sede, la pantalla muestra los turnos que atiende en el proceso (los que tienen aulas de la sede en `Aulas por proceso`) con sus aulas y su capacidad. Si una sede no tiene aulas, lo advierte: sin aulas, la sede no ofrece turnos. En una municipalidad con convenio, marque sus carreras solo en la modalidad ordinario (ver 13.7).
+
 #### 13.2.3. Resultado esperado
 
 En el paso de postulación solo aparecen las sedes y carreras marcadas para la modalidad del postulante. La modalidad se sugiere sola según el año de egreso y el personal puede cambiarla por otra habilitada.
@@ -594,15 +598,17 @@ Definir las aulas disponibles en cada turno del proceso y su capacidad.
 
 1. ingresar a `Configuración académica > Aulas por proceso`;
 2. seleccionar `Asignar aulas`;
-3. elegir el proceso y el turno;
-4. marcar las aulas que se usarán (`Seleccionar todas` y `Limpiar selección` ayudan) y registrar la capacidad de cada una;
+3. elegir el proceso, la sede y el turno;
+4. marcar las aulas de la sede que se usarán (`Seleccionar todas` y `Limpiar selección` ayudan) y registrar la capacidad de cada una;
 5. seleccionar `Asignar aulas`.
 
-La capacidad de un aula ya asignada se cambia desde el listado (`Editar aula asignada`).
+La capacidad de un aula ya asignada se cambia desde el listado (`Editar aula asignada`). El listado se puede filtrar por sede. Para cerrar un turno en una sede, deshabilite sus aulas en ese turno. En el menú de cada aula, `Lista de estudiantes (Excel)` descarga la lista del aula para imprimir.
 
 #### 13.3.3. Resultado esperado
 
-Al guardar una postulación, el sistema asigna la primera aula con cupo del turno elegido. Si no hay ninguna, la postulación no se puede guardar.
+Cada sede ofrece los turnos donde tiene aulas. Al guardar una postulación, el sistema asigna la primera aula con cupo de la sede y del turno elegidos. Si no hay ninguna, la postulación no se puede guardar.
+
+**Antes de inscribir en una filial o en una municipalidad con convenio**, registre sus aulas en `Mantenedores > Aulas` y asígnelas aquí a sus turnos.
 
 Referencia de imagen:
 `[Figura SA-17: Aulas por proceso]`
@@ -701,10 +707,41 @@ Un código vacío borra el código de esa combinación.
 
 #### 13.6.3. Resultado esperado
 
-La exportación de inscritos con el formato CEPRE lleva los códigos de Admisión. Sin código, lleva el nombre de la sede o de la carrera.
+La exportación de inscritos con el formato CEPRE lleva los códigos de Admisión. Sin código, lleva el nombre de la sede o de la carrera. Cada municipalidad con convenio es una sede, así que tiene sus propios códigos y Admisión identifica a sus alumnos.
 
 Referencia de imagen:
 `[Figura SA-20: Códigos de Admisión]`
+
+### 13.7. Submódulo Convenios
+
+#### 13.7.1. Objetivo
+
+Registrar los convenios con municipalidades (por ejemplo, Campo Verde, Neshuya o Padre Abad) en cada proceso. Los alumnos de un convenio no pagan por su cuenta: paga la municipalidad. Cada convenio tiene un cupo de alumnos (100 por defecto) que se amplía con una adenda.
+
+#### 13.7.2. Procedimiento
+
+Una sola vez por municipalidad:
+
+1. en `Mantenedores > Sedes`, crear la municipalidad con el tipo `CONVENIO` (por ejemplo, `CONVENIO MUNICIPALIDAD DE CAMPO VERDE`);
+2. en `Mantenedores > Aulas`, registrar sus aulas con esa sede.
+
+En cada proceso:
+
+1. en `Configuración académica > Aulas por proceso`, asignar las aulas de la municipalidad a sus turnos;
+2. en `Oferta del proceso`, marcar sus carreras solo en la modalidad ordinario;
+3. ingresar a `Configuración académica > Convenios` y elegir el proceso;
+4. seleccionar `Nuevo convenio` y registrar la municipalidad, el `N° de convenio` y el `Cupo de alumnos`;
+5. si el convenio inscribe en fechas distintas a las del proceso, registrar `Inscripción desde` y `Inscripción hasta`; si se dejan vacías, valen las del proceso;
+6. guardar.
+
+Si firman una adenda, editar el convenio y aumentar el cupo. El cupo no puede quedar por debajo de los alumnos ya inscritos. Un convenio con alumnos no se puede eliminar, pero sí deshabilitar.
+
+#### 13.7.3. Resultado esperado
+
+La lista muestra cada municipalidad con su N° de convenio, los inscritos frente al cupo y las fechas. El convenio aparece en la opción `Por convenio` del asistente (ver 16.3.6) mientras esté habilitado, en fechas y con cupo. Al llegar al cupo, el sistema no deja inscribir más alumnos y avisa que se necesita una adenda.
+
+Referencia de imagen:
+`[Figura SA-30: Convenios]`
 
 ## 14. Manual del perfil Gestor de Inscripciones CEPRE
 
@@ -846,7 +883,7 @@ Referencia de imagen:
 
 #### 16.3.1. Objetivo
 
-Encontrar los pagos libres del postulante y elegir la modalidad de pago. Si el proceso tiene modalidades sin costo, arriba aparecen dos opciones: `Con pago` (la habitual) y `Sin costo` (exonerados con documento, ver 16.3.4).
+Encontrar los pagos libres del postulante y elegir la modalidad de pago. Si el proceso tiene modalidades sin costo o convenios, arriba aparecen las opciones `Con pago` (la habitual), `Sin costo` (exonerados con documento, ver 16.3.4) y `Por convenio` (alumnos de una municipalidad, ver 16.3.6).
 
 #### 16.3.2. Procedimiento
 
@@ -910,6 +947,29 @@ Controles del sistema:
 - el código no se muestra ni se guarda en la inscripción;
 - en el portal funciona igual, con el código que da el responsable de la matrícula al postulante, bajo su supervisión.
 
+#### 16.3.6. Alumnos de un convenio: opción `Por convenio`
+
+Los alumnos de una municipalidad con convenio (ver 13.7) no pagan: paga la municipalidad. Solo el personal del CEPRE los inscribe; el portal no muestra los convenios.
+
+1. en el paso 1, elegir `Por convenio`;
+2. elegir el `Convenio`: la lista muestra cada municipalidad con sus inscritos y su cupo (si el proceso tiene un solo convenio, se elige solo);
+3. registrar el DNI o CE del alumno;
+4. si el alumno presentó los requisitos del convenio (certificado de estudios de 4.° y 5.° de secundaria en un colegio del distrito y constancia de morador), marcar `Presentó los requisitos del convenio`;
+5. seleccionar `Validar y continuar` y completar los pasos 2 a 4. En el paso 4 la sede queda fija en la municipalidad: solo se eligen la carrera y el turno del convenio.
+
+Resultado:
+
+- con los requisitos, la inscripción queda `APTO`; sin ellos, queda `NO APTO` y **EN REVISIÓN**. Cuando el alumno los presente, verifíquelos y use `Aprobar revisión` en el detalle (ver 16.8): la inscripción pasa a `APTO`;
+- no se crea ningún pago: en los listados el pago figura como `CONVENIO`;
+- el número de registro lleva el `N° para el registro` de la municipalidad.
+
+Controles del sistema:
+
+- el convenio debe estar habilitado y dentro de sus fechas;
+- si el convenio llegó a su cupo, no se puede continuar: el aviso indica que se necesita una adenda que amplíe el cupo (ver 13.7). El cupo se vuelve a comprobar al registrar, así dos inscripciones a la vez no lo pasan;
+- el convenio solo admite la modalidad ordinario: si por el año de egreso corresponde otra modalidad, el paso 4 muestra `El convenio solo admite la modalidad ordinario` y no ofrece carreras;
+- para pasar a un alumno de un convenio a la sede central o al revés, se anula la inscripción y se vuelve a inscribir (en la sede central, con su pago).
+
 ### 16.4. Paso 2 - Información personal
 
 #### 16.4.1. Objetivo
@@ -968,7 +1028,7 @@ Elegir sede, carrera y turno, revisar el resumen y registrar la inscripción.
 #### 16.6.2. Procedimiento
 
 1. revisar la `Modalidad`: viene sugerida según el año de egreso. Si el caso lo amerita (por ejemplo, un colegio que termina en otra fecha), se puede elegir otra modalidad habilitada; el sistema avisa que se eligió a mano y muestra las carreras de esa modalidad. En el portal la modalidad no se puede cambiar;
-2. seleccionar la sede, la carrera profesional y el turno;
+2. seleccionar la sede, la carrera profesional y el turno. Cada sede ofrece solo los turnos donde tiene aulas; al cambiar de sede se quita el turno si la nueva sede no lo atiende. Las municipalidades con convenio no aparecen aquí: se inscriben con `Por convenio` (ver 16.3.6);
 3. revisar la foto del postulante en la ficha de la columna izquierda (ver 16.6.4);
 4. revisar el resumen de todos los datos y marcar `Confirmo que los datos son correctos`;
 5. seleccionar `Registrar inscripción`.
@@ -979,8 +1039,8 @@ Si el postulante ya tiene una inscripción en el mismo proceso, el sistema avisa
 
 La inscripción queda registrada con:
 
-- un código correlativo del proceso (por ejemplo `2620001`);
-- un aula asignada automáticamente;
+- un N° de registro con el año, el periodo, el número de la sede y un correlativo propio de la sede: por ejemplo, `262010001` es del 2026-II, de la sede `01` y el primero de esa sede. Las inscripciones registradas antes de la versión 1.8 conservan su número;
+- un aula de su sede asignada automáticamente;
 - los pagos marcados en estado `REGISTRADO`;
 - estado `APTO`, si lo pagado alcanza el mínimo de la regla (si no, `NO APTO`).
 
@@ -1040,7 +1100,7 @@ Aprobar las inscripciones que los postulantes registraron en el portal (ver secc
 
 #### 16.8.3. Resultado esperado
 
-Al aprobarla, la inscripción deja de estar en revisión y queda `APTO` si el pago alcanza el mínimo. El postulante podrá descargar su carnet desde el portal.
+Al aprobarla, la inscripción deja de estar en revisión y queda `APTO` si el pago alcanza el mínimo. Una inscripción por convenio en revisión espera los requisitos del convenio (el detalle muestra `Faltan los requisitos del convenio`): al aprobarla queda `APTO`. El postulante podrá descargar su carnet desde el portal.
 
 Referencia de imagen:
 `[Figura GI-11: Inscripciones en revisión]`
@@ -1064,7 +1124,7 @@ Solo se anulan inscripciones `APTO` o en revisión. Al anular, el cupo del aula 
 Sirve para cambios puntuales que pide el postulante después de inscribirse, por ejemplo pasar al turno tarde o cambiar de carrera. Requiere el permiso de editar inscripciones.
 
 1. en el menú de la fila o en el detalle, seleccionar `Editar postulación`;
-2. elegir la nueva sede, carrera o turno. Solo se ofrecen las carreras habilitadas en esa sede del proceso, y cada turno muestra sus cupos libres (los turnos sin cupo no se pueden elegir);
+2. elegir la nueva sede, carrera o turno. Solo se ofrecen las carreras habilitadas en esa sede del proceso y los turnos donde la sede tiene aulas, cada uno con sus cupos libres (los turnos sin cupo no se pueden elegir). Un alumno de un convenio solo cambia de carrera o de turno dentro de su municipalidad, y una inscripción normal no puede pasar a una municipalidad con convenio;
 3. si cambia la carrera o el turno, elegir el pago de cada cambio en `Pago del cambio de carrera` y `Pago del cambio de turno`. La ayuda del campo muestra el monto de la regla y hasta cuándo se permite; solo se ofrecen los pagos libres del DNI del postulante que alcanzan el monto;
 4. seleccionar `Revisar y confirmar`;
 5. revisar el cambio (antes → después) y los pagos, escribir el `Motivo del cambio` (mínimo 10 caracteres) y seleccionar `Confirmar cambio`;
@@ -1127,20 +1187,22 @@ Es un PDF A4 con:
 - el parentesco, la observación y la declaración jurada;
 - las líneas de firma del postulante y del apoderado.
 
+En una inscripción por convenio, la información CEPRE-UNU muestra el N° de convenio y la información de pago dice `CONVENIO` y `PAGO A CARGO DE LA MUNICIPALIDAD (CONVENIO N° …)` en lugar de la tabla de pagos.
+
 Se abre con `Ficha (PDF)` desde el menú de la fila o con `Ficha` desde el detalle. No se genera para inscripciones anuladas. Si la inscripción es `APTO`, el carnet sale en la segunda hoja del mismo PDF, para imprimir ambos juntos. La tabla de pagos muestra solo los pagos de la inscripción; los de un cambio de carrera o de turno se ven en el detalle.
 
 ### 18.2. Carnet
 
 Es un PDF con:
 
-- en la mitad izquierda, el nombre del proceso en la cabecera (por ejemplo, `PROCESO 2027-III`), los datos del postulante (turno, modalidad, carrera, documento, apellidos y nombres), la foto y la sede;
+- en la mitad izquierda, el nombre del proceso en la cabecera (por ejemplo, `PROCESO 2027-III`), los datos del postulante (turno, modalidad, carrera, documento, apellidos y nombres), la foto y la sede (en un convenio, la municipalidad con la palabra `CONVENIO`);
 - en la mitad derecha, la firma y el sello, el nombre y cargo del director, el código QR y la nota.
 
 Se genera solo para inscripciones `APTO`, una por una (`Carnet (PDF)` en el menú de la fila o `Carnet` en el detalle) o en lote (`Carnets` en el listado).
 
 ### 18.3. Verificación del carnet
 
-El QR del carnet abre una página pública que muestra el nombre, el DNI parcialmente oculto, el proceso, la sede, la carrera y el turno, y si el carnet es:
+El QR del carnet abre una página pública que muestra el nombre, el DNI parcialmente oculto, el proceso, la sede (o filial o convenio), la carrera, el turno, la `Modalidad de pago` (por ejemplo `CUOTA ÚNICA`, `PARENTESCO UNU` o `CONVENIO N° …`) y el `Monto pagado` (la suma de los pagos de la inscripción; en un convenio, `A cargo de la municipalidad`), y si el carnet es:
 
 - `VÁLIDO`: la inscripción es `APTO`;
 - `NO VÁLIDO`: la inscripción está anulada o es `NO APTO`.
@@ -1193,7 +1255,8 @@ Analizar las inscripciones del proceso con indicadores y gráficos, y exportarla
    - `Por carrera`, `Por modalidad`, `Por turno` y `Por sede`, con barras divididas en aptos, no aptos y anulados;
 5. al pasar el mouse sobre un gráfico se ve su detalle; el botón `Tabla` de cada gráfico muestra las cifras exactas;
 6. seleccionar `Exportar Excel` para descargar el listado con los mismos filtros;
-7. verificar el archivo generado.
+7. seleccionar `Lista de estudiantes` para descargar, con los mismos filtros, una lista para imprimir: una hoja por sede, filial o convenio, ordenada por apellidos, con N°, N° de registro, DNI, apellidos y nombres, carrera, turno, aula y estado. Con un convenio y el estado `APTO` sale la lista oficial que se entrega a la municipalidad;
+8. verificar el archivo generado.
 
 La exportación con el formato CEPRE incluye los códigos de Admisión cuando están registrados (ver 13.6). Sus dos primeras columnas son `NRO_REG` (el código de inscripción, el mismo `N° REG.` de la exportación de pagos) y `FECHA_Y_HORA`, y las filas salen en orden de registro. Así se puede pegar directamente en la hoja `DATA CEPRE-UNU` del Drive, igual que la exportación de pagos en la hoja `PAGOS`. Al final agrega las columnas `AULA`, `TURNO` y `ESTADO` (`APTO`, `NO APTO` o `ANULADO`); con el filtro de estado se obtiene, por ejemplo, la lista de solo aptos o solo no aptos.
 

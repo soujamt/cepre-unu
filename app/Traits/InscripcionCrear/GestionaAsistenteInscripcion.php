@@ -142,11 +142,16 @@ trait GestionaAsistenteInscripcion
 
     /**
      * sin_pago: modalidad sin costo (exonerado con documento).
+     * por_convenio e id_convenio: alumno de un convenio con una municipalidad (solo el personal);
+     * requisitos_convenio: presentó los requisitos del convenio (si no, queda en revisión).
      * documento_en_tramite y codigo_autorizacion: el documento (resolución o constancia) aún no
      * se emite y el responsable de la matrícula da el código del proceso para continuar.
      *
      * @var array{
      *   sin_pago:bool,
+     *   por_convenio:bool,
+     *   id_convenio:string,
+     *   requisitos_convenio:bool,
      *   documento_en_tramite:bool,
      *   codigo_autorizacion:string,
      *   id_regla_pago:string,
@@ -157,6 +162,9 @@ trait GestionaAsistenteInscripcion
      */
     public array $pagoForm = [
         'sin_pago' => false,
+        'por_convenio' => false,
+        'id_convenio' => '',
+        'requisitos_convenio' => false,
         'documento_en_tramite' => false,
         'codigo_autorizacion' => '',
         'id_regla_pago' => '',

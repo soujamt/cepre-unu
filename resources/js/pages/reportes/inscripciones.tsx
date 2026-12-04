@@ -1,4 +1,4 @@
-import { CircleCheck, CircleDollarSign, Clock, Download, Users, Wallet } from '@keyline-icons/react/fill';
+import { CircleCheck, CircleDollarSign, Clock, Download, ListChecks, Users, Wallet } from '@keyline-icons/react/fill';
 import { FiltroLista } from '@/components/filtro-lista';
 import { BarraSegmentada, BarrasApiladas, ColumnasPorDia, Dona, Medidor, TarjetaGrafico, colorEstado, colorGrafico, numero, soles } from '@/components/graficos';
 import type { Parte, SerieApilada } from '@/components/graficos';
@@ -8,7 +8,7 @@ import { useFiltros } from '@/components/tabla-datos';
 import { Button } from '@/components/ui/button';
 import { usePermiso } from '@/hooks/use-permiso';
 import { inicio } from '@/routes';
-import { exportar, index } from '@/routes/reportes/inscripciones';
+import { exportar, index, lista } from '@/routes/reportes/inscripciones';
 import type { Opcion } from '@/types';
 
 type Filtros = { proceso: string; procesoElegido: string | null; modalidad: string; sede: string; turno: string; estado: string };
@@ -74,12 +74,12 @@ export default function ReporteInscripciones(props: PropsReporte) {
     const [filtro, cambiarFiltro] = useFiltros<Filtros>(filtros);
     const procesoVisible = filtro.procesoElegido === TODOS ? '' : filtro.proceso;
 
-    const enlaceExportar = (): string => {
+    const conFiltros = (url: string): string => {
         const parametros = new URLSearchParams();
         parametros.set('proceso', filtro.procesoElegido === TODOS ? TODOS : filtro.proceso);
         (['modalidad', 'sede', 'turno', 'estado'] as const).forEach((clave) => filtro[clave] && parametros.set(clave, filtro[clave]));
 
-        return `${exportar.url()}?${parametros.toString()}`;
+        return `${url}?${parametros.toString()}`;
     };
 
     return (
@@ -98,12 +98,20 @@ export default function ReporteInscripciones(props: PropsReporte) {
                 <FiltroLista valor={filtro.turno} alCambiar={(turno) => cambiarFiltro({ turno }, true)} opciones={opciones.turnos} textoTodos="Todos los turnos" className="sm:w-36" />
                 <FiltroLista valor={filtro.estado} alCambiar={(estado) => cambiarFiltro({ estado }, true)} opciones={opciones.estados} textoTodos="Todos los estados" className="sm:w-36" />
                 {puede('reporte_inscripcion_exportar_excel') && (
-                    <Button asChild className="sm:ms-auto">
-                        <a href={enlaceExportar()}>
-                            <Download className="size-4.5" />
-                            Exportar Excel
-                        </a>
-                    </Button>
+                    <div className="flex flex-wrap gap-2 sm:ms-auto">
+                        <Button variant="outline" asChild>
+                            <a href={conFiltros(lista.url())} title="Lista para imprimir: una hoja por sede, filial o convenio, ordenada por apellidos.">
+                                <ListChecks className="size-4.5" />
+                                Lista de estudiantes
+                            </a>
+                        </Button>
+                        <Button asChild>
+                            <a href={conFiltros(exportar.url())}>
+                                <Download className="size-4.5" />
+                                Exportar Excel
+                            </a>
+                        </Button>
+                    </div>
                 )}
             </div>
 

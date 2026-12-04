@@ -33,7 +33,8 @@ interface PropsOfertas {
     carreras: { id: number; codigo: string; nombre: string }[];
     /** Carreras marcadas por sede y modalidad: carreras[sede][modalidad] = ids. */
     seleccion: { modalidades: number[]; carreras: Record<string, Record<string, number[]>> };
-    turnos: { nombre: string; aulas: number; capacidad: number }[];
+    /** Turnos de cada sede: los que tienen aulas de la sede en el proceso. */
+    turnos: { sede: string; turnos: { nombre: string; aulas: number; capacidad: number }[] }[];
 }
 
 function Opcion({ marcado, deshabilitado, alCambiar, children }: { marcado: boolean; deshabilitado: boolean; alCambiar: (marcado: boolean) => void; children: ReactNode }) {
@@ -201,21 +202,29 @@ export default function Ofertas({ procesos, proceso, modalidades, sedes, carrera
                     <aside className="space-y-4 xl:sticky xl:top-0">
                         <Panel titulo={`Proceso ${proceso.nombre}`} descripcion={`${proceso.apertura ?? '—'} al ${proceso.cierre ?? '—'}`}>
                             <div className="space-y-3">
-                                <p className="text-sm font-medium text-zinc-700 dark:text-zinc-200">Turnos con aulas</p>
-                                {turnos.length === 0 ? (
-                                    <Aviso tono="aviso">El proceso no tiene aulas asignadas; no se podrá inscribir en ningún turno.</Aviso>
-                                ) : (
-                                    <ul className="divide-y divide-zinc-100 dark:divide-white/[0.05]">
-                                        {turnos.map((turno) => (
-                                            <li key={turno.nombre} className="flex items-center justify-between gap-3 py-2 text-sm">
-                                                <span className="text-zinc-800 dark:text-zinc-100">{turno.nombre}</span>
-                                                <span className="text-xs text-zinc-500 tabular-nums dark:text-zinc-400">
-                                                    {turno.aulas} aula(s) · {turno.capacidad} cupos
-                                                </span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                )}
+                                <div>
+                                    <p className="text-sm font-medium text-zinc-700 dark:text-zinc-200">Turnos por sede</p>
+                                    <p className="text-xs text-zinc-500 dark:text-zinc-400">Cada sede ofrece los turnos donde tiene aulas asignadas en el proceso.</p>
+                                </div>
+                                {turnos.map((sede) => (
+                                    <div key={sede.sede} className="space-y-1">
+                                        <p className="text-xs font-semibold tracking-[0.04em] text-zinc-500 uppercase dark:text-zinc-400">{sede.sede}</p>
+                                        {sede.turnos.length === 0 ? (
+                                            <p className="text-[13px] text-amber-700 dark:text-amber-300">Sin aulas en el proceso: no ofrece turnos.</p>
+                                        ) : (
+                                            <ul className="divide-y divide-zinc-100 dark:divide-white/[0.05]">
+                                                {sede.turnos.map((turno) => (
+                                                    <li key={turno.nombre} className="flex items-center justify-between gap-3 py-1.5 text-sm">
+                                                        <span className="text-zinc-800 dark:text-zinc-100">{turno.nombre}</span>
+                                                        <span className="text-xs text-zinc-500 tabular-nums dark:text-zinc-400">
+                                                            {turno.aulas} aula(s) · {turno.capacidad} cupos
+                                                        </span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+                                    </div>
+                                ))}
                                 {puede('aula_proceso_indice') && (
                                     <Button variant="outline" size="sm" asChild className="w-full">
                                         <Enlace href={aulasProceso.url({ query: { proceso: String(proceso.id) } })}>

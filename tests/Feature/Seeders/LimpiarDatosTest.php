@@ -28,7 +28,7 @@ beforeEach(function (): void {
  */
 function configuracionDelProceso(): array
 {
-    return collect(['tbl_proceso', 'tbl_proceso_carrera', 'tbl_proceso_modalidad', 'tbl_proceso_aula', 'tbl_regla_pago', 'tbl_proceso_codigo_admision'])
+    return collect(['tbl_proceso', 'tbl_proceso_carrera', 'tbl_proceso_modalidad', 'tbl_proceso_aula', 'tbl_proceso_convenio', 'tbl_regla_pago', 'tbl_proceso_codigo_admision'])
         ->mapWithKeys(fn (string $tabla): array => [$tabla => DB::table($tabla)->count()])
         ->all();
 }

@@ -19,8 +19,10 @@ interface OpcionSede {
     carreras: { valor: string; nombre: string }[];
 }
 
+/** Turno de una sede: cada sede ofrece los turnos donde tiene aulas. */
 interface OpcionTurno {
     valor: string;
+    sede: string;
     nombre: string;
     libres: number;
 }
@@ -82,6 +84,8 @@ export default function Editar({ inscripcion, sedes, turnos, requisitos, pagosLi
     const carrerasDeSede = (valor: string): OpcionSede['carreras'] => sedes.find((sede) => sede.valor === valor)?.carreras ?? [];
     const nombreCarrera = (sede: string, valor: string): string => carrerasDeSede(sede).find((carrera) => carrera.valor === valor)?.nombre ?? '—';
     const nombreTurno = (valor: string): string => turnos.find((turno) => turno.valor === valor)?.nombre ?? '—';
+    const turnosDeSede = (sede: string): OpcionTurno[] => turnos.filter((turno) => turno.sede === sede);
+    const esTurnoActual = (turno: OpcionTurno): boolean => turno.sede === inscripcion.sede && turno.valor === inscripcion.turno;
 
     const cambios: Cambio[] = [
         { campo: 'Sede', antes: nombreSede(inscripcion.sede), despues: nombreSede(data.sede), distinto: data.sede !== inscripcion.sede },
@@ -96,7 +100,9 @@ export default function Editar({ inscripcion, sedes, turnos, requisitos, pagosLi
         .filter((cambio) => cambio.distinto)
         .map(({ campo, antes, despues }) => ({ campo, antes, despues }));
 
-    const cambiaTurno = data.turno !== inscripcion.turno;
+    const cambiaTurno = data.turno !== '' && data.turno !== inscripcion.turno;
+    /** El aula es de la sede y del turno: cambiar cualquiera de los dos reasigna el aula. */
+    const cambiaAula = cambiaTurno || (data.sede !== '' && data.sede !== inscripcion.sede);
     /** El cambio de carrera y el de turno se cobran por separado, cada uno con su regla de pago. */
     const cobrados = (['carrera', 'turno'] as const).filter((cambio) => (cambio === 'carrera' ? data.carrera !== '' && data.carrera !== inscripcion.carrera : cambiaTurno));
     const campoPago = (cambio: CambioCobrado): 'pago_carrera' | 'pago_turno' => (cambio === 'carrera' ? 'pago_carrera' : 'pago_turno');
@@ -120,7 +126,8 @@ export default function Editar({ inscripcion, sedes, turnos, requisitos, pagosLi
 
     const cambiarSede = (sede: string): void => {
         const conservaCarrera = carrerasDeSede(sede).some((carrera) => carrera.valor === data.carrera);
-        formulario.setData({ ...data, sede, carrera: conservaCarrera ? data.carrera : '' });
+        const conservaTurno = turnosDeSede(sede).some((turno) => turno.valor === data.turno);
+        formulario.setData({ ...data, sede, carrera: conservaCarrera ? data.carrera : '', turno: conservaTurno ? data.turno : '' });
     };
 
     const confirmar = (): void => {
@@ -190,12 +197,20 @@ export default function Editar({ inscripcion, sedes, turnos, requisitos, pagosLi
                             value={data.turno}
                             onChange={(evento) => formulario.setData('turno', evento.target.value)}
                             error={formulario.errors.turno}
-                            ayuda={cambiaTurno ? 'Al cambiar de turno se asigna un aula con cupo del nuevo turno.' : undefined}
+                            ayuda={
+                                data.sede === ''
+                                    ? 'Primero elija la sede: cada sede tiene sus turnos.'
+                                    : cambiaAula
+                                      ? 'Al cambiar de turno o de sede se asigna un aula con cupo de la sede y el turno nuevos.'
+                                      : undefined
+                            }
+                            disabled={data.sede === ''}
                             requerido
                         >
-                            {turnos.map((turno) => (
-                                <option key={turno.valor} value={turno.valor} disabled={turno.valor !== inscripcion.turno && turno.libres === 0}>
-                                    {turno.valor === inscripcion.turno ? `${turno.nombre} · actual` : `${turno.nombre} · ${turno.libres === 0 ? 'sin cupos' : `${turno.libres} cupos libres`}`}
+                            <option value="">Seleccione un turno</option>
+                            {turnosDeSede(data.sede).map((turno) => (
+                                <option key={turno.valor} value={turno.valor} disabled={!esTurnoActual(turno) && turno.libres === 0}>
+                                    {esTurnoActual(turno) ? `${turno.nombre} · actual` : `${turno.nombre} · ${turno.libres === 0 ? 'sin cupos' : `${turno.libres} cupos libres`}`}
                                 </option>
                             ))}
                         </CampoSelect>
@@ -313,9 +328,9 @@ export default function Editar({ inscripcion, sedes, turnos, requisitos, pagosLi
                         ))}
                     </ul>
 
-                    {cambiaTurno && (
+                    {cambiaAula && (
                         <Aviso tono="info" titulo="Se reasigna el aula">
-                            Se libera {inscripcion.aula ? `el aula ${inscripcion.aula}` : 'el aula actual'} y se asigna una con cupo del nuevo turno.
+                            Se libera {inscripcion.aula ? `el aula ${inscripcion.aula}` : 'el aula actual'} y se asigna una con cupo de la sede y el turno nuevos.
                         </Aviso>
                     )}
 

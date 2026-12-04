@@ -2,15 +2,21 @@
 
 use App\Enums\EstadoInscripcion;
 use App\Models\Accion;
+use App\Models\ConceptoPago;
 use App\Models\FotoPostulante;
 use App\Models\Inscripcion;
+use App\Models\InscripcionObligacionPago;
+use App\Models\InscripcionPago;
 use App\Models\ModalidadAdmision;
 use App\Models\Pais;
 use App\Models\Permiso;
 use App\Models\PermisoAccion;
 use App\Models\Persona;
 use App\Models\ProcesoCarrera;
+use App\Models\ProcesoConvenio;
+use App\Models\ReglaPago;
 use App\Models\Rol;
+use App\Models\Sede;
 use App\Models\TipoDocumento;
 use App\Models\Turno;
 use App\Models\Usuario;
@@ -226,6 +232,50 @@ test('the public verification page shows a valid carnet with a masked dni', func
         ->assertSee('MARIA RUIZ LOPEZ')
         ->assertSee('****0211')
         ->assertDontSee('47940211');
+});
+
+test('the public verification page shows the payment modality and the amount paid', function () {
+    $inscripcion = crearInscripcionDocumento(EstadoInscripcion::Activo);
+    $regla = ReglaPago::query()->create([
+        'id_concepto_pago' => ConceptoPago::query()->where('codigo_cpg', 'INS_CUO')->value('id_cpg'), 'id_proceso' => $inscripcion->id_proceso,
+        'monto_total_rpa' => 550, 'permite_cuotas_rpa' => true, 'monto_minimo_primera_cuota_rpa' => 275, 'numero_maximo_cuotas_rpa' => 2,
+        'requiere_pago_completo_rpa' => false, 'vigente_desde_rpa' => '2026-01-01', 'vigente_hasta_rpa' => '2027-12-31', 'estado_rpa' => 'HABILITADO',
+    ]);
+    $obligacion = (new InscripcionObligacionPago)->forceFill([
+        'id_inscripcion' => $inscripcion->id_ins, 'id_regla_pago' => $regla->id_rpa, 'monto_total_iop' => 550,
+        'monto_pagado_iop' => 550, 'saldo_iop' => 0, 'numero_cuotas_iop' => 2, 'estado_iop' => 'PAGADO',
+    ]);
+    $obligacion->save();
+    $cuota = fn (int $numero, string $estado) => InscripcionPago::query()->create([
+        'id_inscripcion_obligacion_pago' => $obligacion->id_iop, 'numero_cuota_ipa' => $numero, 'monto_ipa' => 275,
+        'fecha_pago_ipa' => '2026-08-15', 'numero_operacion_ipa' => "4000{$numero}", 'estado_validacion_ipa' => $estado,
+    ]);
+    $cuota(1, 'VERIFICADO');
+    $cuota(2, 'VERIFICADO');
+    $cuota(3, 'RECHAZADO');
+
+    $this->get(route('carnet.verificar', $inscripcion->token_verificacion_ins))
+        ->assertOk()
+        ->assertSeeInOrder(['Modalidad de pago', 'INSCRIPCION MAS CUOTAS', 'Monto pagado', 'S/ 550.00']);
+});
+
+test('the documents of a convenio student say that the municipality pays', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosDocumentos($usuario, ['inscripcion_indice']);
+    $inscripcion = crearInscripcionDocumento(EstadoInscripcion::Activo);
+    $municipalidad = Sede::query()->create(['codigo_sed' => 'CONNES', 'nombre_sed' => 'MUNICIPALIDAD DE NESHUYA', 'tipo_sed' => 'CONVENIO', 'id_ubigeo' => Sede::query()->value('id_ubigeo'), 'estado_sed' => 'HABILITADO']);
+    ProcesoConvenio::factory()->create(['id_proceso' => $inscripcion->id_proceso, 'id_sede' => $municipalidad->id_sed, 'numero_convenio_pcv' => '015-2026-UNU']);
+    $inscripcion->update(['id_sede' => $municipalidad->id_sed]);
+    $ficha = capturarVistaPdf('pdf.ficha-matricula');
+
+    $this->actingAs($usuario)->get(route('inscripciones.ficha', encode($inscripcion->id_ins)))->assertOk();
+
+    expect($ficha['convenio']->numero_convenio_pcv)->toBe('015-2026-UNU')
+        ->and($ficha['carnet']['sede'])->toBe('CONVENIO MUNICIPALIDAD DE NESHUYA');
+
+    $this->get(route('carnet.verificar', $inscripcion->token_verificacion_ins))
+        ->assertOk()
+        ->assertSeeInOrder(['Convenio', 'MUNICIPALIDAD DE NESHUYA', 'Modalidad de pago', 'CONVENIO N° 015-2026-UNU', 'Monto pagado', 'A cargo de la municipalidad']);
 });
 
 test('the public verification page marks a cancelled inscripcion as not valid', function () {

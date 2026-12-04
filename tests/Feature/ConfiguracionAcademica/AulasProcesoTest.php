@@ -7,7 +7,9 @@ use App\Models\PermisoAccion;
 use App\Models\Proceso;
 use App\Models\ProcesoAula;
 use App\Models\Rol;
+use App\Models\Sede;
 use App\Models\Turno;
+use App\Models\Ubigeo;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -63,7 +65,7 @@ function otorgarPermisosAulaProceso(Usuario $usuario, array $claves): void
 }
 
 /**
- * @return array{proceso: Proceso, aula: Aula, turno: Turno, asignacion: ProcesoAula}
+ * @return array{proceso: Proceso, sede: Sede, aula: Aula, turno: Turno, asignacion: ProcesoAula}
  */
 function crearAulaProcesoContexto(int $indice, string $estado = 'HABILITADO'): array
 {
@@ -75,7 +77,14 @@ function crearAulaProcesoContexto(int $indice, string $estado = 'HABILITADO'): a
         'estado_pro' => 'HABILITADO',
     ]);
 
+    $ubigeo = Ubigeo::query()->firstOrCreate(['id_ubi' => '250101'], [
+        'codigo_departamento_ubi' => '25', 'codigo_provincia_ubi' => '01', 'codigo_distrito_ubi' => '01',
+        'nombre_departamento_ubi' => 'UCAYALI', 'nombre_provincia_ubi' => 'CORONEL PORTILLO', 'nombre_distrito_ubi' => 'CALLERIA', 'estado_ubi' => 'HABILITADO',
+    ]);
+    $sede = Sede::query()->create(['codigo_sed' => "SEDE{$indice}", 'nombre_sed' => "SEDE {$indice}", 'id_ubigeo' => $ubigeo->id_ubi, 'estado_sed' => 'HABILITADO']);
+
     $aula = Aula::query()->create([
+        'id_sede' => $sede->id_sed,
         'nombre_aul' => "AULA {$indice}",
         'piso_aul' => 'PISO 1',
         'lugar_aul' => $indice === 1 ? 'UNU' : 'UAP',
@@ -97,7 +106,7 @@ function crearAulaProcesoContexto(int $indice, string $estado = 'HABILITADO'): a
         'estado_pau' => $estado,
     ]);
 
-    return compact('proceso', 'aula', 'turno', 'asignacion');
+    return compact('proceso', 'sede', 'aula', 'turno', 'asignacion');
 }
 
 test('authorized users can access aulas por proceso page', function () {
@@ -110,7 +119,7 @@ test('authorized users can access aulas por proceso page', function () {
         ->assertInertia(fn (AssertableInertia $page) => $page->component('configuracion-academica/aulas-proceso')->has('asignaciones.data'));
 });
 
-test('users can filter aulas por proceso by proceso turno and estado', function () {
+test('users can filter aulas por proceso by proceso, sede, turno and estado', function () {
     $usuario = Usuario::factory()->create();
     otorgarPermisosAulaProceso($usuario, ['aula_proceso_indice']);
 
@@ -119,13 +128,16 @@ test('users can filter aulas por proceso by proceso turno and estado', function 
 
     $soloB = fn (array $consulta) => $this->actingAs($usuario)
         ->get(route('aulas.index', $consulta))
-        ->assertInertia(fn (AssertableInertia $page) => $page->has('asignaciones.data', 1)->where('asignaciones.data.0.aula', $contextoB['aula']->nombre_aul));
+        ->assertInertia(fn (AssertableInertia $page) => $page->has('asignaciones.data', 1)
+            ->where('asignaciones.data.0.aula', $contextoB['aula']->nombre_aul)
+            ->where('asignaciones.data.0.sede', 'SEDE 2'));
 
     $this->actingAs($usuario)
         ->get(route('aulas.index'))
         ->assertInertia(fn (AssertableInertia $page) => $page->has('asignaciones.data', 2));
 
     $soloB(['proceso' => $contextoB['proceso']->id_pro]);
+    $soloB(['sede' => $contextoB['sede']->id_sed]);
     $soloB(['turno' => $contextoB['turno']->id_tur]);
     $soloB(['estado' => ['DESHABILITADO']]);
 });

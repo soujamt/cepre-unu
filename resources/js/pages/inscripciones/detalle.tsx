@@ -30,11 +30,13 @@ interface PropsDetalle {
         postulante: string;
         proceso: string | null;
         pago: { estado: string; pagado: number; total: number };
+        /** Alumno de un convenio con una municipalidad: no paga. */
+        convenio: { numero: string } | null;
         /** Alguna modalidad pide documento y no se subió escaneado. */
         faltaDocumento: boolean;
     };
     persona: Record<'tipoDocumento' | 'documento' | 'correo' | 'celular' | 'telefono' | 'apoderado' | 'celularApoderado' | 'nacimiento' | 'sexo' | 'direccion' | 'ubigeoNacimiento' | 'ubigeoDomicilio', string | null>;
-    postulacion: Record<'carrera' | 'sede' | 'modalidad' | 'turno' | 'aula' | 'enlaceAula' | 'colegio' | 'tipoColegio' | 'paisColegio', string | null> & { anioGraduacion: number | null };
+    postulacion: Record<'carrera' | 'sede' | 'tipoSede' | 'modalidad' | 'turno' | 'aula' | 'enlaceAula' | 'colegio' | 'tipoColegio' | 'paisColegio', string | null> & { anioGraduacion: number | null };
     obligaciones: Obligacion[];
     cambios: {
         id: number;
@@ -199,6 +201,12 @@ export default function Detalle({ inscripcion, persona, postulacion, obligacione
                 </Aviso>
             )}
 
+            {inscripcion.enRevision && inscripcion.convenio && (
+                <Aviso tono="aviso" titulo="Faltan los requisitos del convenio">
+                    Verifique el certificado de estudios de 4.° y 5.° de secundaria en un colegio del distrito y la constancia de morador; luego apruebe la revisión.
+                </Aviso>
+            )}
+
             {inscripcion.enRevision && inscripcion.faltaDocumento && (
                 <Aviso tono="aviso" titulo="Falta el documento escaneado del beneficio">
                     Revise la constancia o resolución del postulante y súbala en el panel Pago antes de aprobar la revisión.
@@ -232,7 +240,10 @@ export default function Detalle({ inscripcion, persona, postulacion, obligacione
                     <Panel titulo="Postulación">
                         <dl className="grid gap-4 sm:grid-cols-2">
                             <Dato etiqueta="Carrera">{postulacion.carrera}</Dato>
-                            <Dato etiqueta="Sede">{postulacion.sede}</Dato>
+                            <Dato etiqueta={postulacion.tipoSede ?? 'Sede'}>
+                                {postulacion.sede}
+                                {inscripcion.convenio && <span className="block text-xs font-normal text-zinc-500">Convenio N° {inscripcion.convenio.numero}</span>}
+                            </Dato>
                             <Dato etiqueta="Modalidad">{postulacion.modalidad}</Dato>
                             <Dato etiqueta="Turno">{postulacion.turno}</Dato>
                             <Dato etiqueta="Aula asignada">
@@ -282,7 +293,9 @@ export default function Detalle({ inscripcion, persona, postulacion, obligacione
                             <div className="h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-white/[0.06]">
                                 <div className="h-full rounded-full bg-linear-to-r from-[#34d399] to-[#10b981]" style={{ width: `${porcentaje}%` }} />
                             </div>
-                            {obligaciones.length === 0 && <p className="text-sm text-zinc-500">No existen obligaciones registradas.</p>}
+                            {obligaciones.length === 0 && (
+                                <p className="text-sm text-zinc-500">{inscripcion.convenio ? `Paga la municipalidad (convenio N° ${inscripcion.convenio.numero}).` : 'No existen obligaciones registradas.'}</p>
+                            )}
                             {obligaciones.map((obligacion) => (
                                 <div key={obligacion.id} className="space-y-2.5 rounded-xl border border-zinc-200/80 p-3.5 dark:border-white/[0.08]">
                                     <div className="flex items-start justify-between gap-3">

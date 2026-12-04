@@ -1,5 +1,5 @@
 import { Aviso } from '@/components/aviso';
-import { CampoSelect } from '@/components/campo';
+import { CampoSelect, CampoTexto } from '@/components/campo';
 import { Opciones, PiePaso, Seccion } from '@/components/asistente/comunes';
 import type { ControlAsistente } from '@/components/asistente/use-asistente';
 import type { DatosAsistente } from '@/components/asistente/tipos';
@@ -21,7 +21,7 @@ export function PasoPostulacion({ asistente, control, alSalir }: { asistente: Da
     const postulacion = formularios.postulacionForm;
     const persona = formularios.personaForm;
     const general = formularios.generalForm;
-    const { modalidad, sugerida, puedeElegirModalidad, modalidades, sedes, carreras, turnos } = asistente.postulacion;
+    const { modalidad, sugerida, puedeElegirModalidad, modalidades, sedes, carreras, turnos, convenio, avisoConvenio } = asistente.postulacion;
     const elegidaAMano = modalidad !== null && sugerida !== null && modalidad.valor !== sugerida.valor;
     const nombre = [persona.apellido_paterno, persona.apellido_materno, persona.apellido_casada, persona.nombres].filter(Boolean).join(' ');
     const nombreDe = (lista: { valor: string; nombre: string }[], valor: string): string | undefined => lista.find((opcion) => opcion.valor === valor)?.nombre;
@@ -74,16 +74,31 @@ export function PasoPostulacion({ asistente, control, alSalir }: { asistente: Da
                         Revise el año de egreso o la oferta del proceso.
                     </Aviso>
                 )}
+                {avisoConvenio && (
+                    <Aviso tono="aviso" titulo="Sin oferta del convenio">
+                        {avisoConvenio}
+                    </Aviso>
+                )}
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <CampoSelect
-                        etiqueta="Sede"
-                        value={String(postulacion.id_sede)}
-                        onChange={(evento) => cambiar('postulacionForm', 'id_sede', evento.target.value, true)}
-                        error={errores['postulacionForm.id_sede']}
-                        requerido
-                    >
-                        <Opciones opciones={sedes} vacio="Seleccionar sede" />
-                    </CampoSelect>
+                    {convenio ? (
+                        <CampoTexto
+                            etiqueta="Sede"
+                            value={convenio.municipalidad}
+                            error={errores['postulacionForm.id_sede']}
+                            ayuda={`Convenio N° ${convenio.numero}. Para otra sede, cambie el tipo de inscripción en el paso 1.`}
+                            disabled
+                        />
+                    ) : (
+                        <CampoSelect
+                            etiqueta="Sede"
+                            value={String(postulacion.id_sede)}
+                            onChange={(evento) => cambiar('postulacionForm', 'id_sede', evento.target.value, true)}
+                            error={errores['postulacionForm.id_sede']}
+                            requerido
+                        >
+                            <Opciones opciones={sedes} vacio="Seleccionar sede" />
+                        </CampoSelect>
+                    )}
                     <CampoSelect
                         etiqueta="Carrera profesional"
                         value={String(postulacion.id_carrera)}
@@ -119,6 +134,11 @@ export function PasoPostulacion({ asistente, control, alSalir }: { asistente: Da
                             </label>
                         ))}
                     </div>
+                    {turnos.length === 0 && (
+                        <p className="text-[13px] text-zinc-500 dark:text-zinc-400">
+                            {postulacion.id_sede === '' ? 'Primero elija la sede: cada sede tiene sus turnos.' : 'La sede no tiene aulas habilitadas en ningún turno del proceso.'}
+                        </p>
+                    )}
                     {errores['postulacionForm.id_turno'] && <p className="text-xs font-medium text-red-500">{errores['postulacionForm.id_turno']}</p>}
                 </fieldset>
             </Seccion>
@@ -137,7 +157,7 @@ export function PasoPostulacion({ asistente, control, alSalir }: { asistente: Da
                         <Dato etiqueta="Colegio" valor={etiquetas.colegio || String(general.nombre_colegio_extranjero)} />
                         <Dato etiqueta="Año de egreso" valor={String(general.anio_graduacion)} />
                         <Dato etiqueta="Modalidad" valor={modalidad?.nombre} />
-                        <Dato etiqueta="Sede" valor={nombreDe(sedes, String(postulacion.id_sede))} />
+                        <Dato etiqueta={convenio ? 'Convenio' : 'Sede'} valor={convenio ? `${convenio.municipalidad} · N° ${convenio.numero}` : nombreDe(sedes, String(postulacion.id_sede))} />
                         <Dato etiqueta="Carrera" valor={nombreDe(carreras, String(postulacion.id_carrera))} />
                         <Dato etiqueta="Turno" valor={nombreDe(turnos, String(postulacion.id_turno))} />
                     </dl>

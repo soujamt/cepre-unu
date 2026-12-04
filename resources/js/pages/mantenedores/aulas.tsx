@@ -1,5 +1,6 @@
 import { Building, Link } from '@keyline-icons/react/fill';
 import { CampoCasilla, CampoSelect, CampoTexto } from '@/components/campo';
+import { FiltroLista } from '@/components/filtro-lista';
 import { ListadoCatalogo } from '@/components/listado-catalogo';
 import { Badge } from '@/components/ui/badge';
 import { useCatalogo } from '@/hooks/use-catalogo';
@@ -10,6 +11,8 @@ import type { FiltrosCatalogo, Opcion, Paginado, Registro } from '@/types';
 interface Aula {
     id: number;
     nombre: string;
+    idSede: number | null;
+    sede: string | null;
     piso: string | null;
     lugar: string | null;
     /** Clases en línea: sin piso ni local, con el enlace de la clase. */
@@ -25,6 +28,7 @@ interface Aula {
 interface PropsAulas {
     aulas: Paginado<Aula>;
     filtros: FiltrosCatalogo;
+    sedes: Opcion[];
     pisos: Opcion[];
     lugares: Opcion[];
 }
@@ -35,10 +39,18 @@ const claseLugar: Record<string, string> = {
     UAP: 'bg-rose-400/15 text-rose-700 dark:text-rose-300',
 };
 
-export default function Aulas({ aulas, filtros, pisos, lugares }: PropsAulas) {
+export default function Aulas({ aulas, filtros, sedes, pisos, lugares }: PropsAulas) {
     const { formulario, control } = useCatalogo({
-        vacio: { nombre: '', virtual: false, piso: '', lugar: '', enlace: '', orden: '' },
-        aFormulario: (aula: Aula) => ({ nombre: aula.nombre, virtual: aula.virtual, piso: aula.piso ?? '', lugar: aula.lugar ?? '', enlace: aula.enlace ?? '', orden: String(aula.orden) }),
+        vacio: { id_sede: sedes.length === 1 ? sedes[0].valor : '', nombre: '', virtual: false, piso: '', lugar: '', enlace: '', orden: '' },
+        aFormulario: (aula: Aula) => ({
+            id_sede: aula.idSede === null ? '' : String(aula.idSede),
+            nombre: aula.nombre,
+            virtual: aula.virtual,
+            piso: aula.piso ?? '',
+            lugar: aula.lugar ?? '',
+            enlace: aula.enlace ?? '',
+            orden: String(aula.orden),
+        }),
         idDe: (aula) => aula.id,
         nombreDe: (aula) => aula.nombre,
         rutas: { store, update, estado, destroy },
@@ -53,8 +65,12 @@ export default function Aulas({ aulas, filtros, pisos, lugares }: PropsAulas) {
             catalogo={control}
             placeholderBusqueda="Buscar por nombre, piso o lugar"
             vacio={{ icono: Building, titulo: 'No se encontraron aulas registradas.' }}
+            filtrosExtra={(cambiar, filtro) => (
+                <FiltroLista valor={String(filtro.sede ?? '')} alCambiar={(sede) => cambiar({ sede }, true)} opciones={sedes} textoTodos="Todas las sedes" className="sm:w-52" />
+            )}
             columnas={[
                 { clave: 'nombre', titulo: 'Nombre', className: 'font-medium text-zinc-800 dark:text-zinc-100', celda: (aula) => aula.nombre },
+                { clave: 'sede', titulo: 'Sede', className: 'whitespace-normal', celda: (aula) => aula.sede ?? '—' },
                 { clave: 'piso', titulo: 'Piso', celda: (aula) => aula.piso ?? '—' },
                 {
                     clave: 'lugar',
@@ -70,10 +86,12 @@ export default function Aulas({ aulas, filtros, pisos, lugares }: PropsAulas) {
                                     </a>
                                 )}
                             </span>
-                        ) : (
-                            <Badge variant="secondary" className={claseLugar[aula.lugar ?? '']}>
+                        ) : aula.lugar ? (
+                            <Badge variant="secondary" className={claseLugar[aula.lugar]}>
                                 {aula.lugar}
                             </Badge>
+                        ) : (
+                            '—'
                         ),
                 },
                 { clave: 'orden', titulo: 'Orden', className: 'w-20 tabular-nums', celda: (aula) => aula.orden },
@@ -81,6 +99,14 @@ export default function Aulas({ aulas, filtros, pisos, lugares }: PropsAulas) {
             ]}
             campos={
                 <>
+                    <CampoSelect etiqueta="Sede" value={formulario.data.id_sede} onChange={(evento) => formulario.setData('id_sede', evento.target.value)} error={formulario.errors.id_sede} requerido>
+                        <option value="">Seleccionar</option>
+                        {sedes.map((sede) => (
+                            <option key={sede.valor} value={sede.valor}>
+                                {sede.nombre}
+                            </option>
+                        ))}
+                    </CampoSelect>
                     <CampoTexto etiqueta="Nombre" value={formulario.data.nombre} onChange={(evento) => formulario.setData('nombre', evento.target.value)} error={formulario.errors.nombre} requerido />
                     <CampoCasilla
                         etiqueta="Aula virtual"
@@ -109,8 +135,14 @@ export default function Aulas({ aulas, filtros, pisos, lugares }: PropsAulas) {
                                     </option>
                                 ))}
                             </CampoSelect>
-                            <CampoSelect etiqueta="Lugar" value={formulario.data.lugar} onChange={(evento) => formulario.setData('lugar', evento.target.value)} error={formulario.errors.lugar} requerido>
-                                <option value="">Seleccionar</option>
+                            <CampoSelect
+                                etiqueta="Local"
+                                value={formulario.data.lugar}
+                                onChange={(evento) => formulario.setData('lugar', evento.target.value)}
+                                error={formulario.errors.lugar}
+                                ayuda="Solo para las aulas de Pucallpa."
+                            >
+                                <option value="">Ninguno</option>
                                 {lugares.map((lugar) => (
                                     <option key={lugar.valor} value={lugar.valor}>
                                         {lugar.nombre}
@@ -137,7 +169,7 @@ export default function Aulas({ aulas, filtros, pisos, lugares }: PropsAulas) {
 
 Aulas.layout = {
     titulo: 'Aulas',
-    subtitulo: 'Aulas por piso y local, o virtuales con su enlace; se asignan a los turnos de cada proceso.',
+    subtitulo: 'Aulas de cada sede, por piso y local o virtuales con su enlace; se asignan a los turnos de cada proceso.',
     icono: 'aulas',
     migas: [{ titulo: 'Inicio', href: inicio.url() }, { titulo: 'Mantenedores' }, { titulo: 'Aulas', href: index.url() }],
 };

@@ -11,8 +11,10 @@ use App\Models\Proceso;
 use App\Models\Sede;
 use App\Models\Turno;
 use App\Support\Reportes\EstadisticasInscripciones;
+use App\Support\Reportes\ListaEstudiantesReporte;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Maatwebsite\Excel\Facades\Excel;
@@ -69,6 +71,25 @@ class ReporteInscripcionController extends Controller
             ->get();
 
         return Excel::download(new InscripcionesFormatoCepreExport($inscripciones, conAulaYEstado: true), 'reporte-inscripciones-'.now()->format('Ymd-His').'.xlsx');
+    }
+
+    /**
+     * Lista de estudiantes para imprimir con los mismos filtros: una hoja por sede.
+     */
+    public function lista(Request $request, ListaEstudiantesReporte $lista): BinaryFileResponse
+    {
+        $filtros = $this->filtros($request);
+        $proceso = $filtros['proceso'] === '' ? null : Proceso::query()->find((int) $filtros['proceso']);
+        $sede = $filtros['sede'] === '' ? null : Sede::query()->find((int) $filtros['sede']);
+        $estado = EstadoInscripcion::tryFrom($filtros['estado']);
+        $lineas = array_values(array_filter([
+            $filtros['modalidad'] === '' ? null : 'MODALIDAD: '.ModalidadAdmision::query()->whereKey((int) $filtros['modalidad'])->value('nombre_mad'),
+            $filtros['turno'] === '' ? null : 'TURNO: '.Turno::query()->whereKey((int) $filtros['turno'])->value('nombre_tur'),
+            $estado === null ? null : 'ESTADO: '.$estado->getNombre(),
+        ]));
+        $nombre = Str::slug(implode(' ', array_filter(['lista', $sede?->nombre_sed, $proceso?->nombre_pro])));
+
+        return Excel::download($lista->libro($proceso, $this->consulta($filtros)->get(), $lineas), "{$nombre}.xlsx");
     }
 
     /**

@@ -92,7 +92,7 @@ function contextoDrive(): array
     $carrera = Carrera::query()->create(['codigo_car' => 'SIS', 'nombre_car' => 'SISTEMAS', 'estado_car' => 'HABILITADO']);
     $modalidad = ModalidadAdmision::query()->create(['codigo_mad' => 'PRUEBA', 'nombre_mad' => 'MODALIDAD DE PRUEBA', 'estado_mad' => 'HABILITADO']);
     $turno = Turno::query()->create(['codigo_tur' => 'MAN', 'nombre_tur' => 'MAÑANA PRUEBA', 'estado_tur' => 'HABILITADO']);
-    $aula = Aula::query()->create(['nombre_aul' => 'A-101', 'piso_aul' => 'PISO 1', 'lugar_aul' => 'UNU', 'orden_aul' => 1, 'estado_aul' => 'HABILITADO']);
+    $aula = Aula::query()->create(['id_sede' => $sede->id_sed, 'nombre_aul' => 'A-101', 'piso_aul' => 'PISO 1', 'lugar_aul' => 'UNU', 'orden_aul' => 1, 'estado_aul' => 'HABILITADO']);
     $procesoAula = ProcesoAula::query()->create(['id_proceso' => $proceso->id_pro, 'id_turno' => $turno->id_tur, 'id_aula' => $aula->id_aul, 'capacidad_pau' => 40, 'estado_pau' => 'HABILITADO']);
 
     $persona = Persona::query()->create([

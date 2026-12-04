@@ -1,6 +1,7 @@
 <?php
 
 use App\Exports\InscripcionesFormatoCepreExport;
+use App\Exports\ListaEstudiantesExport;
 use App\Models\Accion;
 use App\Models\Carrera;
 use App\Models\ConceptoPago;
@@ -13,6 +14,7 @@ use App\Models\Permiso;
 use App\Models\PermisoAccion;
 use App\Models\Persona;
 use App\Models\Proceso;
+use App\Models\ProcesoConvenio;
 use App\Models\ReglaPago;
 use App\Models\Rol;
 use App\Models\Sede;
@@ -308,6 +310,36 @@ test('authorized users can export reporte inscripciones with names instead of ad
             ->and($fila[array_search('ESTADO', $headings, true)])->toBe('APTO');
 
         return true;
+    });
+
+    Carbon::setTestNow();
+});
+
+test('the student list of a convenio with aptos is an excel to hand to the municipality', function () {
+    Carbon::setTestNow('2026-04-17 09:30:00');
+    Excel::fake();
+
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosReporteInscripcion($usuario, ['reporte_inscripcion_indice', 'reporte_inscripcion_exportar_excel']);
+
+    $contexto = crearContextoReporteInscripcion(20, 'ACTIVO');
+    $contexto['sede']->update(['nombre_sed' => 'MUNICIPALIDAD DE PADRE ABAD', 'tipo_sed' => 'CONVENIO']);
+    ProcesoConvenio::factory()->create(['id_proceso' => $contexto['proceso']->id_pro, 'id_sede' => $contexto['sede']->id_sed, 'numero_convenio_pcv' => '020-2026-UNU']);
+    $noApto = crearContextoReporteInscripcion(21, 'PENDIENTE')['inscripcion'];
+    $noApto->update(['id_proceso' => $contexto['proceso']->id_pro, 'id_sede' => $contexto['sede']->id_sed]);
+
+    $this->actingAs($usuario)
+        ->get(route('reportes.inscripciones.lista', ['proceso' => $contexto['proceso']->id_pro, 'sede' => $contexto['sede']->id_sed, 'estado' => 'ACTIVO']))
+        ->assertOk();
+
+    Excel::assertDownloaded('lista-municipalidad-de-padre-abad-proceso-reporte-20.xlsx', function (ListaEstudiantesExport $export) use ($contexto): bool {
+        $hojas = $export->sheets();
+
+        return count($hojas) === 1
+            && in_array('CONVENIO: MUNICIPALIDAD DE PADRE ABAD · CONVENIO N° 020-2026-UNU', $hojas[0]->encabezado, true)
+            && in_array('ESTADO: APTO', $hojas[0]->encabezado, true)
+            && $hojas[0]->columnas === ['N°', 'N° REG.', 'DNI', 'APELLIDOS Y NOMBRES', 'CARRERA', 'TURNO', 'AULA', 'ESTADO']
+            && $hojas[0]->filas === [[1, 'REP-INS-20', '7650020', $contexto['inscripcion']->nombrePostulante(), 'CARRERA REPORTE 20', 'TURNO REPORTE 20', null, 'APTO']];
     });
 
     Carbon::setTestNow();

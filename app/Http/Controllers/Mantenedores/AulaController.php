@@ -8,6 +8,8 @@ use App\Enums\PisoAula;
 use App\Http\Controllers\CatalogoController;
 use App\Http\Requests\Mantenedores\AulaRequest;
 use App\Models\Aula;
+use App\Models\Sede;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -19,7 +21,11 @@ class AulaController extends CatalogoController
     {
         $filtros = $this->filtros($request);
 
-        $aulas = $this->aplicarFiltros(Aula::query()->withCount('procesoAulas'), $filtros, ['nombre_aul', 'piso_aul', 'lugar_aul'], 'estado_aul')
+        $idSede = $request->integer('sede');
+
+        $aulas = $this->aplicarFiltros(Aula::query()->with('sede')->withCount('procesoAulas'), $filtros, ['nombre_aul', 'piso_aul', 'lugar_aul'], 'estado_aul')
+            ->when($idSede > 0, fn (Builder $query) => $query->where('id_sede', $idSede))
+            ->orderBy('id_sede')
             ->orderBy('orden_aul')
             ->orderBy('nombre_aul')
             ->paginate(self::POR_PAGINA)
@@ -27,6 +33,8 @@ class AulaController extends CatalogoController
             ->through(fn (Aula $aula): array => [
                 'id' => $aula->id_aul,
                 'nombre' => $aula->nombre_aul,
+                'idSede' => $aula->id_sede,
+                'sede' => $aula->sede?->nombre_sed,
                 'piso' => $aula->piso_aul?->value,
                 'lugar' => $aula->lugar_aul?->value,
                 'virtual' => $aula->virtual_aul,
@@ -39,7 +47,12 @@ class AulaController extends CatalogoController
 
         return Inertia::render('mantenedores/aulas', [
             'aulas' => $aulas,
-            'filtros' => $filtros,
+            'filtros' => [...$filtros, 'sede' => $idSede > 0 ? (string) $idSede : ''],
+            'sedes' => Sede::query()
+                ->where('estado_sed', EstadoCatalogo::Habilitado->value)
+                ->orderBy('numero_sed')
+                ->get()
+                ->map(fn (Sede $sede): array => ['valor' => (string) $sede->id_sed, 'nombre' => $sede->nombre_sed]),
             'pisos' => array_map(fn (PisoAula $piso): array => ['valor' => $piso->value, 'nombre' => $piso->getNombre()], PisoAula::cases()),
             'lugares' => array_map(fn (LugarAula $lugar): array => ['valor' => $lugar->value, 'nombre' => $lugar->getNombre()], LugarAula::cases()),
         ]);
@@ -74,13 +87,14 @@ class AulaController extends CatalogoController
     }
 
     /**
-     * @return array{nombre_aul: string, piso_aul: ?string, lugar_aul: ?string, virtual_aul: bool, enlace_aul: ?string, orden_aul: int}
+     * @return array{id_sede: int, nombre_aul: string, piso_aul: ?string, lugar_aul: ?string, virtual_aul: bool, enlace_aul: ?string, orden_aul: int}
      */
     private function datos(AulaRequest $request): array
     {
         $virtual = (bool) $request->validated('virtual');
 
         return [
+            'id_sede' => (int) $request->validated('id_sede'),
             'nombre_aul' => $request->validated('nombre'),
             'piso_aul' => $virtual ? null : $request->validated('piso'),
             'lugar_aul' => $virtual ? null : $request->validated('lugar'),

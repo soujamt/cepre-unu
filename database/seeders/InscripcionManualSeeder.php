@@ -323,8 +323,13 @@ class InscripcionManualSeeder extends Seeder
             ->where('id_proceso', $proceso->id_pro)
             ->where('id_turno', $turno->id_tur)
             ->where('estado_pau', 'HABILITADO')
+            ->whereHas('aula', fn ($query) => $query->where('id_sede', $inscripcion->id_sede))
             ->orderBy('id_pau')
             ->get();
+
+        if ($aulasProceso->isEmpty()) {
+            return;
+        }
 
         $aulaProceso = $aulasProceso->values()->get(($indice - 1) % $aulasProceso->count());
 

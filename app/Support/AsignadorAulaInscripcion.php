@@ -12,7 +12,7 @@ class AsignadorAulaInscripcion
 {
     public function asignarDisponible(Inscripcion $inscripcion, int $idProceso, int $idTurno): ?ProcesoAula
     {
-        $aulas = $this->aulasOrdenadasPorProcesoYTurno($idProceso, $idTurno);
+        $aulas = $this->aulasOrdenadasPorProcesoYTurno($idProceso, $idTurno, (int) $inscripcion->id_sede);
 
         if ($aulas->isEmpty()) {
             return null;
@@ -50,12 +50,18 @@ class AsignadorAulaInscripcion
         ) {
             throw new \RuntimeException('El aula seleccionada no corresponde al proceso y turno de la postulacion.');
         }
+
+        if ((int) $procesoAula->aula?->id_sede !== (int) $inscripcion->id_sede) {
+            throw new \RuntimeException('El aula seleccionada no pertenece a la sede de la postulación.');
+        }
     }
 
     /**
+     * Aulas habilitadas del turno en el proceso, solo de la sede del postulante.
+     *
      * @return Collection<int, ProcesoAula>
      */
-    private function aulasOrdenadasPorProcesoYTurno(int $idProceso, int $idTurno): Collection
+    private function aulasOrdenadasPorProcesoYTurno(int $idProceso, int $idTurno, int $idSede): Collection
     {
         return ProcesoAula::query()
             ->select('tbl_proceso_aula.*')
@@ -63,6 +69,7 @@ class AsignadorAulaInscripcion
             ->with('aula')
             ->where('tbl_proceso_aula.id_proceso', $idProceso)
             ->where('tbl_proceso_aula.id_turno', $idTurno)
+            ->where('tbl_aula.id_sede', $idSede)
             ->where('tbl_proceso_aula.estado_pau', EstadoCatalogo::Habilitado->value)
             ->where('tbl_aula.estado_aul', EstadoCatalogo::Habilitado->value)
             ->orderBy('tbl_aula.lugar_aul')

@@ -96,7 +96,7 @@ class EstadisticasInscripciones
     {
         $conteos = $this->vigentes()->countBy(fn (Inscripcion $inscripcion): string => $inscripcion->estadoPagoGeneral());
 
-        return collect(['PAGADO', 'PARCIAL', 'PENDIENTE', 'EXONERADO', 'SIN REGLA'])
+        return collect(['PAGADO', 'PARCIAL', 'PENDIENTE', 'EXONERADO', 'CONVENIO', 'SIN REGLA'])
             ->filter(fn (string $estado): bool => ($conteos[$estado] ?? 0) > 0)
             ->map(fn (string $estado): array => ['clave' => $estado, 'nombre' => $estado, 'total' => (int) $conteos[$estado]])
             ->values()

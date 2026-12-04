@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Mantenedores;
 
 use App\Enums\EstadoCatalogo;
+use App\Enums\TipoSede;
 use App\Http\Controllers\CatalogoController;
 use App\Http\Requests\Mantenedores\SedeRequest;
 use App\Models\Sede;
@@ -23,13 +24,15 @@ class SedeController extends CatalogoController
             ->withCount(['inscripciones' => fn (Builder $query) => $query->whereNot('estado_ins', 'ANULADO')]);
 
         $sedes = $this->aplicarFiltros($consulta, $filtros, ['codigo_sed', 'nombre_sed', 'direccion_sed'], 'estado_sed')
-            ->orderBy('nombre_sed')
+            ->orderBy('numero_sed')
             ->paginate(self::POR_PAGINA)
             ->withQueryString()
             ->through(fn (Sede $sede): array => [
                 'id' => $sede->id_sed,
                 'codigo' => $sede->codigo_sed,
+                'numero' => $sede->numero_sed,
                 'nombre' => $sede->nombre_sed,
+                'tipo' => $sede->tipo_sed->value,
                 'direccion' => $sede->direccion_sed,
                 'ubigeo' => $sede->ubigeo === null ? null : [
                     'codigo' => $sede->ubigeo->id_ubi,
@@ -45,6 +48,8 @@ class SedeController extends CatalogoController
         return Inertia::render('mantenedores/sedes', [
             'sedes' => $sedes,
             'filtros' => $filtros,
+            'tipos' => array_map(fn (TipoSede $tipo): array => ['valor' => $tipo->value, 'nombre' => $tipo->getNombre()], TipoSede::cases()),
+            'siguienteNumero' => Sede::siguienteNumero(),
         ]);
     }
 
@@ -79,13 +84,15 @@ class SedeController extends CatalogoController
     }
 
     /**
-     * @return array{codigo_sed: string, nombre_sed: string, id_ubigeo: string, direccion_sed: ?string}
+     * @return array{codigo_sed: string, numero_sed: int, nombre_sed: string, tipo_sed: string, id_ubigeo: string, direccion_sed: ?string}
      */
     private function datos(SedeRequest $request): array
     {
         return [
             'codigo_sed' => $request->validated('codigo'),
+            'numero_sed' => (int) $request->validated('numero'),
             'nombre_sed' => $request->validated('nombre'),
+            'tipo_sed' => $request->validated('tipo'),
             'id_ubigeo' => $request->validated('id_ubigeo'),
             'direccion_sed' => $request->validated('direccion'),
         ];

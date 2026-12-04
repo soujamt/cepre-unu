@@ -24,6 +24,108 @@
 return [
     'versiones' => [
         [
+            'version' => '1.8',
+            'fecha' => '2026-12-04',
+            'titulo' => 'Sedes, filiales y convenios',
+            'resumen' => 'Cada sede o filial tiene sus aulas, sus turnos y su número de registro. Llegan los convenios con municipalidades, la lista de estudiantes en Excel y la modalidad de pago al verificar el carnet.',
+            'cambios' => [
+                [
+                    'titulo' => 'Cada aula pertenece a una sede',
+                    'modulo' => 'Mantenedores',
+                    'descripcion' => 'Las aulas se registran con su sede o filial. Las aulas que ya existían pasaron a la sede central.',
+                    'pasos' => [
+                        'En Mantenedores > Aulas, al crear o editar un aula elija su "Sede".',
+                        'Use el filtro de sede para ver solo las aulas de una sede o filial.',
+                    ],
+                    'ruta' => 'mantenedor-aulas.index',
+                    'permiso' => 'aula_indice',
+                ],
+                [
+                    'titulo' => 'Turnos por sede o filial',
+                    'modulo' => 'Configuración académica',
+                    'descripcion' => 'Cada sede ofrece solo los turnos donde tiene aulas habilitadas en el proceso. Si una filial solo tiene aulas en la mañana, solo se puede inscribir en la mañana, y el aula se asigna entre las de su sede.',
+                    'pasos' => [
+                        'En Configuración académica > Aulas por proceso, asigne a cada turno las aulas de cada sede.',
+                        'Para cerrar un turno en una sede, deshabilite sus aulas en ese turno.',
+                        'En Oferta del proceso verá, por sede, los turnos que atiende con sus aulas y su capacidad.',
+                    ],
+                    'ruta' => 'aulas.index',
+                    'permiso' => 'aula_proceso_indice',
+                ],
+                [
+                    'titulo' => 'Número de registro de cada sede',
+                    'modulo' => 'Inscripciones',
+                    'descripcion' => 'El N° de registro lleva el año, el periodo, el número de la sede y un correlativo propio de la sede. Por ejemplo, 262010001 es del 2026-II, de la sede 01 y el primero. Las inscripciones ya registradas conservan su número.',
+                    'pasos' => [
+                        'En Mantenedores > Sedes, cada sede tiene su "N° para el registro" (01, 02…).',
+                        'Al registrar una inscripción, el número se arma solo con la sede elegida.',
+                    ],
+                    'ruta' => 'sedes.index',
+                    'permiso' => 'sede_indice',
+                ],
+                [
+                    'titulo' => 'Modalidad de pago y monto al verificar el carnet',
+                    'modulo' => 'Carnet',
+                    'descripcion' => 'Al leer el QR del carnet, la página de verificación muestra también la modalidad de pago y el monto pagado.',
+                    'pasos' => [
+                        'Lea el QR del carnet con la cámara del celular.',
+                        'La página muestra la modalidad de pago (por ejemplo, CUOTA ÚNICA o CONVENIO) y el monto pagado.',
+                    ],
+                    'ruta' => 'inscripciones.index',
+                    'permiso' => 'inscripcion_indice',
+                ],
+                [
+                    'titulo' => 'Lista de aulas en Excel',
+                    'modulo' => 'Configuración académica',
+                    'descripcion' => 'La lista de estudiantes de un aula o de un turno se descarga en Excel en lugar de PDF: una hoja por aula, lista para imprimir.',
+                    'pasos' => [
+                        'En Aulas por proceso, abra el menú del aula y elija "Lista de estudiantes (Excel)".',
+                        'En Mantenedores > Turnos, elija "Lista de estudiantes por aula (Excel)" para todas las aulas del turno.',
+                    ],
+                    'ruta' => 'aulas.index',
+                    'permiso' => 'aula_proceso_indice',
+                ],
+                [
+                    'titulo' => 'Convenios con municipalidades',
+                    'modulo' => 'Configuración académica',
+                    'descripcion' => 'Cada municipalidad con convenio se registra como una sede de tipo Convenio, con sus aulas y su oferta de carreras (solo ordinario). En cada proceso se registra su convenio: el N°, el cupo de alumnos y, si son distintas, las fechas.',
+                    'pasos' => [
+                        'En Mantenedores > Sedes, cree la municipalidad con el tipo "Convenio" (una sola vez; se reutiliza cada año).',
+                        'Regístrele sus aulas, asígnelas a sus turnos en Aulas por proceso y marque sus carreras en Oferta del proceso, en la modalidad ordinario.',
+                        'En Configuración académica > Convenios, elija el proceso y pulse "Nuevo convenio": municipalidad, N° de convenio y cupo (100 por defecto).',
+                        'Si firman una adenda, edite el convenio y aumente el cupo.',
+                    ],
+                    'ruta' => 'convenios.index',
+                    'permiso' => 'convenio_indice',
+                ],
+                [
+                    'titulo' => 'Inscripción por convenio',
+                    'modulo' => 'Nueva inscripción',
+                    'descripcion' => 'Los alumnos de un convenio no pagan: paga la municipalidad. Se inscriben con la opción "Por convenio" en la sede de la municipalidad y solo en la modalidad ordinario. El sistema no deja pasar el cupo del convenio. El portal no muestra los convenios.',
+                    'pasos' => [
+                        'En el paso 1 del asistente, elija "Por convenio", el convenio y el DNI del alumno.',
+                        'Si presentó los requisitos (certificado de estudios de 4.° y 5.° en un colegio del distrito y constancia de morador), marque la casilla: la inscripción queda APTA.',
+                        'Si aún no los presenta, queda NO APTA y EN REVISIÓN; cuando los traiga, apruebe la revisión desde el detalle de la inscripción.',
+                        'En el paso 3 la sede ya está fija; elija la carrera y el turno.',
+                        'La ficha y el carnet indican el convenio, y en los listados el pago figura como CONVENIO.',
+                    ],
+                    'ruta' => 'inscripciones.crear',
+                    'permiso' => 'inscripcion_crear',
+                ],
+                [
+                    'titulo' => 'Lista de estudiantes en Reportes',
+                    'modulo' => 'Reportes',
+                    'descripcion' => 'El reporte de inscripciones descarga una lista de estudiantes en Excel con los filtros elegidos: una hoja por sede, filial o convenio, ordenada por apellidos. Con un convenio y el estado APTO sale la lista para entregar a la municipalidad.',
+                    'pasos' => [
+                        'En Reportes de inscripciones, elija el proceso, la sede o convenio y el estado.',
+                        'Pulse "Lista de estudiantes" para descargar el Excel.',
+                    ],
+                    'ruta' => 'reportes.inscripciones.index',
+                    'permiso' => 'reporte_inscripcion_exportar_excel',
+                ],
+            ],
+        ],
+        [
             'version' => '1.7',
             'fecha' => '2026-12-02',
             'titulo' => 'Observaciones de las pruebas',

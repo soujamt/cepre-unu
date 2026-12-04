@@ -146,7 +146,7 @@ class OfertaController extends Controller
      */
     private function sedes(): Collection
     {
-        return Sede::query()->where('estado_sed', EstadoCatalogo::Habilitado->value)->orderBy('nombre_sed')->get();
+        return Sede::query()->where('estado_sed', EstadoCatalogo::Habilitado->value)->orderBy('numero_sed')->get();
     }
 
     /**
@@ -190,9 +190,10 @@ class OfertaController extends Controller
     }
 
     /**
-     * Turnos con aulas habilitadas en el proceso y su capacidad total.
+     * Turnos de cada sede: los que tienen aulas habilitadas de la sede en el proceso, con
+     * su capacidad total. Una sede sin aulas no ofrece turnos.
      *
-     * @return list<array{nombre: string, aulas: int, capacidad: int}>
+     * @return list<array{sede: string, turnos: list<array{nombre: string, aulas: int, capacidad: int}>}>
      */
     private function turnosConAulas(?Proceso $proceso): array
     {
@@ -200,18 +201,28 @@ class OfertaController extends Controller
             return [];
         }
 
-        return ProcesoAula::query()
-            ->with('turno')
+        $porSede = ProcesoAula::query()
+            ->with(['turno', 'aula'])
             ->where('id_proceso', $proceso->id_pro)
             ->where('estado_pau', EstadoCatalogo::Habilitado->value)
+            ->whereHas('aula', fn ($query) => $query->where('estado_aul', EstadoCatalogo::Habilitado->value))
             ->get()
-            ->groupBy('id_turno')
-            ->map(fn ($aulas): array => [
-                'nombre' => $aulas->first()->turno?->nombre_tur ?? 'SIN TURNO',
-                'aulas' => $aulas->count(),
-                'capacidad' => (int) $aulas->sum('capacidad_pau'),
+            ->groupBy(fn (ProcesoAula $asignacion): int => (int) $asignacion->aula->id_sede);
+
+        return $this->sedes()
+            ->map(fn (Sede $sede): array => [
+                'sede' => $sede->nombre_sed,
+                'turnos' => $porSede->get($sede->id_sed, collect())
+                    ->groupBy('id_turno')
+                    ->map(fn ($aulas): array => [
+                        'nombre' => $aulas->first()->turno?->nombre_tur ?? 'SIN TURNO',
+                        'aulas' => $aulas->count(),
+                        'capacidad' => (int) $aulas->sum('capacidad_pau'),
+                    ])
+                    ->sortBy('nombre')
+                    ->values()
+                    ->all(),
             ])
-            ->sortBy('nombre')
             ->values()
             ->all();
     }

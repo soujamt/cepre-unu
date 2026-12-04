@@ -6,6 +6,7 @@ use App\Enums\EstadoInscripcion;
 use App\Enums\EstadoValidacionPago;
 use App\Models\FotoPostulante;
 use App\Models\Inscripcion;
+use App\Models\InscripcionObligacionPago;
 use App\Models\InscripcionPago;
 use App\Models\Parametro;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
@@ -16,6 +17,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as DocumentoPdf;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * Arma la ficha de matrícula y el carnet en PDF con la misma información
@@ -50,12 +52,7 @@ class DocumentosInscripcion
     public function ficha(Inscripcion $inscripcion): DocumentoPdf
     {
         $inscripcion->loadMissing(self::RELACIONES);
-        $obligacion = $inscripcion->obligacionInscripcion();
-        // Solo los pagos de la inscripción: los de un cambio de carrera o de turno no van en la ficha.
-        $pagos = collect($obligacion?->pagos ?? [])
-            ->filter(fn (InscripcionPago $pago): bool => $pago->estado_validacion_ipa === EstadoValidacionPago::Verificado)
-            ->sortBy('numero_cuota_ipa')
-            ->values();
+        ['obligacion' => $obligacion, 'pagos' => $pagos] = $this->pagoDeInscripcion($inscripcion);
 
         $activa = $inscripcion->estado_ins === EstadoInscripcion::Activo;
 
@@ -65,10 +62,31 @@ class DocumentosInscripcion
             'persona' => $inscripcion->persona,
             'obligacion' => $obligacion,
             'pagos' => $pagos,
+            'convenio' => $inscripcion->convenio(),
             'foto' => FotoPostulante::deDocumento($inscripcion->persona?->numero_documento_per)?->comoDataUri(),
             'logo' => $this->logo(),
             'carnet' => $activa ? $this->datosCarnet($inscripcion) : null,
         ])->setPaper('a4');
+    }
+
+    /**
+     * Obligación de la inscripción con sus pagos verificados. Solo los de la inscripción:
+     * los de un cambio de carrera o de turno no van en la ficha ni en la verificación.
+     *
+     * @return array{obligacion: ?InscripcionObligacionPago, pagos: Collection<int, InscripcionPago>}
+     */
+    public function pagoDeInscripcion(Inscripcion $inscripcion): array
+    {
+        $inscripcion->loadMissing(['obligacionesPago.reglaPago.conceptoPago', 'obligacionesPago.pagos.importacionBancoDetalle']);
+        $obligacion = $inscripcion->obligacionInscripcion();
+
+        return [
+            'obligacion' => $obligacion,
+            'pagos' => collect($obligacion?->pagos ?? [])
+                ->filter(fn (InscripcionPago $pago): bool => $pago->estado_validacion_ipa === EstadoValidacionPago::Verificado)
+                ->sortBy('numero_cuota_ipa')
+                ->values(),
+        ];
     }
 
     /**
@@ -123,10 +141,24 @@ class DocumentosInscripcion
             'apellidos' => trim($persona?->apellido_paterno_per.' '.$persona?->apellido_materno_per),
             'nombres' => $persona?->nombres_per,
             'foto' => FotoPostulante::deDocumento($persona?->numero_documento_per)?->comoDataUri(),
-            'sede' => $inscripcion->sede?->nombre_sed,
+            'sede' => $this->nombreSede($inscripcion),
             'proceso' => $inscripcion->proceso?->nombre_pro,
             'qr' => $this->qr(route('carnet.verificar', $inscripcion->token_verificacion_ins)),
         ];
+    }
+
+    /**
+     * Nombre de la sede para el carnet; el de un convenio dice que es convenio.
+     */
+    private function nombreSede(Inscripcion $inscripcion): ?string
+    {
+        $nombre = $inscripcion->sede?->nombre_sed;
+
+        if ($nombre === null || ! $inscripcion->esPorConvenio() || Str::startsWith($nombre, 'CONVENIO')) {
+            return $nombre;
+        }
+
+        return 'CONVENIO '.$nombre;
     }
 
     /**

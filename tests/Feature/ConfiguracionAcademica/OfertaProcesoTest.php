@@ -1,15 +1,18 @@
 <?php
 
 use App\Models\Accion;
+use App\Models\Aula;
 use App\Models\Carrera;
 use App\Models\ModalidadAdmision;
 use App\Models\Permiso;
 use App\Models\PermisoAccion;
 use App\Models\Proceso;
+use App\Models\ProcesoAula;
 use App\Models\ProcesoCarrera;
 use App\Models\ProcesoModalidad;
 use App\Models\Rol;
 use App\Models\Sede;
+use App\Models\Turno;
 use App\Models\Ubigeo;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -104,6 +107,37 @@ test('authorized users can access oferta del proceso page', function () {
             ->component('configuracion-academica/ofertas')
             ->where('modalidades', fn ($modalidades): bool => collect($modalidades)->contains('nombre', 'EXTRAORDINARIO O RESERVA'))
             ->where('sedes', fn ($sedes): bool => collect($sedes)->contains('nombre', 'PUCALLPA - CALLERÍA')));
+});
+
+test('the oferta shows the turnos of each sede with their classrooms and capacity', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosOfertaProceso($usuario, ['oferta_indice']);
+    $contexto = crearContextoOfertaProceso();
+    $filial = Sede::query()->create(['codigo_sed' => 'FILAGU', 'nombre_sed' => 'FILIAL AGUAYTIA', 'tipo_sed' => 'FILIAL', 'id_ubigeo' => '250101', 'estado_sed' => 'HABILITADO']);
+    $manana = Turno::query()->create(['codigo_tur' => 'MANPRU', 'nombre_tur' => 'MAÑANA', 'estado_tur' => 'HABILITADO']);
+    $tarde = Turno::query()->create(['codigo_tur' => 'TARPRU', 'nombre_tur' => 'TARDE', 'estado_tur' => 'HABILITADO']);
+    $asignar = function (Sede $sede, Turno $turno, string $nombre, int $capacidad) use ($contexto): void {
+        $aula = Aula::query()->create(['id_sede' => $sede->id_sed, 'nombre_aul' => $nombre, 'piso_aul' => 'PISO 1', 'orden_aul' => 1, 'estado_aul' => 'HABILITADO']);
+        ProcesoAula::query()->create(['id_proceso' => $contexto['proceso']->id_pro, 'id_turno' => $turno->id_tur, 'id_aula' => $aula->id_aul, 'capacidad_pau' => $capacidad, 'estado_pau' => 'HABILITADO']);
+    };
+    $asignar($contexto['sede'], $manana, 'A-101', 40);
+    $asignar($contexto['sede'], $manana, 'A-102', 35);
+    $asignar($contexto['sede'], $tarde, 'A-201', 30);
+    $asignar($filial, $manana, 'F-101', 25);
+
+    $this->actingAs($usuario)
+        ->get(route('ofertas.index', ['proceso' => $contexto['proceso']->id_pro]))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('turnos', [
+                ['sede' => 'PUCALLPA - CALLERÍA', 'turnos' => [
+                    ['nombre' => 'MAÑANA', 'aulas' => 2, 'capacidad' => 75],
+                    ['nombre' => 'TARDE', 'aulas' => 1, 'capacidad' => 30],
+                ]],
+                ['sede' => 'FILIAL AGUAYTIA', 'turnos' => [
+                    ['nombre' => 'MAÑANA', 'aulas' => 1, 'capacidad' => 25],
+                ]],
+            ]));
 });
 
 test('users without permiso cannot access oferta del proceso page', function () {
