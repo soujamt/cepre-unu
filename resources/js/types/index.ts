@@ -36,6 +36,27 @@ export interface CambioNovedad {
     pasos: string[];
     /** Pantalla del cambio ("Ir a la pantalla"). */
     enlace: string | null;
+    captura: CapturaNovedad | null;
+}
+
+/**
+ * Marca numerada sobre la captura: señala dónde se hace un paso (posición en % de la imagen).
+ */
+export interface MarcaNovedad {
+    paso: number;
+    x: number;
+    y: number;
+}
+
+/**
+ * Captura de la pantalla de un cambio, con sus medidas y las marcas de sus pasos.
+ */
+export interface CapturaNovedad {
+    url: string;
+    descripcion: string;
+    ancho: number;
+    alto: number;
+    marcas: MarcaNovedad[];
 }
 
 /**

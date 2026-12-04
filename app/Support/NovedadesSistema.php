@@ -10,7 +10,9 @@ use Illuminate\Support\Carbon;
  * usarlo. Cada usuario ve solo los cambios de las pantallas a las que tiene acceso,
  * y al entrar después de una actualización se le avisa de lo nuevo una sola vez.
  *
- * @phpstan-type Cambio array{titulo: string, modulo: ?string, descripcion: string, pasos: list<string>, enlace: ?string}
+ * @phpstan-type Marca array{paso: int, x: float, y: float}
+ * @phpstan-type Captura array{url: string, descripcion: string, ancho: int, alto: int, marcas: list<Marca>}
+ * @phpstan-type Cambio array{titulo: string, modulo: ?string, descripcion: string, pasos: list<string>, enlace: ?string, captura: ?Captura}
  * @phpstan-type Version array{version: string, fecha: string, titulo: string, resumen: string, actual: bool, cambios: list<Cambio>}
  */
 class NovedadesSistema
@@ -94,8 +96,38 @@ class NovedadesSistema
                 'descripcion' => $cambio['descripcion'],
                 'pasos' => $cambio['pasos'] ?? [],
                 'enlace' => isset($cambio['ruta']) ? route($cambio['ruta']) : null,
+                'captura' => isset($cambio['captura']) ? $this->captura($cambio['captura']) : null,
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * Captura de la pantalla del cambio (en public/assets) con sus marcas numeradas: cada
+     * marca señala dónde se hace un paso, en porcentaje del ancho y del alto de la imagen.
+     *
+     * @param  array{imagen: string, descripcion: string, marcas?: list<array{paso: int, x: float|int, y: float|int}>}  $captura
+     * @return Captura|null
+     */
+    private function captura(array $captura): ?array
+    {
+        $ruta = public_path('assets/'.$captura['imagen']);
+        $medidas = is_file($ruta) ? getimagesize($ruta) : false;
+
+        if ($medidas === false) {
+            return null;
+        }
+
+        return [
+            'url' => asset('assets/'.$captura['imagen']).'?v='.filemtime($ruta),
+            'descripcion' => $captura['descripcion'],
+            'ancho' => $medidas[0],
+            'alto' => $medidas[1],
+            'marcas' => array_map(fn (array $marca): array => [
+                'paso' => (int) $marca['paso'],
+                'x' => (float) $marca['x'],
+                'y' => (float) $marca['y'],
+            ], $captura['marcas'] ?? []),
+        ];
     }
 }

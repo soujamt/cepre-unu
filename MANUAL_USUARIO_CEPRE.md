@@ -241,8 +241,9 @@ Referencia de imagen:
 
 Cada actualización del sistema queda registrada en la pantalla `Novedades`, con lo que cambió y cómo usarlo. Se abre con el número de versión que aparece abajo en el menú lateral (por ejemplo, `v1.7`).
 
-- **Aviso al entrar:** la primera vez que un usuario entra después de una actualización, se abre la ventana `Novedades de la versión ...` con la lista de cambios. `Entendido` la cierra y `Ver cómo usarlo` abre la pantalla de novedades. En los dos casos no vuelve a salir para ese usuario hasta la siguiente versión, aunque entre desde otro equipo. Mientras no la vea, el número de versión del menú lateral muestra un punto azul.
-- **Pantalla `Novedades`:** la versión actual muestra cada cambio con el módulo donde está, una explicación, los pasos de `Cómo usarlo` y el botón `Ir a la pantalla`. Debajo están las versiones anteriores, con un resumen de lo que trajo cada una.
+- **Aviso al entrar:** la primera vez que un usuario entra después de una actualización, se abre la ventana `Novedades de la versión ...`, que muestra los cambios de uno en uno. Cada cambio trae su explicación, una captura de la pantalla y los pasos de `Cómo usarlo`. Se avanza con `Siguiente` y `Anterior` (o con las flechas del teclado), o con la barra de arriba. `Entendido`, en el último cambio, cierra el aviso, y `Ver todas` abre la pantalla de novedades. En los dos casos el aviso no vuelve a salir para ese usuario hasta la siguiente versión, aunque entre desde otro equipo. Mientras no lo vea, el número de versión del menú lateral muestra un punto azul.
+- **Capturas con números:** los números azules de la captura son los de los pasos y señalan dónde se hace cada uno. Al pasar el mouse por un paso, su número se resalta en la captura. Al pulsar la captura, se abre en grande.
+- **Pantalla `Novedades`:** la versión actual muestra cada cambio con el módulo donde está, una explicación, su captura, los pasos de `Cómo usarlo` y el botón `Ir a la pantalla`. Debajo están las versiones anteriores, con un resumen de lo que trajo cada una.
 - **Según el perfil:** cada usuario ve solo los cambios de las pantallas a las que tiene acceso. Por ejemplo, el gestor no ve los cambios de `Reglas de pago` si su rol no tiene ese permiso.
 
 Referencia de imagen:
