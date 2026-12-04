@@ -49,6 +49,7 @@ it('stores the external offer code and allows repeated place names with differen
 
     $sedeId = (int) DB::table('tbl_sede')->insertGetId([
         'codigo_sed' => fake()->unique()->lexify('SED????'),
+        'numero_sed' => 1,
         'nombre_sed' => fake()->unique()->company(),
         'id_ubigeo' => $ubigeoId,
         'estado_sed' => 'HABILITADO',
@@ -206,6 +207,7 @@ function createInscripcionContext(): array
     ], 'id_mad');
     $sedeId = (int) DB::table('tbl_sede')->insertGetId([
         'codigo_sed' => fake()->unique()->lexify('SED????'),
+        'numero_sed' => 1,
         'nombre_sed' => 'Pucallpa',
         'id_ubigeo' => $ubigeoId,
         'estado_sed' => 'HABILITADO',

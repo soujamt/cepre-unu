@@ -132,6 +132,11 @@ class PermisoModuloSeeder extends Seeder
                 'acciones' => ['indice', 'crear', 'editar', 'estado', 'eliminar'],
             ],
             [
+                'clave_permiso' => 'convenio',
+                'nombre_permiso' => 'CONVENIOS',
+                'acciones' => ['indice', 'crear', 'editar', 'estado', 'eliminar'],
+            ],
+            [
                 'clave_permiso' => 'foto',
                 'nombre_permiso' => 'FOTOS',
                 'acciones' => ['indice', 'crear', 'eliminar', 'exportar_excel'],

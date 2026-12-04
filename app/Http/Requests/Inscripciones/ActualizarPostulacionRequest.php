@@ -41,8 +41,8 @@ class ActualizarPostulacionRequest extends FormRequest
                 }
             }],
             'turno' => ['required', 'integer', function (string $atributo, mixed $valor, Closure $falla) use ($cambio, $inscripcion): void {
-                if (! $cambio->turnoValido($inscripcion, (int) $valor)) {
-                    $falla('El turno no tiene aulas habilitadas en el proceso.');
+                if (! $cambio->turnoValido($inscripcion, (int) $this->input('sede'), (int) $valor)) {
+                    $falla('El turno no tiene aulas habilitadas de esa sede en el proceso.');
                 }
             }],
             'motivo' => ['required', 'string', 'min:10', 'max:500'],

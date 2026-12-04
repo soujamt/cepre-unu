@@ -7,21 +7,28 @@ use App\Enums\LugarAula;
 use App\Enums\PisoAula;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['nombre_aul', 'piso_aul', 'lugar_aul', 'virtual_aul', 'enlace_aul', 'orden_aul', 'estado_aul'])]
+#[Fillable(['id_sede', 'nombre_aul', 'piso_aul', 'lugar_aul', 'virtual_aul', 'enlace_aul', 'orden_aul', 'estado_aul'])]
 #[Table('tbl_aula', key: 'id_aul')]
 class Aula extends LegacyModel
 {
     protected function casts(): array
     {
         return array_merge(parent::casts(), [
+            'id_sede' => 'integer',
             'piso_aul' => PisoAula::class,
             'virtual_aul' => 'boolean',
             'lugar_aul' => LugarAula::class,
             'orden_aul' => 'integer',
             'estado_aul' => EstadoCatalogo::class,
         ]);
+    }
+
+    public function sede(): BelongsTo
+    {
+        return $this->belongsTo(Sede::class, 'id_sede', 'id_sed');
     }
 
     public function procesoAulas(): HasMany

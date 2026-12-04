@@ -82,9 +82,40 @@ it('lists each version with only the changes the user can open', function (): vo
                 'descripcion' => 'Detalle.',
                 'pasos' => ['Abra Turnos.'],
                 'enlace' => route('turnos.index'),
+                'captura' => null,
             ])
             ->where('versiones.0.cambios.1.titulo', 'Para todos')
             ->where('versiones.0.cambios.1.enlace', null));
+});
+
+it('sends the screenshot of a change with its size and the marks of its steps', function (): void {
+    config(['novedades.versiones.0.cambios' => [
+        [
+            'titulo' => 'Con captura',
+            'descripcion' => 'Se ve en la imagen.',
+            'pasos' => ['Paso uno.', 'Paso dos.'],
+            'captura' => [
+                'imagen' => 'media/logo_unu.png',
+                'descripcion' => 'Logo de la universidad.',
+                'marcas' => [['paso' => 2, 'x' => 40, 'y' => 12.5]],
+            ],
+        ],
+        [
+            'titulo' => 'Captura que no existe',
+            'descripcion' => 'Sin imagen no se envía la captura.',
+            'captura' => ['imagen' => 'novedades/no-existe.webp', 'descripcion' => 'Nada.'],
+        ],
+    ]]);
+
+    $this->actingAs(usuarioDeNovedades())
+        ->get(route('novedades.index'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('versiones.0.cambios.0.captura.url', fn (string $url): bool => str_starts_with($url, asset('assets/media/logo_unu.png').'?v='))
+            ->where('versiones.0.cambios.0.captura.descripcion', 'Logo de la universidad.')
+            ->where('versiones.0.cambios.0.captura.ancho', 495)
+            ->where('versiones.0.cambios.0.captura.alto', 600)
+            ->where('versiones.0.cambios.0.captura.marcas', [['paso' => 2, 'x' => 40, 'y' => 12.5]])
+            ->where('versiones.0.cambios.1.captura', null));
 });
 
 it('shows every change and version to an administrator', function (): void {
@@ -166,4 +197,26 @@ it('publishes novedades whose links point to existing screens', function (): voi
             ->where('versiones.0.version', config('novedades.versiones.0.version'))
             ->where('versiones.0.actual', true)
             ->where('versiones', fn ($versiones): bool => collect($versiones)->every(fn (array $version): bool => count($version['cambios']) > 0)));
+});
+
+it('publishes screenshots that exist and marks that point to real steps', function (): void {
+    $cambios = collect(require config_path('novedades.php'))
+        ->pipe(fn ($novedades) => collect($novedades['versiones']))
+        ->flatMap(fn (array $version): array => $version['cambios'])
+        ->filter(fn (array $cambio): bool => isset($cambio['captura']));
+
+    expect($cambios)->not->toBeEmpty();
+
+    $cambios->each(function (array $cambio): void {
+        $captura = $cambio['captura'];
+
+        expect(public_path('assets/'.$captura['imagen']))->toBeFile()
+            ->and($captura['descripcion'])->not->toBe('');
+
+        foreach ($captura['marcas'] ?? [] as $marca) {
+            expect($marca['paso'])->toBeGreaterThanOrEqual(1)->toBeLessThanOrEqual(count($cambio['pasos'] ?? []))
+                ->and($marca['x'])->toBeGreaterThanOrEqual(0)->toBeLessThanOrEqual(100)
+                ->and($marca['y'])->toBeGreaterThanOrEqual(0)->toBeLessThanOrEqual(100);
+        }
+    });
 });

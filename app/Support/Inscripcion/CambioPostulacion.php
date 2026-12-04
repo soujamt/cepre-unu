@@ -6,6 +6,7 @@ use App\Enums\EstadoCatalogo;
 use App\Enums\EstadoImportacionBancoDetalle;
 use App\Enums\EstadoInscripcion;
 use App\Enums\EstadoObligacionPago;
+use App\Enums\TipoSede;
 use App\Enums\UsoConceptoPago;
 use App\Models\Carrera;
 use App\Models\ImportacionBancoDetalle;
@@ -116,18 +117,27 @@ class CambioPostulacion
 
     /**
      * Sedes con sus carreras habilitadas en el proceso para la modalidad de la inscripción;
-     * incluye la actual aunque ya no esté habilitada.
+     * incluye la actual aunque ya no esté habilitada. El alumno de un convenio solo cambia
+     * dentro de su municipalidad, y los demás no pasan a una sede de convenio: para eso se
+     * anula la inscripción y se vuelve a inscribir.
      *
      * @return list<array{valor: string, nombre: string, carreras: list<array{valor: string, nombre: string}>}>
      */
     public function sedes(Inscripcion $inscripcion): array
     {
+        $porConvenio = $inscripcion->esPorConvenio();
         $ofertas = ProcesoCarrera::query()
             ->with(['sede', 'carrera'])
             ->where('id_proceso', $inscripcion->id_proceso)
             ->where('id_modalidad_admision', $inscripcion->id_modalidad_admision)
             ->where('estado_pca', EstadoCatalogo::Habilitado->value)
-            ->whereHas('sede', fn (Builder $query) => $query->where('estado_sed', EstadoCatalogo::Habilitado->value))
+            ->whereHas('sede', fn (Builder $query) => $query
+                ->where('estado_sed', EstadoCatalogo::Habilitado->value)
+                ->when(
+                    $porConvenio,
+                    fn (Builder $sede) => $sede->whereKey($inscripcion->id_sede),
+                    fn (Builder $sede) => $sede->where('tipo_sed', '!=', TipoSede::Convenio->value),
+                ))
             ->whereHas('carrera', fn (Builder $query) => $query->where('estado_car', EstadoCatalogo::Habilitado->value))
             ->get()
             ->map(fn (ProcesoCarrera $oferta): array => [
@@ -164,31 +174,36 @@ class CambioPostulacion
     }
 
     /**
-     * Turnos con aulas habilitadas en el proceso y sus cupos libres; incluye el actual.
+     * Turnos de cada sede (los que tienen aulas habilitadas de la sede en el proceso) con sus
+     * cupos libres; incluye el turno actual en la sede actual.
      *
-     * @return list<array{valor: string, nombre: string, libres: int}>
+     * @return list<array{valor: string, sede: string, nombre: string, libres: int}>
      */
     public function turnos(Inscripcion $inscripcion): array
     {
         $turnos = ProcesoAula::query()
-            ->with('turno')
+            ->with(['turno', 'aula'])
             ->withCount(['inscripciones as ocupados' => fn (Builder $query) => $query
                 ->where('estado_ins', '!=', EstadoInscripcion::Anulado->value)
                 ->where('id_ins', '!=', $inscripcion->id_ins)])
             ->where('id_proceso', $inscripcion->id_proceso)
             ->where('estado_pau', EstadoCatalogo::Habilitado->value)
-            ->whereHas('aula', fn (Builder $query) => $query->where('estado_aul', EstadoCatalogo::Habilitado->value))
+            ->whereHas('aula', fn (Builder $query) => $query->whereNotNull('id_sede')->where('estado_aul', EstadoCatalogo::Habilitado->value))
             ->get()
-            ->groupBy('id_turno')
+            ->groupBy(fn (ProcesoAula $aula): string => $aula->aula->id_sede.'|'.$aula->id_turno)
             ->map(fn (Collection $aulas): array => [
                 'valor' => (string) $aulas->first()->id_turno,
+                'sede' => (string) $aulas->first()->aula->id_sede,
                 'nombre' => $aulas->first()->turno?->descripcionConHorario() ?? 'SIN TURNO',
                 'libres' => (int) $aulas->sum(fn (ProcesoAula $aula): int => max(0, $aula->capacidad_pau - $aula->ocupados)),
             ]);
 
-        if (! $turnos->has($inscripcion->id_turno) && $inscripcion->turno !== null) {
-            $turnos->put($inscripcion->id_turno, [
+        $actual = $inscripcion->id_sede.'|'.$inscripcion->id_turno;
+
+        if (! $turnos->has($actual) && $inscripcion->turno !== null) {
+            $turnos->put($actual, [
                 'valor' => (string) $inscripcion->id_turno,
+                'sede' => (string) $inscripcion->id_sede,
                 'nombre' => $inscripcion->turno->descripcionConHorario(),
                 'libres' => 0,
             ]);
@@ -209,9 +224,9 @@ class CambioPostulacion
         return $opcion !== null && collect($opcion['carreras'])->contains('valor', (string) $carrera);
     }
 
-    public function turnoValido(Inscripcion $inscripcion, int $turno): bool
+    public function turnoValido(Inscripcion $inscripcion, int $sede, int $turno): bool
     {
-        return collect($this->turnos($inscripcion))->contains('valor', (string) $turno);
+        return collect($this->turnos($inscripcion))->contains(fn (array $opcion): bool => $opcion['sede'] === (string) $sede && $opcion['valor'] === (string) $turno);
     }
 
     /**
@@ -252,17 +267,17 @@ class CambioPostulacion
             }
 
             $aulaAnterior = $inscripcion->procesoAula?->aula?->nombre_aul;
-            $cambiaTurno = $inscripcion->id_turno !== $turno;
+            $cambiaAula = $inscripcion->id_turno !== $turno || $inscripcion->id_sede !== $sede;
 
             $inscripcion->update(['id_sede' => $sede, 'id_carrera' => $carrera, 'id_turno' => $turno]);
 
-            if ($cambiaTurno) {
+            if ($cambiaAula) {
                 $inscripcion->update(['id_proceso_aula' => null]);
 
                 try {
                     $aulaNueva = $this->asignador->asignarDisponible($inscripcion, $inscripcion->id_proceso, $turno);
                 } catch (RuntimeException) {
-                    throw new RuntimeException('El turno elegido no tiene aulas con cupo libre. Amplíe la capacidad o elija otro turno.');
+                    throw new RuntimeException('El turno elegido no tiene aulas con cupo libre en la sede. Amplíe la capacidad o elija otro turno.');
                 }
 
                 $cambios[] = ['campo' => 'Aula', 'antes' => $aulaAnterior ?? 'Sin aula', 'despues' => $aulaNueva?->aula?->nombre_aul ?? 'Sin aula'];

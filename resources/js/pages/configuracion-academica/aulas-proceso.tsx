@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { FileText, Layers } from '@keyline-icons/react/fill';
+import { FileSpreadsheet, Layers } from '@keyline-icons/react/fill';
 import { CampoTexto } from '@/components/campo';
 import { FiltroLista } from '@/components/filtro-lista';
 import { ListadoCatalogo } from '@/components/listado-catalogo';
@@ -15,6 +15,7 @@ interface Asignacion {
     id: number;
     proceso: string | null;
     aula: string | null;
+    sede: string | null;
     piso: string | null;
     lugar: string | null;
     turno: string | null;
@@ -26,12 +27,13 @@ interface Asignacion {
 
 interface PropsAulasProceso {
     asignaciones: Paginado<Asignacion>;
-    filtros: FiltrosCatalogo & { proceso: string; turno: string };
+    filtros: FiltrosCatalogo & { proceso: string; turno: string; sede: string };
     procesos: OpcionProceso[];
     turnos: Opcion[];
+    sedes: Opcion[];
 }
 
-export default function AulasProceso({ asignaciones, filtros, procesos, turnos }: PropsAulasProceso) {
+export default function AulasProceso({ asignaciones, filtros, procesos, turnos, sedes }: PropsAulasProceso) {
     const puede = usePermiso();
     const { formulario, control } = useCatalogo({
         vacio: { capacidad: '' },
@@ -61,6 +63,7 @@ export default function AulasProceso({ asignaciones, filtros, procesos, turnos }
                         textoTodos="Todos los procesos"
                         className="sm:w-48"
                     />
+                    <FiltroLista valor={String(filtro.sede ?? '')} alCambiar={(sede) => cambiar({ sede }, true)} opciones={sedes} textoTodos="Todas las sedes" className="sm:w-48" />
                     <FiltroLista valor={String(filtro.turno ?? '')} alCambiar={(turno) => cambiar({ turno }, true)} opciones={turnos} textoTodos="Todos los turnos" className="sm:w-44" />
                 </>
             )}
@@ -76,6 +79,7 @@ export default function AulasProceso({ asignaciones, filtros, procesos, turnos }
                         </>
                     ),
                 },
+                { clave: 'sede', titulo: 'Sede', className: 'whitespace-normal', celda: (asignacion) => asignacion.sede ?? '—' },
                 { clave: 'lugar', titulo: 'Lugar', celda: (asignacion) => (asignacion.lugar ? <Badge variant={asignacion.lugar === 'UNU' ? 'info' : 'destructive'}>{asignacion.lugar}</Badge> : '—') },
                 { clave: 'turno', titulo: 'Turno', celda: (asignacion) => asignacion.turno ?? '—' },
                 { clave: 'capacidad', titulo: 'Capacidad', className: 'w-24 tabular-nums', celda: (asignacion) => asignacion.capacidad },
@@ -92,10 +96,10 @@ export default function AulasProceso({ asignaciones, filtros, procesos, turnos }
             ]}
             accionesExtra={(asignacion) => [
                 {
-                    etiqueta: 'Lista de estudiantes',
-                    icono: FileText,
+                    etiqueta: 'Lista de estudiantes (Excel)',
+                    icono: FileSpreadsheet,
                     visible: puede('inscripcion_indice'),
-                    alSeleccionar: () => window.open(estudiantes.url(asignacion.id), '_blank', 'noopener'),
+                    alSeleccionar: () => window.location.assign(estudiantes.url(asignacion.id)),
                 },
             ]}
             campos={

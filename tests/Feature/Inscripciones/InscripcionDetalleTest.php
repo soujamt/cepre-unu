@@ -120,6 +120,7 @@ test('detail page shows assigned aula information', function () {
     ]);
 
     $aula = Aula::query()->create([
+        'id_sede' => $procesoCarrera->id_sede,
         'nombre_aul' => 'AULA DETALLE 2',
         'piso_aul' => 'PISO 2',
         'lugar_aul' => 'UNU',

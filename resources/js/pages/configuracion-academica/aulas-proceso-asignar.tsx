@@ -19,8 +19,9 @@ import type { Opcion } from '@/types';
 interface AulaDisponible {
     id: number;
     nombre: string;
+    sede: string;
     piso: string;
-    lugar: string;
+    lugar: string | null;
     /** Ya está asignada al proceso y turno elegidos. */
     asignada: boolean;
 }
@@ -43,14 +44,14 @@ export default function AulasProcesoAsignar({ procesos, turnos, proceso, turno, 
     const visibles = useMemo(() => {
         const texto = buscar.trim().toUpperCase();
 
-        return aulas.filter((aula) => texto === '' || `${aula.nombre} ${aula.piso} ${aula.lugar}`.toUpperCase().includes(texto));
+        return aulas.filter((aula) => texto === '' || `${aula.nombre} ${aula.sede} ${aula.piso} ${aula.lugar ?? ''}`.toUpperCase().includes(texto));
     }, [aulas, buscar]);
 
     const grupos = useMemo(
         () =>
             Object.entries(
                 visibles.reduce<Record<string, AulaDisponible[]>>((grupo, aula) => {
-                    const clave = `${aula.lugar} · ${aula.piso}`;
+                    const clave = [aula.sede, aula.lugar, aula.piso].filter(Boolean).join(' · ');
                     (grupo[clave] ??= []).push(aula);
 
                     return grupo;
@@ -91,7 +92,7 @@ export default function AulasProcesoAsignar({ procesos, turnos, proceso, turno, 
             <div className="flex flex-wrap items-center gap-3">
                 <SelectorProceso procesos={procesos} valor={proceso} consultaExtra={turno ? { turno: String(turno) } : {}} />
                 <FiltroLista valor={turno ? String(turno) : ''} alCambiar={cambiarTurno} opciones={turnos} textoTodos="Seleccione un turno" className="sm:w-72" />
-                <Buscador valor={buscar} alCambiar={setBuscar} placeholder="Buscar aula, piso o lugar" />
+                <Buscador valor={buscar} alCambiar={setBuscar} placeholder="Buscar aula, sede, piso o lugar" />
                 <Button variant="outline" asChild className="sm:ms-auto">
                     <Enlace href={index.url()}>
                         <ArrowLeft className="size-4.5" />

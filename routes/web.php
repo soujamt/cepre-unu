@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\SesionController;
 use App\Http\Controllers\ConfiguracionAcademica\AulaProcesoController;
 use App\Http\Controllers\ConfiguracionAcademica\CarnetController;
 use App\Http\Controllers\ConfiguracionAcademica\CodigoAdmisionController;
+use App\Http\Controllers\ConfiguracionAcademica\ConvenioController;
 use App\Http\Controllers\ConfiguracionAcademica\OfertaController;
 use App\Http\Controllers\ConfiguracionAcademica\ProcesoController;
 use App\Http\Controllers\ConfiguracionAcademica\ReglaPagoController;
@@ -178,6 +179,8 @@ Route::middleware('auth')->group(function (): void {
         ->name('carnet.muestra');
 
     Route::catalogo('/configuracion-academica/reglas-pago', 'reglas-pago', 'regla_pago', ReglaPagoController::class, 'regla');
+
+    Route::catalogo('/configuracion-academica/convenios', 'convenios', 'convenio', ConvenioController::class, 'convenio');
 
     // Inscripciones
     Route::get('/inscripciones', [InscripcionController::class, 'index'])
@@ -359,4 +362,8 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/reportes/inscripciones/exportar', [ReporteInscripcionController::class, 'exportar'])
         ->middleware('permiso:reporte_inscripcion_exportar_excel')
         ->name('reportes.inscripciones.exportar');
+
+    Route::get('/reportes/inscripciones/lista', [ReporteInscripcionController::class, 'lista'])
+        ->middleware('permiso:reporte_inscripcion_exportar_excel')
+        ->name('reportes.inscripciones.lista');
 });

@@ -2,10 +2,13 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\CondicionEgresoModalidad;
 use App\Enums\EstadoImportacionBancoDetalle;
 use App\Enums\EstadoInscripcion;
 use App\Enums\EstadoObligacionPago;
+use App\Enums\PisoAula;
 use App\Enums\TipoLenguaMaternaPersona;
+use App\Enums\TipoSede;
 use App\Models\Aula;
 use App\Models\Colegio;
 use App\Models\EstadoCivil;
@@ -25,7 +28,9 @@ use App\Models\Proceso;
 use App\Models\ProcesoAula;
 use App\Models\ProcesoCarrera;
 use App\Models\ProcesoCodigoAdmision;
+use App\Models\ProcesoConvenio;
 use App\Models\ReglaPago;
+use App\Models\Sede;
 use App\Models\TipoColegio;
 use App\Models\TipoDocumento;
 use App\Models\Turno;
@@ -54,16 +59,21 @@ use RuntimeException;
 /**
  * Carga postulantes ficticios en el proceso activo para revisar el sistema de
  * punta a punta: inscripciones activas, con saldo, con beca, en revisión del
- * portal, anuladas y pagos libres para probar el asistente y el portal.
+ * portal, anuladas, alumnos de un convenio y pagos libres para probar el
+ * asistente y el portal. Si faltan, agrega aulas a las filiales y una
+ * municipalidad con convenio de prueba.
  */
 #[Signature('cepre:datos-prueba {--limpiar : Borra los datos de prueba cargados por este comando}')]
 #[Description('Carga (o borra) postulantes ficticios para probar el sistema')]
 class CargarDatosPrueba extends Command
 {
     /**
-     * Los DNI de prueba van de 71230001 a 71230040.
+     * Los DNI de prueba van de 71230001 a 71230043.
      */
     private const PREFIJO_DNI = 7123;
+
+    /** Municipalidad con convenio de prueba (sede de tipo CONVENIO). */
+    private const SEDE_CONVENIO = 'CONCVE';
 
     private const HASH_IMPORTACION = 'datos-prueba-cepre';
 
@@ -113,6 +123,9 @@ class CargarDatosPrueba extends Command
         ['HECTOR MANUEL', 'GRANDEZ', 'INUMA', 'MASCULINO'],
         ['PAMELA JUDITH', 'ROJAS', 'CANAYO', 'FEMENINO'],
         ['OSCAR DAVID', 'TORRES', 'NUÑEZ', 'MASCULINO'],
+        ['LIZBETH CAROLINA', 'AQUITUARI', 'MERA', 'FEMENINO'],
+        ['JUNIOR ALDAIR', 'CANAQUIRI', 'SALAS', 'MASCULINO'],
+        ['SANDRA LUCERO', 'HUANIO', 'PACAYA', 'FEMENINO'],
     ];
 
     private Proceso $proceso;
@@ -156,6 +169,8 @@ class CargarDatosPrueba extends Command
         $this->info("Proceso activo: {$proceso->nombre_pro}");
 
         $this->asegurarAulasTarde();
+        $this->asegurarAulasFiliales();
+        $this->asegurarConvenio();
         $this->configurarCarnet();
         $this->cargarCodigosAdmision();
 
@@ -176,7 +191,7 @@ class CargarDatosPrueba extends Command
     }
 
     /**
-     * Qué se carga para cada postulante. Las claves son su número (1 a 40).
+     * Qué se carga para cada postulante. Las claves son su número (1 a 43).
      *
      * @return array<int, array{tipo:string,concepto:?string,pagos:list<array{0:float,1:string}>,documento?:string,libres?:list<array{0:float,1:string}>,persona?:bool,foto?:bool}>
      */
@@ -219,6 +234,11 @@ class CargarDatosPrueba extends Command
         $escenarios[39] = ['tipo' => 'libre', 'concepto' => null, 'pagos' => [], 'libres' => [[200, 'TXT']]];
         $escenarios[40] = ['tipo' => 'libre', 'concepto' => null, 'pagos' => [], 'libres' => [[50, 'ADMISIÓN']]];
 
+        // Alumnos del convenio: dos con los requisitos (APTO) y uno que aún no los presenta (en revisión).
+        $escenarios[41] = ['tipo' => 'convenio', 'concepto' => null, 'pagos' => [], 'foto' => true];
+        $escenarios[42] = ['tipo' => 'convenio', 'concepto' => null, 'pagos' => [], 'foto' => false];
+        $escenarios[43] = ['tipo' => 'convenio_revision', 'concepto' => null, 'pagos' => [], 'foto' => false];
+
         return $escenarios;
     }
 
@@ -248,6 +268,10 @@ class CargarDatosPrueba extends Command
 
             if ($escenario['foto'] ?? false) {
                 $this->crearFoto($indice);
+            }
+
+            if (str_starts_with($escenario['tipo'], 'convenio')) {
+                return $this->inscribirPorConvenio($indice, $persona, $escenario['tipo'] === 'convenio', $diasAtras);
             }
 
             $pagos = collect($escenario['pagos'])
@@ -314,9 +338,32 @@ class CargarDatosPrueba extends Command
         ]);
     }
 
-    private function crearInscripcion(int $indice, Persona $persona, bool $desdePortal, int $diasAtras): Inscripcion
+    /**
+     * Como el asistente con "Por convenio": sin pagos, en la sede de la municipalidad y en
+     * ordinario. Con los requisitos queda APTO; sin ellos, NO APTO y en revisión.
+     */
+    private function inscribirPorConvenio(int $indice, Persona $persona, bool $conRequisitos, int $diasAtras): string
     {
-        $anioEgreso = $this->anioEgreso($indice);
+        $convenio = ProcesoConvenio::query()
+            ->where('id_proceso', $this->proceso->id_pro)
+            ->whereHas('sede', fn ($query) => $query->where('codigo_sed', self::SEDE_CONVENIO))
+            ->first();
+
+        if ($convenio === null) {
+            throw new RuntimeException('el proceso no tiene el convenio de prueba');
+        }
+
+        $inscripcion = $this->crearInscripcion($indice, $persona, false, $diasAtras, $convenio);
+        $inscripcion->update($conRequisitos
+            ? ['estado_ins' => EstadoInscripcion::Activo->value]
+            : ['requiere_revision_ins' => true, 'observacion_ins' => 'FALTA LA CONSTANCIA DE MORADOR (DATO DE PRUEBA).']);
+
+        return ($conRequisitos ? 'CONVENIO APTO ' : 'CONVENIO EN REVISIÓN ').$inscripcion->codigo_ins;
+    }
+
+    private function crearInscripcion(int $indice, Persona $persona, bool $desdePortal, int $diasAtras, ?ProcesoConvenio $convenio = null): Inscripcion
+    {
+        $anioEgreso = $convenio === null ? $this->anioEgreso($indice) : $this->proceso->anioEgresoMaximoOrdinario() - ($indice % 3);
         $modalidad = app(ResolvedorModalidadEgreso::class)->resolver($this->proceso, $anioEgreso);
 
         if ($modalidad === null) {
@@ -327,6 +374,11 @@ class CargarDatosPrueba extends Command
             ->where('id_proceso', $this->proceso->id_pro)
             ->where('id_modalidad_admision', $modalidad->id_mad)
             ->where('estado_pca', 'HABILITADO')
+            ->when(
+                $convenio !== null,
+                fn ($query) => $query->where('id_sede', $convenio->id_sede),
+                fn ($query) => $query->whereHas('sede', fn ($sede) => $sede->where('tipo_sed', '!=', TipoSede::Convenio->value)),
+            )
             ->orderBy('id_pca')
             ->get();
 
@@ -336,7 +388,7 @@ class CargarDatosPrueba extends Command
 
         $procesoCarrera = $carreras->get(($indice * 5) % $carreras->count());
 
-        $turno = $this->turnoPara($indice);
+        $turno = $this->turnoPara($indice, $procesoCarrera->id_sede);
         $colegio = Colegio::query()
             ->whereIn('id_ubigeo', $this->ubigeosCoronelPortillo()->pluck('id_ubi'))
             ->where('estado_col', 'HABILITADO')
@@ -574,7 +626,7 @@ class CargarDatosPrueba extends Command
 
     /**
      * El turno TARDE necesita aulas para repartir a los postulantes; si no
-     * tiene, se le asignan dos aulas que el proceso no esté usando.
+     * tiene, se le asignan dos aulas de la sede principal que el proceso no esté usando.
      */
     private function asegurarAulasTarde(): void
     {
@@ -588,6 +640,7 @@ class CargarDatosPrueba extends Command
 
         Aula::query()
             ->where('estado_aul', 'HABILITADO')
+            ->where('id_sede', Sede::query()->where('tipo_sed', TipoSede::Sede->value)->orderBy('numero_sed')->value('id_sed'))
             ->whereNotIn('id_aul', $usadas)
             ->orderBy('orden_aul')
             ->take(2)
@@ -601,6 +654,106 @@ class CargarDatosPrueba extends Command
             ]));
 
         $this->line('Aulas: se asignaron 2 aulas al turno TARDE del proceso.');
+    }
+
+    /**
+     * Cada filial con oferta en el proceso necesita aulas para ofrecer turnos: si no tiene,
+     * se le crean dos en el turno MAÑANA.
+     */
+    private function asegurarAulasFiliales(): void
+    {
+        Sede::query()
+            ->where('tipo_sed', TipoSede::Filial->value)
+            ->where('estado_sed', 'HABILITADO')
+            ->whereHas('procesoCarreras', fn ($query) => $query->where('id_proceso', $this->proceso->id_pro))
+            ->get()
+            ->reject(fn (Sede $filial): bool => $this->tieneAulasEnElProceso($filial))
+            ->each(function (Sede $filial): void {
+                foreach ([1, 2] as $numero) {
+                    $this->asignarAulaDePrueba($filial, "{$filial->codigo_sed} 0{$numero}", $numero, 'MAN', 30);
+                }
+
+                $this->line("Aulas: se crearon 2 aulas de {$filial->nombre_sed} en el turno MAÑANA.");
+            });
+    }
+
+    /**
+     * Municipalidad con convenio de prueba: la sede de tipo CONVENIO con un aula en el
+     * turno MAÑANA, tres carreras en ordinario y el convenio del proceso con cupo de 100.
+     */
+    private function asegurarConvenio(): void
+    {
+        $central = Sede::query()->where('tipo_sed', TipoSede::Sede->value)->orderBy('numero_sed')->first();
+        $ordinario = $this->proceso->procesoModalidades()
+            ->where('estado_pmo', 'HABILITADO')
+            ->whereHas('modalidadAdmision', fn ($query) => $query->where('condicion_egreso_mad', CondicionEgresoModalidad::Egresado->value))
+            ->value('id_modalidad_admision');
+
+        if ($central === null || $ordinario === null) {
+            return;
+        }
+
+        $municipalidad = Sede::query()->firstOrCreate(['codigo_sed' => self::SEDE_CONVENIO], [
+            'nombre_sed' => 'CONVENIO MUNICIPALIDAD DE CAMPO VERDE',
+            'tipo_sed' => TipoSede::Convenio,
+            'id_ubigeo' => Ubigeo::query()->where('nombre_distrito_ubi', 'CAMPOVERDE')->value('id_ubi') ?? $central->id_ubigeo,
+            'direccion_sed' => 'PLAZA DE ARMAS DE CAMPO VERDE',
+            'estado_sed' => 'HABILITADO',
+        ]);
+
+        if (! $this->tieneAulasEnElProceso($municipalidad)) {
+            $this->asignarAulaDePrueba($municipalidad, 'CAMPO VERDE 01', 1, 'MAN', 40);
+        }
+
+        ProcesoCarrera::query()
+            ->where('id_proceso', $this->proceso->id_pro)
+            ->where('id_sede', $central->id_sed)
+            ->where('id_modalidad_admision', $ordinario)
+            ->where('estado_pca', 'HABILITADO')
+            ->orderBy('id_pca')
+            ->take(3)
+            ->get()
+            ->each(fn (ProcesoCarrera $oferta) => ProcesoCarrera::query()->firstOrCreate([
+                'id_proceso' => $this->proceso->id_pro,
+                'id_sede' => $municipalidad->id_sed,
+                'id_modalidad_admision' => $ordinario,
+                'id_carrera' => $oferta->id_carrera,
+            ], ['estado_pca' => 'HABILITADO']));
+
+        $convenio = ProcesoConvenio::query()->firstOrCreate(
+            ['id_proceso' => $this->proceso->id_pro, 'id_sede' => $municipalidad->id_sed],
+            ['numero_convenio_pcv' => '012-'.now()->year.'-UNU-MDCV', 'cupo_maximo_pcv' => 100, 'estado_pcv' => 'HABILITADO'],
+        );
+
+        $this->line("Convenio: {$convenio->etiqueta()} con cupo de {$convenio->cupo_maximo_pcv} alumnos.");
+    }
+
+    private function tieneAulasEnElProceso(Sede $sede): bool
+    {
+        return ProcesoAula::query()
+            ->where('id_proceso', $this->proceso->id_pro)
+            ->where('estado_pau', 'HABILITADO')
+            ->whereHas('aula', fn ($query) => $query->where('id_sede', $sede->id_sed)->where('estado_aul', 'HABILITADO'))
+            ->exists();
+    }
+
+    private function asignarAulaDePrueba(Sede $sede, string $nombre, int $orden, string $codigoTurno, int $capacidad): void
+    {
+        $turno = Turno::query()->where('codigo_tur', $codigoTurno)->first();
+
+        if ($turno === null) {
+            return;
+        }
+
+        $aula = Aula::query()->firstOrCreate(
+            ['id_sede' => $sede->id_sed, 'nombre_aul' => $nombre],
+            ['piso_aul' => PisoAula::Piso1->value, 'orden_aul' => $orden, 'estado_aul' => 'HABILITADO'],
+        );
+
+        ProcesoAula::query()->firstOrCreate(
+            ['id_proceso' => $this->proceso->id_pro, 'id_turno' => $turno->id_tur, 'id_aula' => $aula->id_aul],
+            ['capacidad_pau' => $capacidad, 'estado_pau' => 'HABILITADO'],
+        );
     }
 
     private function limpiar(): void
@@ -632,18 +785,26 @@ class CargarDatosPrueba extends Command
         $this->line('No se tocaron la configuración del carnet, los códigos de Admisión ni las aulas del proceso.');
     }
 
-    private function turnoPara(int $indice): Turno
+    /**
+     * Turno con aulas de la sede en el proceso: la tarde para algunos postulantes y la
+     * mañana para el resto, o el que la sede atienda.
+     */
+    private function turnoPara(int $indice, int $idSede): Turno
     {
-        $codigo = $indice % 3 === 0 ? 'TAR' : 'MAN';
-        $turno = Turno::query()->where('codigo_tur', $codigo)->first();
-
-        $tieneAulas = $turno !== null && ProcesoAula::query()
+        $turnosDeLaSede = ProcesoAula::query()
             ->where('id_proceso', $this->proceso->id_pro)
-            ->where('id_turno', $turno->id_tur)
             ->where('estado_pau', 'HABILITADO')
-            ->exists();
+            ->whereHas('aula', fn ($query) => $query->where('id_sede', $idSede)->where('estado_aul', 'HABILITADO'))
+            ->pluck('id_turno')
+            ->unique();
+        $preferido = Turno::query()->where('codigo_tur', $indice % 3 === 0 ? 'TAR' : 'MAN')->first();
 
-        return $tieneAulas ? $turno : Turno::query()->where('codigo_tur', 'MAN')->firstOrFail();
+        if ($preferido !== null && $turnosDeLaSede->contains($preferido->id_tur)) {
+            return $preferido;
+        }
+
+        return Turno::query()->whereKey($turnosDeLaSede->first())->first()
+            ?? Turno::query()->where('codigo_tur', 'MAN')->firstOrFail();
     }
 
     /**

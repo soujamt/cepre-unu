@@ -155,7 +155,7 @@ function completarPortalDesdeGeneral(AsistentePrueba $componente): AsistentePrue
         ->orderBy('id_pca')
         ->firstOrFail();
     $turno = Turno::query()->where('codigo_tur', 'MAN')->firstOrFail();
-    $aula = Aula::query()->create(['nombre_aul' => 'AULA 101', 'lugar_aul' => 'UAP', 'piso_aul' => 'PISO 1', 'orden_aul' => 1, 'estado_aul' => 'HABILITADO']);
+    $aula = Aula::query()->create(['id_sede' => $procesoCarrera->id_sede, 'nombre_aul' => 'AULA 101', 'lugar_aul' => 'UAP', 'piso_aul' => 'PISO 1', 'orden_aul' => 1, 'estado_aul' => 'HABILITADO']);
     ProcesoAula::query()->create([
         'id_proceso' => $procesoCarrera->id_proceso,
         'id_turno' => $turno->id_tur,

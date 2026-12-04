@@ -1,4 +1,4 @@
-import { Clock, FileText } from '@keyline-icons/react/fill';
+import { Clock, FileSpreadsheet } from '@keyline-icons/react/fill';
 import { CampoTexto } from '@/components/campo';
 import { ListadoCatalogo } from '@/components/listado-catalogo';
 import { useCatalogo } from '@/hooks/use-catalogo';
@@ -49,10 +49,10 @@ export default function Turnos({ turnos, filtros, proceso }: { turnos: Paginado<
             ]}
             accionesExtra={(turno) => [
                 {
-                    etiqueta: 'Lista de estudiantes por aula',
-                    icono: FileText,
+                    etiqueta: 'Lista de estudiantes por aula (Excel)',
+                    icono: FileSpreadsheet,
                     visible: proceso !== null && turno.aulas > 0 && puede('inscripcion_indice'),
-                    alSeleccionar: () => window.open(estudiantes.url(turno.id), '_blank', 'noopener'),
+                    alSeleccionar: () => window.location.assign(estudiantes.url(turno.id)),
                 },
             ]}
             campos={

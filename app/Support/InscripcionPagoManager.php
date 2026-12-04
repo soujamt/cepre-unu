@@ -443,6 +443,11 @@ class InscripcionPagoManager
                 $obligacion->setRelation('inscripcion', $inscripcion);
                 $this->activarInscripcionPendiente($obligacion);
             });
+
+            // Por convenio no hay pago: al verificar sus requisitos queda APTA.
+            if ($inscripcion->estado_ins === EstadoInscripcion::Pendiente && $inscripcion->esPorConvenio()) {
+                $inscripcion->update(['estado_ins' => EstadoInscripcion::Activo->value]);
+            }
         });
     }
 

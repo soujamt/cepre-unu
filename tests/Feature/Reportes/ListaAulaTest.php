@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\EstadoInscripcion;
+use App\Exports\ListaEstudiantesExport;
 use App\Models\Accion;
 use App\Models\Aula;
 use App\Models\Inscripcion;
@@ -27,9 +28,10 @@ use Database\Seeders\TurnoSeeder;
 use Database\Seeders\UbigeoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\View;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
+use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
 uses(RefreshDatabase::class);
 
@@ -95,7 +97,7 @@ function inscripcionEnAula(ProcesoAula $asignacion, string $dni, string $apellid
 
 function aulaDelTurnoManana(string $nombre = 'A-101'): ProcesoAula
 {
-    $aula = Aula::query()->create(['nombre_aul' => $nombre, 'piso_aul' => 'PISO 1', 'lugar_aul' => 'UAP', 'orden_aul' => 1, 'estado_aul' => 'HABILITADO']);
+    $aula = Aula::query()->create(['id_sede' => ProcesoCarrera::query()->orderBy('id_pca')->value('id_sede'), 'nombre_aul' => $nombre, 'piso_aul' => 'PISO 1', 'lugar_aul' => 'UAP', 'orden_aul' => 1, 'estado_aul' => 'HABILITADO']);
 
     return ProcesoAula::query()->create([
         'id_proceso' => ProcesoCarrera::query()->value('id_proceso'),
@@ -106,28 +108,63 @@ function aulaDelTurnoManana(string $nombre = 'A-101'): ProcesoAula
     ]);
 }
 
-test('the shift list prints each aula with its students and their carrera', function () {
+test('the shift list is an excel with one sheet per aula, its students and their carrera', function () {
+    Excel::fake();
     $asignacion = aulaDelTurnoManana();
+    aulaDelTurnoManana('A-102');
     inscripcionEnAula($asignacion, '46027801', 'ZEVALLOS', EstadoInscripcion::Activo);
     inscripcionEnAula($asignacion, '46027802', 'ARIAS', EstadoInscripcion::Pendiente);
     inscripcionEnAula($asignacion, '46027803', 'BRAVO', EstadoInscripcion::Anulado);
 
-    $datos = new ArrayObject;
-    View::composer('pdf.lista-aula', fn ($view) => $datos->exchangeArray($view->getData()));
-
     $this->actingAs(usuarioListaAula(['inscripcion_indice']))
         ->get(route('turnos.estudiantes', $asignacion->id_turno))
-        ->assertOk()
-        ->assertHeader('content-type', 'application/pdf');
+        ->assertOk();
 
-    $estudiantes = $datos['aulas'][0]['estudiantes'];
+    Excel::assertDownloaded('lista-man-2026-i.xlsx', function (ListaEstudiantesExport $export): bool {
+        [$primera, $segunda] = $export->sheets();
+        $filas = $primera->filas;
 
-    expect($datos['proceso'])->toBe('2026-I')
-        ->and($datos['aulas'][0]['nombre'])->toBe('A-101')
-        ->and($datos['aulas'][0]['ubicacion'])->toBe('PISO 1 · UAP')
-        ->and(array_column($estudiantes, 'documento'))->toBe(['46027802', '46027801'])
-        ->and(array_column($estudiantes, 'estado'))->toBe(['NO APTO', 'APTO'])
-        ->and($estudiantes[0]['carrera'])->not->toBeNull();
+        return $primera->title() === 'A-101'
+            && $segunda->title() === 'A-102'
+            && in_array('LISTA DE ESTUDIANTES · PROCESO 2026-I', $primera->encabezado, true)
+            && in_array('AULA: A-101 (PISO 1 · UAP) · TURNO: MAÑANA (07:00 am - 12:00 pm)', $primera->encabezado, true)
+            && $primera->columnas === ['N°', 'N° REG.', 'APELLIDOS Y NOMBRES', 'DNI', 'CARRERA', 'ESTADO', 'FIRMA']
+            && array_column($filas, 3) === ['46027802', '46027801']
+            && array_column($filas, 5) === ['NO APTO', 'APTO']
+            && $filas[0][4] !== null
+            && $segunda->filas === [];
+    });
+});
+
+test('the list of one aula is an excel with a single sheet', function () {
+    Excel::fake();
+    $asignacion = aulaDelTurnoManana();
+    inscripcionEnAula($asignacion, '46027805', 'DIAZ', EstadoInscripcion::Activo);
+
+    $this->actingAs(usuarioListaAula(['inscripcion_indice']))
+        ->get(route('aulas.estudiantes', $asignacion->id_pau))
+        ->assertOk();
+
+    Excel::assertDownloaded('lista-a-101-2026-i.xlsx', fn (ListaEstudiantesExport $export): bool => count($export->sheets()) === 1
+        && array_column($export->sheets()[0]->filas, 3) === ['46027805']);
+});
+
+test('the downloaded excel has the header, the column titles and one row per student', function () {
+    $asignacion = aulaDelTurnoManana();
+    inscripcionEnAula($asignacion, '06027806', 'ESPINOZA', EstadoInscripcion::Activo);
+
+    $respuesta = $this->actingAs(usuarioListaAula(['inscripcion_indice']))
+        ->get(route('aulas.estudiantes', $asignacion->id_pau))
+        ->assertDownload('lista-a-101-2026-i.xlsx');
+
+    $hoja = IOFactory::load($respuesta->baseResponse->getFile()->getPathname())->getSheet(0);
+
+    expect($hoja->getTitle())->toBe('A-101')
+        ->and($hoja->getCell('A2')->getValue())->toBe('LISTA DE ESTUDIANTES · PROCESO 2026-I')
+        ->and($hoja->getCell('C8')->getValue())->toBe('APELLIDOS Y NOMBRES')
+        ->and($hoja->getCell('D9')->getValue())->toBe('06027806')
+        ->and($hoja->getCell('F9')->getValue())->toBe('APTO')
+        ->and($hoja->getCell('A9')->getValue())->toBe(1);
 });
 
 test('only users who see inscripciones print the lists', function () {

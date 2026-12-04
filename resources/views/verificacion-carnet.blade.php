@@ -32,12 +32,14 @@
                     'Estudiante' => $nombre,
                     'Documento' => $documento,
                     'Proceso' => $proceso,
-                    'Sede' => $sede,
+                    $tipoSede => $sede,
                     'Carrera' => $carrera,
                     'Turno' => $turno,
+                    'Modalidad de pago' => $modalidadPago,
+                    'Monto pagado' => $montoPagado,
                 ] as $etiqueta => $valor)
                     <div class="flex gap-4 px-5 py-3">
-                        <dt class="w-24 shrink-0 text-zinc-500">{{ $etiqueta }}</dt>
+                        <dt class="w-32 shrink-0 text-zinc-500">{{ $etiqueta }}</dt>
                         <dd class="font-medium text-zinc-900">{{ $valor ?: '-' }}</dd>
                     </div>
                 @endforeach

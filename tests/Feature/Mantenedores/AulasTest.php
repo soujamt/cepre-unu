@@ -7,7 +7,9 @@ use App\Models\PermisoAccion;
 use App\Models\Proceso;
 use App\Models\ProcesoAula;
 use App\Models\Rol;
+use App\Models\Sede;
 use App\Models\Turno;
+use App\Models\Ubigeo;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -56,9 +58,20 @@ function otorgarPermisosAula(Usuario $usuario, array $claves): void
     }
 }
 
-function crearAulaPrueba(string $nombre = 'AULA 101', int $orden = 1): Aula
+function sedeDeAulas(string $nombre = 'SEDE CALLERIA'): Sede
+{
+    $ubigeo = Ubigeo::query()->firstOrCreate(['id_ubi' => '250101'], [
+        'codigo_departamento_ubi' => '25', 'codigo_provincia_ubi' => '01', 'codigo_distrito_ubi' => '01',
+        'nombre_departamento_ubi' => 'UCAYALI', 'nombre_provincia_ubi' => 'CORONEL PORTILLO', 'nombre_distrito_ubi' => 'CALLERIA', 'estado_ubi' => 'HABILITADO',
+    ]);
+
+    return Sede::query()->firstOrCreate(['nombre_sed' => $nombre], ['codigo_sed' => substr(str_replace(' ', '', $nombre), 0, 10), 'id_ubigeo' => $ubigeo->id_ubi, 'estado_sed' => 'HABILITADO']);
+}
+
+function crearAulaPrueba(string $nombre = 'AULA 101', int $orden = 1, ?Sede $sede = null): Aula
 {
     return Aula::query()->create([
+        'id_sede' => ($sede ?? sedeDeAulas())->id_sed,
         'nombre_aul' => $nombre,
         'piso_aul' => 'PISO 1',
         'lugar_aul' => 'UNU',
@@ -98,11 +111,12 @@ test('authorized users can register an aula', function () {
     otorgarPermisosAula($usuario, ['aula_indice', 'aula_crear']);
 
     $this->actingAs($usuario)
-        ->post(route('mantenedor-aulas.store'), ['nombre' => 'Aula  101', 'piso' => 'PISO 1', 'lugar' => 'UNU', 'orden' => '1'])
+        ->post(route('mantenedor-aulas.store'), ['id_sede' => sedeDeAulas()->id_sed, 'nombre' => 'Aula  101', 'piso' => 'PISO 1', 'lugar' => 'UNU', 'orden' => '1'])
         ->assertSessionHasNoErrors()
         ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'success', 'message' => 'Aula registrada correctamente.']);
 
     $this->assertDatabaseHas('tbl_aula', [
+        'id_sede' => sedeDeAulas()->id_sed,
         'nombre_aul' => 'AULA 101',
         'piso_aul' => 'PISO 1',
         'lugar_aul' => 'UNU',
@@ -113,17 +127,18 @@ test('authorized users can register an aula', function () {
     ]);
 });
 
-test('aula requires a valid piso, lugar and orden', function () {
+test('aula requires a sede, a valid piso and orden, but the local is optional', function () {
     $usuario = Usuario::factory()->create();
     otorgarPermisosAula($usuario, ['aula_indice', 'aula_crear']);
 
     $this->actingAs($usuario)
         ->post(route('mantenedor-aulas.store'), ['nombre' => 'Aula 101', 'piso' => 'PISO 9', 'lugar' => '', 'orden' => '0'])
         ->assertSessionHasErrors([
+            'id_sede' => 'Seleccione la sede del aula.',
             'piso' => 'Seleccione un piso válido.',
-            'lugar' => 'El lugar es obligatorio.',
             'orden' => 'El orden debe ser mayor o igual a 1.',
-        ]);
+        ])
+        ->assertSessionDoesntHaveErrors('lugar');
 });
 
 test('a virtual aula has no piso or lugar and keeps the class link', function () {
@@ -131,7 +146,7 @@ test('a virtual aula has no piso or lugar and keeps the class link', function ()
     otorgarPermisosAula($usuario, ['aula_indice', 'aula_crear']);
 
     $this->actingAs($usuario)
-        ->post(route('mantenedor-aulas.store'), ['nombre' => 'Virtual 1', 'virtual' => true, 'piso' => 'PISO 1', 'lugar' => 'UNU', 'enlace' => 'https://meet.google.com/abc-defg-hij', 'orden' => '9'])
+        ->post(route('mantenedor-aulas.store'), ['id_sede' => sedeDeAulas()->id_sed, 'nombre' => 'Virtual 1', 'virtual' => true, 'piso' => 'PISO 1', 'lugar' => 'UNU', 'enlace' => 'https://meet.google.com/abc-defg-hij', 'orden' => '9'])
         ->assertSessionHasNoErrors();
 
     $this->assertDatabaseHas('tbl_aula', [
@@ -148,7 +163,7 @@ test('the class link of a virtual aula must be a web address', function () {
     otorgarPermisosAula($usuario, ['aula_indice', 'aula_crear']);
 
     $this->actingAs($usuario)
-        ->post(route('mantenedor-aulas.store'), ['nombre' => 'Virtual 2', 'virtual' => true, 'enlace' => 'aula virtual', 'orden' => '9'])
+        ->post(route('mantenedor-aulas.store'), ['id_sede' => sedeDeAulas()->id_sed, 'nombre' => 'Virtual 2', 'virtual' => true, 'enlace' => 'aula virtual', 'orden' => '9'])
         ->assertSessionHasErrors(['enlace' => 'Ingrese un enlace válido, por ejemplo https://meet.google.com/...']);
 });
 
@@ -158,7 +173,7 @@ test('authorized users can update an aula', function () {
     $aula = crearAulaPrueba();
 
     $this->actingAs($usuario)
-        ->put(route('mantenedor-aulas.update', $aula), ['nombre' => 'Aula 201', 'piso' => 'PISO 2', 'lugar' => 'UAP', 'orden' => '2'])
+        ->put(route('mantenedor-aulas.update', $aula), ['id_sede' => $aula->id_sede, 'nombre' => 'Aula 201', 'piso' => 'PISO 2', 'lugar' => 'UAP', 'orden' => '2'])
         ->assertSessionHasNoErrors()
         ->assertSessionHas(SessionKey::FLASH_DATA.'.toast.message', 'Aula actualizada correctamente.');
 
@@ -209,8 +224,38 @@ test('authenticated users cannot register duplicated aulas by name', function ()
     crearAulaPrueba();
 
     $this->actingAs($usuario)
-        ->post(route('mantenedor-aulas.store'), ['nombre' => 'aula 101', 'piso' => 'PISO 2', 'lugar' => 'UAP', 'orden' => '2'])
-        ->assertSessionHasErrors(['nombre' => 'Ya existe un aula con ese nombre.']);
+        ->post(route('mantenedor-aulas.store'), ['id_sede' => sedeDeAulas()->id_sed, 'nombre' => 'aula 101', 'piso' => 'PISO 2', 'lugar' => 'UAP', 'orden' => '2'])
+        ->assertSessionHasErrors(['nombre' => 'Ya existe un aula con ese nombre en la sede.']);
+});
+
+test('another sede can register an aula with the same name', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosAula($usuario, ['aula_indice', 'aula_crear']);
+    crearAulaPrueba();
+    $filial = sedeDeAulas('FILIAL AGUAYTIA');
+
+    $this->actingAs($usuario)
+        ->post(route('mantenedor-aulas.store'), ['id_sede' => $filial->id_sed, 'nombre' => 'aula 101', 'piso' => 'PISO 1', 'orden' => '1'])
+        ->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('tbl_aula', ['id_sede' => $filial->id_sed, 'nombre_aul' => 'AULA 101', 'lugar_aul' => null]);
+});
+
+test('the aulas list can be filtered by sede', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosAula($usuario, ['aula_indice']);
+    crearAulaPrueba('AULA 101');
+    $filial = sedeDeAulas('FILIAL AGUAYTIA');
+    crearAulaPrueba('AULA F1', 1, $filial);
+
+    $this->actingAs($usuario)
+        ->get(route('mantenedor-aulas.index', ['sede' => $filial->id_sed]))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('aulas.data', 1)
+            ->where('aulas.data.0.nombre', 'AULA F1')
+            ->where('aulas.data.0.sede', 'FILIAL AGUAYTIA')
+            ->has('sedes', 2));
 });
 
 test('authenticated users cannot delete an aula with proceso assignments', function () {

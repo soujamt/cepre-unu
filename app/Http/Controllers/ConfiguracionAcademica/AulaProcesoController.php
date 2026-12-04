@@ -8,6 +8,7 @@ use App\Http\Controllers\Concerns\EligeProceso;
 use App\Models\Aula;
 use App\Models\Proceso;
 use App\Models\ProcesoAula;
+use App\Models\Sede;
 use App\Models\Turno;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -29,10 +30,11 @@ class AulaProcesoController extends CatalogoController
             ...$this->filtros($request),
             'proceso' => $this->idDeConsulta($request, 'proceso'),
             'turno' => $this->idDeConsulta($request, 'turno'),
+            'sede' => $this->idDeConsulta($request, 'sede'),
         ];
 
         $asignaciones = ProcesoAula::query()
-            ->with(['proceso', 'aula', 'turno'])
+            ->with(['proceso', 'aula.sede', 'turno'])
             ->withCount('inscripciones')
             ->when($filtros['buscar'] !== '', function (Builder $query) use ($filtros): void {
                 $texto = $filtros['buscar'];
@@ -43,6 +45,7 @@ class AulaProcesoController extends CatalogoController
             })
             ->when($filtros['proceso'] !== '', fn (Builder $query) => $query->where('id_proceso', (int) $filtros['proceso']))
             ->when($filtros['turno'] !== '', fn (Builder $query) => $query->where('id_turno', (int) $filtros['turno']))
+            ->when($filtros['sede'] !== '', fn (Builder $query) => $query->whereHas('aula', fn (Builder $aula) => $aula->where('id_sede', (int) $filtros['sede'])))
             ->when($filtros['estado'] !== [], fn (Builder $query) => $query->whereIn('estado_pau', $filtros['estado']))
             ->orderByDesc('id_pau')
             ->paginate(self::POR_PAGINA)
@@ -51,6 +54,7 @@ class AulaProcesoController extends CatalogoController
                 'id' => $asignacion->id_pau,
                 'proceso' => $asignacion->proceso?->nombre_pro,
                 'aula' => $asignacion->aula?->nombre_aul,
+                'sede' => $asignacion->aula?->sede?->nombre_sed,
                 'piso' => $asignacion->aula?->virtual_aul ? 'VIRTUAL' : $asignacion->aula?->piso_aul?->value,
                 'lugar' => $asignacion->aula?->virtual_aul ? 'EN LÍNEA' : $asignacion->aula?->lugar_aul?->value,
                 'turno' => $asignacion->turno?->nombre_tur,
@@ -70,7 +74,21 @@ class AulaProcesoController extends CatalogoController
                 ->orderBy('nombre_tur')
                 ->get()
                 ->map(fn (Turno $turno): array => ['valor' => (string) $turno->id_tur, 'nombre' => $turno->nombre_tur]),
+            'sedes' => $this->opcionesSede(),
         ]);
+    }
+
+    /**
+     * @return list<array{valor: string, nombre: string}>
+     */
+    private function opcionesSede(): array
+    {
+        return Sede::query()
+            ->where('estado_sed', EstadoCatalogo::Habilitado->value)
+            ->orderBy('numero_sed')
+            ->get()
+            ->map(fn (Sede $sede): array => ['valor' => (string) $sede->id_sed, 'nombre' => $sede->nombre_sed])
+            ->all();
     }
 
     /**
@@ -92,7 +110,9 @@ class AulaProcesoController extends CatalogoController
             'proceso' => $proceso?->id_pro,
             'turno' => $turno?->id_tur,
             'aulas' => Aula::query()
+                ->with('sede')
                 ->where('estado_aul', EstadoCatalogo::Habilitado->value)
+                ->orderBy('id_sede')
                 ->orderBy('lugar_aul')
                 ->orderBy('piso_aul')
                 ->orderBy('orden_aul')
@@ -100,6 +120,7 @@ class AulaProcesoController extends CatalogoController
                 ->map(fn (Aula $aula): array => [
                     'id' => $aula->id_aul,
                     'nombre' => $aula->nombre_aul,
+                    'sede' => $aula->sede?->nombre_sed ?? 'SIN SEDE',
                     'piso' => $aula->virtual_aul ? 'VIRTUAL' : $aula->piso_aul?->value,
                     'lugar' => $aula->virtual_aul ? 'EN LÍNEA' : $aula->lugar_aul?->value,
                     'asignada' => in_array($aula->id_aul, $asignadas, true),

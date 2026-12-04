@@ -27,6 +27,7 @@ use App\Models\TipoDocumento;
 use App\Models\Turno;
 use App\Models\Ubigeo;
 use App\Models\Usuario;
+use App\Support\Inscripcion\CambioPostulacion;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Inertia\Support\SessionKey;
@@ -59,7 +60,7 @@ function otorgarPermisosEdicion(Usuario $usuario, array $claves): void
  * la sede NORTE solo SISTEMAS. DERECHO está deshabilitada en CENTRAL. El turno TARDE
  * tiene un aula con un solo cupo.
  *
- * @return array{inscripcion: Inscripcion, usuario: Usuario, central: Sede, norte: Sede, enfermeria: Carrera, sistemas: Carrera, derecho: Carrera, manana: Turno, tarde: Turno, aulaManana: ProcesoAula, aulaTarde: ProcesoAula, proceso: Proceso, persona: Persona}
+ * @return array{inscripcion: Inscripcion, usuario: Usuario, central: Sede, norte: Sede, enfermeria: Carrera, sistemas: Carrera, derecho: Carrera, manana: Turno, tarde: Turno, aulaManana: ProcesoAula, aulaTarde: ProcesoAula, aulaNorte: ProcesoAula, proceso: Proceso, persona: Persona}
  */
 function contextoEdicion(string $estado = 'ACTIVO'): array
 {
@@ -76,8 +77,8 @@ function contextoEdicion(string $estado = 'ACTIVO'): array
     $oferta = fn (Sede $sede, Carrera $carrera, string $estado = 'HABILITADO', ?ModalidadAdmision $enModalidad = null) => ProcesoCarrera::query()->create([
         'id_proceso' => $proceso->id_pro, 'id_sede' => $sede->id_sed, 'id_modalidad_admision' => ($enModalidad ?? $modalidad)->id_mad, 'id_carrera' => $carrera->id_car, 'estado_pca' => $estado,
     ]);
-    $aula = function (Turno $turno, string $nombre, int $capacidad) use ($proceso): ProcesoAula {
-        $aula = Aula::query()->create(['nombre_aul' => $nombre, 'piso_aul' => 'PISO 1', 'lugar_aul' => 'UNU', 'orden_aul' => 1, 'estado_aul' => 'HABILITADO']);
+    $aula = function (Sede $sede, Turno $turno, string $nombre, int $capacidad) use ($proceso): ProcesoAula {
+        $aula = Aula::query()->create(['id_sede' => $sede->id_sed, 'nombre_aul' => $nombre, 'piso_aul' => 'PISO 1', 'lugar_aul' => 'UNU', 'orden_aul' => 1, 'estado_aul' => 'HABILITADO']);
 
         return ProcesoAula::query()->create(['id_proceso' => $proceso->id_pro, 'id_turno' => $turno->id_tur, 'id_aula' => $aula->id_aul, 'capacidad_pau' => $capacidad, 'estado_pau' => 'HABILITADO']);
     };
@@ -90,7 +91,7 @@ function contextoEdicion(string $estado = 'ACTIVO'): array
     $oferta($norte, $sistemas);
     $oferta($norte, $carrera('MEDICINA'), 'HABILITADO', $otraModalidad);
     $oferta($central, $derecho, 'DESHABILITADO');
-    [$aulaManana, $aulaTarde] = [$aula($manana, 'A-101', 40), $aula($tarde, 'B-201', 1)];
+    [$aulaManana, $aulaTarde, $aulaNorte] = [$aula($central, $manana, 'A-101', 40), $aula($central, $tarde, 'B-201', 1), $aula($norte, $manana, 'N-101', 40)];
 
     $persona = Persona::query()->create([
         'id_tipo_documento' => TipoDocumento::query()->firstOrCreate(['codigo_tdo' => 'DNI'], ['nombre_tdo' => 'DNI', 'longitud_minima_tdo' => 8, 'longitud_maxima_tdo' => 8, 'estado_tdo' => 'HABILITADO'])->id_tdo,
@@ -110,7 +111,7 @@ function contextoEdicion(string $estado = 'ACTIVO'): array
     $usuario = Usuario::factory()->create(['nombres_usu' => 'GESTOR CEPRE']);
     otorgarPermisosEdicion($usuario, ['inscripcion_indice', 'inscripcion_editar']);
 
-    return compact('inscripcion', 'usuario', 'central', 'norte', 'enfermeria', 'sistemas', 'derecho', 'manana', 'tarde', 'aulaManana', 'aulaTarde', 'proceso', 'persona');
+    return compact('inscripcion', 'usuario', 'central', 'norte', 'enfermeria', 'sistemas', 'derecho', 'manana', 'tarde', 'aulaManana', 'aulaTarde', 'aulaNorte', 'proceso', 'persona');
 }
 
 /**
@@ -196,14 +197,27 @@ test('the edit page offers the careers enabled for the sede and modalidad of the
                 ]],
             ])
             ->where('turnos', [
-                ['valor' => (string) $contexto['manana']->id_tur, 'nombre' => 'MAÑANA', 'libres' => 40],
-                ['valor' => (string) $contexto['tarde']->id_tur, 'nombre' => 'TARDE', 'libres' => 1],
+                ['valor' => (string) $contexto['manana']->id_tur, 'sede' => (string) $contexto['central']->id_sed, 'nombre' => 'MAÑANA', 'libres' => 40],
+                ['valor' => (string) $contexto['manana']->id_tur, 'sede' => (string) $contexto['norte']->id_sed, 'nombre' => 'MAÑANA', 'libres' => 40],
+                ['valor' => (string) $contexto['tarde']->id_tur, 'sede' => (string) $contexto['central']->id_sed, 'nombre' => 'TARDE', 'libres' => 1],
             ])
             ->where('requisitos.carrera', ['disponible' => false, 'concepto' => null, 'monto' => null, 'hasta' => null])
             ->where('requisitos.turno', ['disponible' => true, 'concepto' => 'CAMBIO DE TURNO', 'monto' => 30, 'hasta' => $regla->vigente_hasta_rpa->format('d/m/Y')])
             ->has('pagosLibres', 1)
             ->where('pagosLibres.0.id', $pago->id_ibd)
             ->where('pagosLibres.0.operacion', '123456'));
+});
+
+test('a regular inscripcion cannot move to a convenio and a convenio student only changes inside the municipality', function () {
+    $contexto = contextoEdicion();
+    $contexto['norte']->update(['tipo_sed' => 'CONVENIO']);
+    $sedes = fn (Inscripcion $inscripcion): array => array_column(app(CambioPostulacion::class)->sedes($inscripcion), 'valor');
+
+    expect($sedes($contexto['inscripcion']))->toBe([(string) $contexto['central']->id_sed]);
+
+    $contexto['inscripcion']->update(['id_sede' => $contexto['norte']->id_sed, 'id_carrera' => $contexto['sistemas']->id_car]);
+
+    expect($sedes($contexto['inscripcion']->fresh()))->toBe([(string) $contexto['norte']->id_sed]);
 });
 
 test('an annulled inscripcion cannot be edited', function () {
@@ -303,7 +317,7 @@ test('changing the turno with its payment moves the student to a classroom of th
             ->where('cambios.0.cambios.0', ['campo' => 'Turno', 'antes' => 'MAÑANA', 'despues' => 'TARDE']));
 });
 
-test('changing the sede and career keeps the classroom when the turno stays the same', function () {
+test('changing the sede and career moves the student to a classroom of the new sede in the same turno', function () {
     $contexto = contextoEdicion();
     reglaDeCambioPrueba($contexto, UsoConceptoPago::CambioCarrera, 0);
 
@@ -315,11 +329,12 @@ test('changing the sede and career keeps the classroom when the turno stays the 
 
     expect($inscripcion->id_sede)->toBe($contexto['norte']->id_sed)
         ->and($inscripcion->id_carrera)->toBe($contexto['sistemas']->id_car)
-        ->and($inscripcion->id_proceso_aula)->toBe($contexto['aulaManana']->id_pau)
+        ->and($inscripcion->id_proceso_aula)->toBe($contexto['aulaNorte']->id_pau)
         ->and($inscripcion->cambios()->sole()->cambios_ica)->toBe([
             ['campo' => 'Sede', 'antes' => 'CENTRAL', 'despues' => 'NORTE'],
             ['campo' => 'Carrera', 'antes' => 'ENFERMERÍA', 'despues' => 'SISTEMAS'],
             ['campo' => 'Pago del cambio de carrera', 'antes' => null, 'despues' => 'Sin costo'],
+            ['campo' => 'Aula', 'antes' => 'A-101', 'despues' => 'N-101'],
         ])
         ->and($inscripcion->obligacionesPago()->count())->toBe(0);
 });
@@ -336,7 +351,22 @@ test('changing only the sede needs no payment rule', function () {
         ->assertSessionHasNoErrors();
 
     expect($contexto['inscripcion']->fresh()->id_sede)->toBe($contexto['norte']->id_sed)
-        ->and($contexto['inscripcion']->cambios()->sole()->cambios_ica)->toBe([['campo' => 'Sede', 'antes' => 'CENTRAL', 'despues' => 'NORTE']]);
+        ->and($contexto['inscripcion']->cambios()->sole()->cambios_ica)->toBe([
+            ['campo' => 'Sede', 'antes' => 'CENTRAL', 'despues' => 'NORTE'],
+            ['campo' => 'Aula', 'antes' => 'A-101', 'despues' => 'N-101'],
+        ]);
+});
+
+test('the turno must have classrooms of the chosen sede', function () {
+    $contexto = contextoEdicion();
+    reglaDeCambioPrueba($contexto, UsoConceptoPago::CambioCarrera, 0);
+    reglaDeCambioPrueba($contexto, UsoConceptoPago::CambioTurno, 0);
+
+    $this->actingAs($contexto['usuario'])
+        ->put(route('inscripciones.postulacion', encode($contexto['inscripcion']->id_ins)), cambioPostulacion($contexto, ['sede' => $contexto['norte']->id_sed, 'carrera' => $contexto['sistemas']->id_car, 'turno' => $contexto['tarde']->id_tur]))
+        ->assertSessionHasErrors(['turno' => 'El turno no tiene aulas habilitadas de esa sede en el proceso.']);
+
+    expect($contexto['inscripcion']->fresh()->id_sede)->toBe($contexto['central']->id_sed);
 });
 
 test('a career or turno change is rejected outside the dates of its payment rule', function (string $campo, UsoConceptoPago $uso, ?string $desde, ?string $hasta) {
@@ -432,7 +462,7 @@ test('a turno without free seats is rejected and nothing changes', function () {
 
     $this->actingAs($contexto['usuario'])
         ->put(route('inscripciones.postulacion', encode($contexto['inscripcion']->id_ins)), cambioPostulacion($contexto, ['turno' => $contexto['tarde']->id_tur, 'pago_turno' => $pago->id_ibd]))
-        ->assertSessionHasErrors(['cambios' => 'El turno elegido no tiene aulas con cupo libre. Amplíe la capacidad o elija otro turno.']);
+        ->assertSessionHasErrors(['cambios' => 'El turno elegido no tiene aulas con cupo libre en la sede. Amplíe la capacidad o elija otro turno.']);
 
     $inscripcion = $contexto['inscripcion']->fresh();
 

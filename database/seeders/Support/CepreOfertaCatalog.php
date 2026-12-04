@@ -5,21 +5,25 @@ namespace Database\Seeders\Support;
 class CepreOfertaCatalog
 {
     /**
-     * @return list<array{codigo_sed:string,nombre_sed:string,id_ubigeo:string,direccion_sed:null|string,estado_sed:string}>
+     * @return list<array{codigo_sed:string,numero_sed:int,nombre_sed:string,tipo_sed:string,id_ubigeo:string,direccion_sed:null|string,estado_sed:string}>
      */
     public static function sedes(): array
     {
         return [
             [
                 'codigo_sed' => 'SEDCAL',
+                'numero_sed' => 1,
                 'nombre_sed' => 'PUCALLPA - CALLERÍA',
+                'tipo_sed' => 'SEDE',
                 'id_ubigeo' => '250101',
                 'direccion_sed' => null,
                 'estado_sed' => 'HABILITADO',
             ],
             [
                 'codigo_sed' => 'FILAGU',
+                'numero_sed' => 2,
                 'nombre_sed' => 'FILIAL AGUAYTIA',
+                'tipo_sed' => 'FILIAL',
                 'id_ubigeo' => '250201',
                 'direccion_sed' => null,
                 'estado_sed' => 'HABILITADO',

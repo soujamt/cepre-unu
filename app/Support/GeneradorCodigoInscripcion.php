@@ -4,28 +4,43 @@ namespace App\Support;
 
 use App\Models\Inscripcion;
 use App\Models\Proceso;
+use App\Models\Sede;
 
 /**
- * Genera el código visible de una inscripción con el formato {AA}{N}{NNNN}:
- * los dos últimos dígitos del año y el número del periodo, tomados del nombre
- * del proceso (por ejemplo "2026-2"), y el correlativo de la inscripción dentro
- * del proceso con cuatro dígitos. Ejemplo: 2620001.
+ * Genera el número de registro de una inscripción nueva con el formato {AA}{P}{SS}{NNNN}:
+ * los dos últimos dígitos del año y el número del periodo (del nombre del proceso, por
+ * ejemplo "2026-II"), los dos dígitos de la sede y el correlativo de la sede en el proceso.
+ * Ejemplo: 262010001 es la primera inscripción de la sede 01 en el proceso 2026-II.
+ *
+ * El correlativo es el mayor ya usado con ese prefijo más uno (incluye las inscripciones
+ * eliminadas), así no se repite aunque una inscripción cambie de sede después. Las
+ * inscripciones registradas antes de la versión 1.8 conservan su número de 7 dígitos.
  */
 class GeneradorCodigoInscripcion
 {
     public function generar(Inscripcion $inscripcion): string
     {
-        $proceso = Proceso::query()->find($inscripcion->id_proceso);
+        $prefijo = $this->prefijo($inscripcion);
 
+        // Bloquea la sede mientras calcula para que dos inscripciones no tomen el mismo número.
+        Sede::withTrashed()->whereKey($inscripcion->id_sede)->lockForUpdate()->first();
+
+        $ultimo = Inscripcion::withTrashed()
+            ->where('codigo_ins', 'like', $prefijo.'____')
+            ->max('codigo_ins');
+
+        $correlativo = $ultimo === null ? 1 : (int) substr((string) $ultimo, -4) + 1;
+
+        return $prefijo.str_pad((string) $correlativo, 4, '0', STR_PAD_LEFT);
+    }
+
+    private function prefijo(Inscripcion $inscripcion): string
+    {
+        $proceso = Proceso::query()->find($inscripcion->id_proceso);
         $anio = $proceso?->anioPeriodo() ?? (int) now()->format('Y');
         $numeroPeriodo = $proceso?->numeroPeriodo() ?? 0;
+        $numeroSede = (int) Sede::withTrashed()->whereKey($inscripcion->id_sede)->value('numero_sed');
 
-        // Incluye las inscripciones eliminadas para no reutilizar un correlativo
-        $correlativo = Inscripcion::withTrashed()
-            ->where('id_proceso', $proceso?->id_pro)
-            ->where('id_ins', '<=', $inscripcion->id_ins)
-            ->count();
-
-        return substr((string) $anio, -2).$numeroPeriodo.str_pad((string) $correlativo, 4, '0', STR_PAD_LEFT);
+        return substr((string) $anio, -2).$numeroPeriodo.str_pad((string) $numeroSede, 2, '0', STR_PAD_LEFT);
     }
 }

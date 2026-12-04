@@ -206,6 +206,7 @@ class InscripcionController extends Controller
             ->withCount(['inscripciones as inscripciones_count' => fn (Builder $query) => $query->where('estado_ins', '!=', EstadoInscripcion::Anulado->value)])
             ->where('tbl_proceso_aula.id_proceso', $registro->id_proceso)
             ->where('tbl_proceso_aula.id_turno', $registro->id_turno)
+            ->where('tbl_aula.id_sede', $registro->id_sede)
             ->where('tbl_proceso_aula.estado_pau', EstadoCatalogo::Habilitado->value)
             ->where('tbl_aula.estado_aul', EstadoCatalogo::Habilitado->value)
             ->orderBy('tbl_aula.lugar_aul')

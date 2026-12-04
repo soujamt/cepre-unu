@@ -54,6 +54,7 @@ class LimpiarDatos extends Command
         'tbl_proceso_codigo_admision' => 'Códigos de Admisión',
         'tbl_regla_pago' => 'Reglas de pago',
         'tbl_proceso_aula' => 'Aulas por proceso',
+        'tbl_proceso_convenio' => 'Convenios del proceso',
         'tbl_proceso_carrera' => 'Oferta (carreras por sede y modalidad)',
         'tbl_proceso_modalidad' => 'Modalidades del proceso',
         'tbl_proceso_oferta' => 'Oferta anterior (histórico)',

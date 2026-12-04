@@ -29,6 +29,7 @@ export const colorEstado: Record<string, string> = {
     PAGADO: colorGrafico.activo,
     PARCIAL: colorGrafico.pendiente,
     EXONERADO: colorGrafico.serie1,
+    CONVENIO: colorGrafico.serie2,
     'SIN REGLA': colorGrafico.neutro,
 };
 

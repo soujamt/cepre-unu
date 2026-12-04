@@ -2,8 +2,10 @@
 
 namespace App\Traits\InscripcionCrear;
 
+use App\Enums\CondicionEgresoModalidad;
 use App\Enums\EstadoCatalogo;
 use App\Enums\EstadoInscripcion;
+use App\Enums\TipoSede;
 use App\Models\Inscripcion;
 use App\Models\ModalidadAdmision;
 use App\Models\Proceso;
@@ -27,6 +29,9 @@ use Throwable;
  * modalidad se sugiere según el año de egreso; el personal puede elegir otra
  * habilitada en el proceso (en el portal siempre es la sugerida).
  *
+ * Por convenio, la sede es la de la municipalidad y solo vale la modalidad ordinario
+ * (egresados). Las sedes de convenio no se ofrecen en las demás inscripciones.
+ *
  * Lo usa el componente pages::inscripciones.inscripcion-crear, que declara
  * el estado (formularios y propiedades) sobre el que trabajan estos métodos.
  */
@@ -42,9 +47,14 @@ trait GestionaPasoPostulacion
         ];
     }
 
+    /**
+     * Cada sede tiene sus carreras y sus turnos: al cambiar de sede se quita la carrera y,
+     * si la nueva sede no tiene aulas en ese turno, también el turno.
+     */
     public function updatedPostulacionFormIdSede(): void
     {
         $this->postulacionForm['id_carrera'] = '';
+        $this->quitarTurnoSinAulas();
     }
 
     /**
@@ -58,6 +68,15 @@ trait GestionaPasoPostulacion
 
         if (! $this->carrerasPostulacionDisponibles()->contains('id', (string) $this->postulacionForm['id_carrera'])) {
             $this->postulacionForm['id_carrera'] = '';
+        }
+
+        $this->quitarTurnoSinAulas();
+    }
+
+    private function quitarTurnoSinAulas(): void
+    {
+        if (! $this->turnosPostulacionDisponibles()->contains('id', (string) $this->postulacionForm['id_turno'])) {
+            $this->postulacionForm['id_turno'] = '';
         }
     }
 
@@ -119,7 +138,11 @@ trait GestionaPasoPostulacion
 
         return ModalidadAdmision::query()
             ->where('estado_mad', EstadoCatalogo::Habilitado->value)
-            ->whereNotNull('condicion_egreso_mad')
+            ->when(
+                $this->esPorConvenio(),
+                fn ($query) => $query->where('condicion_egreso_mad', CondicionEgresoModalidad::Egresado->value),
+                fn ($query) => $query->whereNotNull('condicion_egreso_mad'),
+            )
             ->whereHas('procesoModalidades', fn ($query) => $query
                 ->where('id_proceso', $proceso->id_pro)
                 ->where('estado_pmo', EstadoCatalogo::Habilitado->value))
@@ -147,13 +170,20 @@ trait GestionaPasoPostulacion
 
     /**
      * Carreras habilitadas en el proceso activo para la modalidad del postulante, con su sede.
+     * Por convenio, solo las de la municipalidad en la modalidad ordinario; si no, ninguna
+     * de una sede de convenio.
      */
     public function carrerasProcesoDisponibles(): EloquentCollection
     {
         $proceso = $this->procesoPostulacionActivo();
         $modalidad = $this->modalidadPostulacion();
+        $convenio = $this->esPorConvenio() ? $this->convenioSeleccionado() : null;
 
         if ($proceso === null || $modalidad === null) {
+            return new EloquentCollection;
+        }
+
+        if ($this->esPorConvenio() && ($convenio === null || $modalidad->condicion_egreso_mad !== CondicionEgresoModalidad::Egresado)) {
             return new EloquentCollection;
         }
 
@@ -162,9 +192,37 @@ trait GestionaPasoPostulacion
             ->where('id_proceso', $proceso->id_pro)
             ->where('id_modalidad_admision', $modalidad->id_mad)
             ->where('estado_pca', EstadoCatalogo::Habilitado->value)
-            ->whereHas('sede', fn ($query) => $query->where('estado_sed', EstadoCatalogo::Habilitado->value))
+            ->whereHas('sede', fn ($query) => $query
+                ->where('estado_sed', EstadoCatalogo::Habilitado->value)
+                ->when(
+                    $convenio !== null,
+                    fn ($sede) => $sede->whereKey($convenio->id_sede),
+                    fn ($sede) => $sede->where('tipo_sed', '!=', TipoSede::Convenio->value),
+                ))
             ->whereHas('carrera', fn ($query) => $query->where('estado_car', EstadoCatalogo::Habilitado->value))
             ->get();
+    }
+
+    /**
+     * Aviso del paso 3 cuando el convenio no tiene oferta para el postulante.
+     */
+    public function avisoPostulacionConvenio(): ?string
+    {
+        if (! $this->esPorConvenio()) {
+            return null;
+        }
+
+        $modalidad = $this->modalidadPostulacion();
+
+        if ($modalidad !== null && $modalidad->condicion_egreso_mad !== CondicionEgresoModalidad::Egresado) {
+            return 'El convenio solo admite la modalidad ordinario: el postulante debe haber terminado la secundaria.';
+        }
+
+        if ($modalidad !== null && $this->carrerasProcesoDisponibles()->isEmpty()) {
+            return 'El convenio no tiene carreras en la oferta del proceso. Regístrelas en Configuración académica › Oferta del proceso.';
+        }
+
+        return null;
     }
 
     /**
@@ -199,15 +257,17 @@ trait GestionaPasoPostulacion
     }
 
     /**
-     * Turnos con al menos un aula habilitada en el proceso activo.
+     * Turnos de la sede elegida: los que tienen al menos un aula habilitada de esa sede en
+     * el proceso activo. Así cada sede o filial ofrece solo los turnos que atiende.
      *
      * @return Collection<int, array{id:string,nombre:string}>
      */
     public function turnosPostulacionDisponibles(): Collection
     {
         $proceso = $this->procesoPostulacionActivo();
+        $idSede = (string) ($this->postulacionForm['id_sede'] ?? '');
 
-        if ($proceso === null) {
+        if ($proceso === null || $idSede === '') {
             return collect();
         }
 
@@ -215,7 +275,9 @@ trait GestionaPasoPostulacion
             ->with('turno')
             ->where('id_proceso', $proceso->id_pro)
             ->where('estado_pau', EstadoCatalogo::Habilitado->value)
-            ->whereHas('aula', fn ($query) => $query->where('estado_aul', EstadoCatalogo::Habilitado->value))
+            ->whereHas('aula', fn ($query) => $query
+                ->where('id_sede', (int) $idSede)
+                ->where('estado_aul', EstadoCatalogo::Habilitado->value))
             ->get()
             ->map(fn (ProcesoAula $procesoAula): array => [
                 'id' => (string) $procesoAula->id_turno,
@@ -441,11 +503,12 @@ trait GestionaPasoPostulacion
                     }
                 }
 
-                $aulaActual = $inscripcion->procesoAula()->first();
+                $aulaActual = $inscripcion->procesoAula()->with('aula')->first();
                 $turnoPostulacion = (int) $data['postulacionForm']['id_turno'];
                 $debeAsignarAula = $aulaActual === null
                     || $aulaActual->id_proceso !== $procesoActivo->id_pro
-                    || $aulaActual->id_turno !== $turnoPostulacion;
+                    || $aulaActual->id_turno !== $turnoPostulacion
+                    || (int) $aulaActual->aula?->id_sede !== (int) $inscripcion->id_sede;
 
                 if ($debeAsignarAula) {
                     if ($aulaActual !== null) {
@@ -472,7 +535,9 @@ trait GestionaPasoPostulacion
         $this->dispatch(
             'toast',
             message: match (true) {
+                $activa && $inscripcion->esPorConvenio() => "Inscripcion {$inscripcion->codigo_ins} registrada por convenio. Quedo activa; el pago esta a cargo de la municipalidad.",
                 $activa => "Inscripcion {$inscripcion->codigo_ins} registrada. Quedo activa y los pagos quedaron registrados.",
+                (bool) $inscripcion?->enRevision() && $inscripcion->esPorConvenio() => "Inscripcion {$inscripcion->codigo_ins} registrada EN REVISION hasta verificar los requisitos del convenio.",
                 (bool) $inscripcion?->enRevision() => "Inscripcion {$inscripcion->codigo_ins} registrada EN REVISION hasta validar su documento.",
                 default => 'Postulacion guardada. La inscripcion sigue pendiente hasta completar el pago.',
             },

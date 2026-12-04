@@ -8,6 +8,7 @@ use App\Models\FotoPostulante;
 use App\Models\ImportacionBancoDetalle;
 use App\Models\Inscripcion;
 use App\Models\ModalidadAdmision;
+use App\Models\ProcesoConvenio;
 use App\Models\ReglaPago;
 use App\Traits\InscripcionCrear\GestionaAsistenteInscripcion;
 use Illuminate\Contracts\Support\MessageBag as MessageBagContract;
@@ -283,6 +284,7 @@ abstract class AsistenteInscripcion
         $foto = $this->fotoPostulanteActual();
         $modalidad = $this->modalidadPostulacion();
         $sugerida = $this->modalidadSugerida();
+        $convenio = $this->convenioSeleccionado();
         $opcionRegla = fn (ReglaPago $reglaPago): array => [
             'valor' => (string) $reglaPago->id_rpa,
             'nombre' => $this->descripcionReglaPago($reglaPago),
@@ -329,6 +331,14 @@ abstract class AsistenteInscripcion
                 'reglasSinCosto' => $this->reglasSinCosto()->map($opcionRegla)->values()->all(),
                 'exoneraciones' => ReglaPago::resumenExoneraciones($this->reglasPagoDisponibles()),
                 'sinPago' => $this->esPagoSinCosto(),
+                'porConvenio' => $this->esPorConvenio(),
+                'convenios' => $this->conveniosDisponibles()->map(fn (ProcesoConvenio $opcion): array => [
+                    'valor' => (string) $opcion->id_pcv,
+                    'nombre' => $opcion->etiqueta(),
+                    'inscritos' => $opcion->inscritos($this->inscripcionId),
+                    'cupo' => $opcion->cupo_maximo_pcv,
+                    'motivo' => $opcion->motivoNoDisponible($this->inscripcionId),
+                ])->values()->all(),
                 'documentoRequerido' => $regla?->documento_requerido_rpa,
                 'nombreDocumento' => $regla?->nombreDocumento(),
                 'pideArchivo' => $this->pideDocumentoEscaneado($regla) && ! $this->documentoEnTramite(),
@@ -375,6 +385,8 @@ abstract class AsistenteInscripcion
                 'sedes' => $this->sedesPostulacionDisponibles()->map(fn (array $sede): array => ['valor' => $sede['id'], 'nombre' => $sede['nombre']])->all(),
                 'carreras' => $this->carrerasPostulacionDisponibles()->map(fn (array $carrera): array => ['valor' => $carrera['id'], 'nombre' => $carrera['nombre']])->all(),
                 'turnos' => $this->turnosPostulacionDisponibles()->map(fn (array $turno): array => ['valor' => $turno['id'], 'nombre' => $turno['nombre']])->values()->all(),
+                'convenio' => $convenio === null ? null : ['municipalidad' => (string) $convenio->sede?->nombre_sed, 'numero' => $convenio->numero_convenio_pcv],
+                'avisoConvenio' => $this->avisoPostulacionConvenio(),
             ],
             'foto' => [
                 'puedeCambiar' => $this->puedeCambiarFoto(),

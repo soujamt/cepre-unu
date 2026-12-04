@@ -24,9 +24,11 @@ use App\Models\Persona;
 use App\Models\Proceso;
 use App\Models\ProcesoAula;
 use App\Models\ProcesoCarrera;
+use App\Models\ProcesoConvenio;
 use App\Models\ProcesoModalidad;
 use App\Models\ReglaPago;
 use App\Models\Rol;
+use App\Models\Sede;
 use App\Models\TipoColegio;
 use App\Models\TipoDiscapacidad;
 use App\Models\TipoDocumento;
@@ -296,9 +298,10 @@ function crearPersonaParaPostulacion(string $numeroDocumento): Persona
 /**
  * @return array{aula: Aula, procesoAula: ProcesoAula}
  */
-function crearAulaParaProcesoInscripcion(Proceso $proceso, Turno $turno, string $nombre, string $lugar, string $piso, int $capacidad): array
+function crearAulaParaProcesoInscripcion(Proceso $proceso, Turno $turno, string $nombre, string $lugar, string $piso, int $capacidad, ?int $idSede = null): array
 {
     $aula = Aula::query()->create([
+        'id_sede' => $idSede ?? ProcesoCarrera::query()->where('id_proceso', $proceso->id_pro)->orderBy('id_pca')->value('id_sede'),
         'nombre_aul' => $nombre,
         'lugar_aul' => $lugar,
         'piso_aul' => $piso,
@@ -927,7 +930,7 @@ test('users can register postulacion and create an inscripcion draft', function 
         ->and($inscripcion?->veces_postula_unu_ins)->toBe(0)
         ->and($inscripcion?->veces_postula_otras_ins)->toBe(0)
         ->and($inscripcion?->codigo_ins)->not->toStartWith('TMP-')
-        ->and($inscripcion?->codigo_ins)->toBe('2610001');
+        ->and($inscripcion?->codigo_ins)->toBe('261010001');
 
     Carbon\Carbon::setTestNow();
 });
@@ -1132,6 +1135,61 @@ test('postulacion only assigns aulas from the selected turno', function () {
     $inscripcion = Inscripcion::query()->firstOrFail();
 
     expect($inscripcion->id_proceso_aula)->toBe($aulaTarde['procesoAula']->id_pau);
+
+    Carbon\Carbon::setTestNow();
+});
+
+test('each sede offers only the turnos where it has classrooms and assigns a classroom of the sede', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
+
+    sembrarConfiguracionAcademicaParaInscripcion();
+
+    $persona = crearPersonaParaPostulacion('46027899');
+    $proceso = Proceso::query()->where('codigo_pro', '2026_1')->firstOrFail();
+    $oferta = postulacionDePrueba();
+    $tarde = Turno::query()->firstOrCreate(['codigo_tur' => 'TAR'], ['nombre_tur' => 'TARDE', 'estado_tur' => 'HABILITADO']);
+    $filial = Sede::query()->create(['codigo_sed' => 'FILPRU', 'nombre_sed' => 'FILIAL DE PRUEBA', 'tipo_sed' => 'FILIAL', 'id_ubigeo' => Sede::query()->value('id_ubigeo'), 'estado_sed' => 'HABILITADO']);
+    ProcesoCarrera::query()->where('id_proceso', $proceso->id_pro)->where('id_sede', $oferta->id_sede)->where('id_carrera', $oferta->id_carrera)->get()
+        ->each(fn (ProcesoCarrera $ofertaSede) => ProcesoCarrera::query()->create([
+            'id_proceso' => $proceso->id_pro, 'id_sede' => $filial->id_sed, 'id_modalidad_admision' => $ofertaSede->id_modalidad_admision,
+            'id_carrera' => $oferta->id_carrera, 'estado_pca' => 'HABILITADO',
+        ]));
+
+    crearAulaParaProcesoInscripcion($proceso, $oferta->turno, 'AULA SEDE MANANA', 'UAP', 'PISO 1', 40);
+    crearAulaParaProcesoInscripcion($proceso, $tarde, 'AULA SEDE TARDE', 'UAP', 'PISO 1', 40);
+    $aulaFilial = crearAulaParaProcesoInscripcion($proceso, $oferta->turno, 'AULA FILIAL', 'UAP', 'PISO 1', 40, $filial->id_sed);
+
+    $this->actingAs($usuario);
+    Carbon\Carbon::setTestNow('2026-04-15 10:00:00');
+
+    $asistente = AsistentePrueba::personal(test())
+        ->set('personaId', $persona->id_per)
+        ->set('pasoActual', 4)
+        ->set('generalForm.anio_graduacion', '2026')
+        ->set('generalForm.id_pais_colegio', (string) Pais::query()->whereIn('codigo_pai', ['1', 'PE'])->value('id_pai'))
+        ->set('generalForm.id_tipo_colegio', (string) TipoColegio::query()->value('id_tco'))
+        ->set('generalForm.id_colegio', Colegio::query()->value('id_col'))
+        ->set('generalForm.veces_postula_unu', 0)
+        ->set('generalForm.veces_postula_otras', 0)
+        ->set('postulacionForm.id_sede', (string) $oferta->id_sede)
+        ->set('postulacionForm.id_turno', (string) $tarde->id_tur);
+
+    expect(collect($asistente->vista()['postulacion']['turnos'])->pluck('valor')->all())
+        ->toEqualCanonicalizing([(string) $oferta->id_turno, (string) $tarde->id_tur]);
+
+    $asistente->set('postulacionForm.id_sede', (string) $filial->id_sed)
+        ->assertSet('postulacionForm.id_turno', '');
+
+    expect(collect($asistente->vista()['postulacion']['turnos'])->pluck('valor')->all())->toBe([(string) $oferta->id_turno]);
+
+    $asistente->set('postulacionForm.id_carrera', (string) $oferta->id_carrera)
+        ->set('postulacionForm.id_turno', (string) $oferta->id_turno)
+        ->set('confirmacionDatos', true)
+        ->call('guardarPasoPostulacion')
+        ->assertHasNoErrors();
+
+    expect(Inscripcion::query()->sole()->id_proceso_aula)->toBe($aulaFilial['procesoAula']->id_pau);
 
     Carbon\Carbon::setTestNow();
 });
@@ -1941,6 +1999,202 @@ test('the portal always uses the modalidad of the graduation year', function () 
     expect($vista['puedeElegirModalidad'])->toBeFalse()
         ->and($vista['modalidades'])->toBe([])
         ->and($vista['modalidad']['valor'])->toBe((string) $reserva->id_mad);
+
+    Carbon\Carbon::setTestNow();
+});
+
+/**
+ * Municipalidad con convenio en el proceso 2026-1: la primera carrera de la oferta (todas
+ * sus modalidades), un aula en el turno MAÑANA y el convenio con su cupo.
+ */
+function convenioDePrueba(int $cupo = 100): object
+{
+    $oferta = postulacionDePrueba();
+    $proceso = Proceso::query()->findOrFail($oferta->id_proceso);
+    $municipalidad = Sede::query()->create([
+        'codigo_sed' => 'CONCVE', 'nombre_sed' => 'CONVENIO MUNICIPALIDAD DE CAMPO VERDE', 'tipo_sed' => 'CONVENIO',
+        'id_ubigeo' => Sede::query()->value('id_ubigeo'), 'estado_sed' => 'HABILITADO',
+    ]);
+
+    ProcesoCarrera::query()->where('id_proceso', $proceso->id_pro)->where('id_sede', $oferta->id_sede)->where('id_carrera', $oferta->id_carrera)->get()
+        ->each(fn (ProcesoCarrera $ofertaSede) => ProcesoCarrera::query()->create([
+            'id_proceso' => $proceso->id_pro, 'id_sede' => $municipalidad->id_sed, 'id_modalidad_admision' => $ofertaSede->id_modalidad_admision,
+            'id_carrera' => $oferta->id_carrera, 'estado_pca' => 'HABILITADO',
+        ]));
+
+    $aula = crearAulaParaProcesoInscripcion($proceso, $oferta->turno, 'AULA CAMPO VERDE', 'UAP', 'PISO 1', 40, $municipalidad->id_sed);
+    $convenio = ProcesoConvenio::factory()->conCupo($cupo)->create([
+        'id_proceso' => $proceso->id_pro, 'id_sede' => $municipalidad->id_sed, 'numero_convenio_pcv' => '012-2026-UNU',
+    ]);
+
+    return (object) ['oferta' => $oferta, 'municipalidad' => $municipalidad, 'convenio' => $convenio, 'procesoAula' => $aula['procesoAula']];
+}
+
+/**
+ * Paso 1 por convenio y pasos 2 a 4 con una persona ya registrada.
+ */
+function inscribirPorConvenio(object $prueba, object $convenio, Persona $persona, bool $requisitos = true, string $anioEgreso = '2025'): AsistentePrueba
+{
+    return AsistentePrueba::personal($prueba)
+        ->set('pagoForm.por_convenio', true)
+        ->set('pagoForm.numero_documento', $persona->numero_documento_per)
+        ->set('pagoForm.requisitos_convenio', $requisitos)
+        ->call('confirmarPasoPago')
+        ->set('personaId', $persona->id_per)
+        ->set('pasoActual', 4)
+        ->set('generalForm.anio_graduacion', $anioEgreso)
+        ->set('generalForm.id_pais_colegio', (string) Pais::query()->whereIn('codigo_pai', ['1', 'PE'])->value('id_pai'))
+        ->set('generalForm.id_tipo_colegio', (string) TipoColegio::query()->value('id_tco'))
+        ->set('generalForm.id_colegio', Colegio::query()->value('id_col'))
+        ->set('postulacionForm.id_carrera', (string) $convenio->oferta->id_carrera)
+        ->set('postulacionForm.id_turno', (string) $convenio->oferta->id_turno)
+        ->set('confirmacionDatos', true);
+}
+
+test('staff inscribe a convenio student without a payment, in the municipality and as apto', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
+    sembrarConfiguracionAcademicaParaInscripcion();
+    Carbon\Carbon::setTestNow('2026-04-15 10:00:00');
+    $convenio = convenioDePrueba();
+    $persona = crearPersonaParaPostulacion('46027861');
+
+    $this->actingAs($usuario);
+
+    $asistente = AsistentePrueba::personal(test())
+        ->set('pagoForm.por_convenio', true)
+        ->assertSet('pagoForm.id_convenio', (string) $convenio->convenio->id_pcv)
+        ->set('pagoForm.numero_documento', '46027861')
+        ->set('pagoForm.requisitos_convenio', true)
+        ->call('confirmarPasoPago')
+        ->assertHasNoErrors()
+        ->assertDispatched('toast', message: 'Convenio validado. Continúe con los datos del postulante.')
+        ->assertSet('pasoActual', 2)
+        ->assertSet('postulacionForm.id_sede', (string) $convenio->municipalidad->id_sed);
+
+    expect($asistente->vista()['pago']['convenios'][0])->toMatchArray(['nombre' => 'CONVENIO MUNICIPALIDAD DE CAMPO VERDE · N° 012-2026-UNU', 'inscritos' => 0, 'cupo' => 100, 'motivo' => null]);
+
+    $codigo = '261'.str_pad((string) $convenio->municipalidad->numero_sed, 2, '0', STR_PAD_LEFT).'0001';
+
+    inscribirPorConvenio(test(), $convenio, $persona)
+        ->call('guardarPasoPostulacion')
+        ->assertHasNoErrors()
+        ->assertDispatched('toast', message: "Inscripcion {$codigo} registrada por convenio. Quedo activa; el pago esta a cargo de la municipalidad.", type: 'success')
+        ->assertRedirect(route('inscripciones.index'));
+
+    $inscripcion = Inscripcion::query()->with(['sede', 'obligacionesPago'])->sole();
+
+    expect($inscripcion->id_sede)->toBe($convenio->municipalidad->id_sed)
+        ->and($inscripcion->estado_ins)->toBe(EstadoInscripcion::Activo)
+        ->and($inscripcion->requiere_revision_ins)->toBeFalse()
+        ->and($inscripcion->obligacionesPago)->toHaveCount(0)
+        ->and($inscripcion->estadoPagoGeneral())->toBe('CONVENIO')
+        ->and($inscripcion->id_proceso_aula)->toBe($convenio->procesoAula->id_pau)
+        ->and($inscripcion->codigo_ins)->toBe($codigo)
+        ->and($convenio->convenio->inscritos())->toBe(1);
+
+    Carbon\Carbon::setTestNow();
+});
+
+test('without the requirements the convenio student stays no apto in review until approved', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear', 'inscripcion_estado']);
+    sembrarConfiguracionAcademicaParaInscripcion();
+    Carbon\Carbon::setTestNow('2026-04-15 10:00:00');
+    $convenio = convenioDePrueba();
+
+    $this->actingAs($usuario);
+
+    inscribirPorConvenio(test(), $convenio, crearPersonaParaPostulacion('46027862'), requisitos: false)
+        ->call('guardarPasoPostulacion')
+        ->assertHasNoErrors();
+
+    $inscripcion = Inscripcion::query()->sole();
+
+    expect($inscripcion->estado_ins)->toBe(EstadoInscripcion::Pendiente)
+        ->and($inscripcion->enRevision())->toBeTrue();
+
+    $this->post(route('inscripciones.aprobar', encode($inscripcion->id_ins)))->assertSessionHasNoErrors();
+
+    expect($inscripcion->fresh()->estado_ins)->toBe(EstadoInscripcion::Activo)
+        ->and($inscripcion->fresh()->enRevision())->toBeFalse();
+
+    Carbon\Carbon::setTestNow();
+});
+
+test('a full convenio needs an adenda before inscribing more students', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
+    sembrarConfiguracionAcademicaParaInscripcion();
+    Carbon\Carbon::setTestNow('2026-04-15 10:00:00');
+    $convenio = convenioDePrueba(cupo: 1);
+
+    $this->actingAs($usuario);
+
+    inscribirPorConvenio(test(), $convenio, crearPersonaParaPostulacion('46027863'))->call('guardarPasoPostulacion')->assertHasNoErrors();
+
+    $asistente = AsistentePrueba::personal(test())
+        ->set('pagoForm.por_convenio', true)
+        ->set('pagoForm.numero_documento', '46027864')
+        ->call('confirmarPasoPago')
+        ->assertHasErrors('pagoForm.id_convenio')
+        ->assertSet('pagoValidado', false);
+
+    $asistente->respuesta()->assertSessionHasErrors(['pagoForm.id_convenio' => 'El convenio llegó a su cupo de 1 alumnos. Para inscribir más se necesita una adenda que amplíe el cupo.']);
+
+    expect(Inscripcion::query()->count())->toBe(1);
+
+    Carbon\Carbon::setTestNow();
+});
+
+test('a convenio only admits the ordinario modality', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
+    sembrarConfiguracionAcademicaParaInscripcion();
+    Carbon\Carbon::setTestNow('2026-04-15 10:00:00');
+    $convenio = convenioDePrueba();
+
+    $this->actingAs($usuario);
+
+    $asistente = inscribirPorConvenio(test(), $convenio, crearPersonaParaPostulacion('46027865'), anioEgreso: '2026');
+    $vista = $asistente->vista()['postulacion'];
+
+    expect($vista['carreras'])->toBe([])
+        ->and($vista['avisoConvenio'])->toStartWith('El convenio solo admite la modalidad ordinario')
+        ->and(collect($vista['modalidades'])->pluck('nombre')->all())->toBe(['ORDINARIO']);
+
+    $asistente->call('guardarPasoPostulacion')->assertHasErrors('postulacionForm.id_sede');
+
+    expect(Inscripcion::query()->count())->toBe(0);
+
+    Carbon\Carbon::setTestNow();
+});
+
+test('regular inscriptions and the portal do not offer the convenio municipalities', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
+    sembrarConfiguracionAcademicaParaInscripcion();
+    Carbon\Carbon::setTestNow('2026-04-15 10:00:00');
+    $convenio = convenioDePrueba();
+    $municipalidad = (string) $convenio->municipalidad->id_sed;
+
+    $this->actingAs($usuario);
+
+    $personal = AsistentePrueba::personal(test())->set('pasoActual', 4)->set('generalForm.anio_graduacion', '2025');
+
+    expect(collect($personal->vista()['postulacion']['sedes'])->pluck('valor')->all())->not->toContain($municipalidad)
+        ->and($personal->vista()['pago']['convenios'])->toHaveCount(1);
+
+    auth()->logout();
+
+    $portal = AsistentePrueba::portal(test())
+        ->set('pagoForm.por_convenio', true)
+        ->assertSet('pagoForm.por_convenio', false)
+        ->set('pasoActual', 4)
+        ->set('generalForm.anio_graduacion', '2025');
+
+    expect($portal->vista()['pago']['convenios'])->toBe([])
+        ->and(collect($portal->vista()['postulacion']['sedes'])->pluck('valor')->all())->not->toContain($municipalidad);
 
     Carbon\Carbon::setTestNow();
 });

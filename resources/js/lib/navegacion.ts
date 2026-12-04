@@ -5,6 +5,7 @@ import { configuracion as carnet } from '@/routes/carnet';
 import { index as carreras } from '@/routes/carreras';
 import { index as codigosAdmision } from '@/routes/codigos-admision';
 import { index as conceptosPago } from '@/routes/conceptos-pago';
+import { index as convenios } from '@/routes/convenios';
 import { index as fotos } from '@/routes/fotos';
 import { index as inscripciones } from '@/routes/inscripciones';
 import { index as aulas } from '@/routes/mantenedor-aulas';
@@ -61,6 +62,7 @@ export const seccionesMenu: SeccionMenu[] = [
             { titulo: 'Procesos', href: procesos.url(), icono: 'procesos', permiso: 'proceso_indice' },
             { titulo: 'Oferta del proceso', href: ofertas.url(), icono: 'oferta', permiso: 'oferta_indice' },
             { titulo: 'Aulas por proceso', href: aulasProceso.url(), icono: 'aulasProceso', permiso: 'aula_proceso_indice' },
+            { titulo: 'Convenios', href: convenios.url(), icono: 'convenios', permiso: 'convenio_indice' },
             { titulo: 'Reglas de pago', href: reglasPago.url(), icono: 'reglasPago', permiso: 'regla_pago_indice' },
             { titulo: 'Códigos de Admisión', href: codigosAdmision.url(), icono: 'codigos', permiso: 'codigo_admision_indice' },
             { titulo: 'Carnet', href: carnet.url(), icono: 'carnet', permiso: 'parametro_indice' },
