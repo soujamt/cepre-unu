@@ -33,13 +33,26 @@ class ImportacionBancoDetalle extends LegacyModel
     }
 
     /**
-     * Un pago registrado a mano se puede corregir o eliminar mientras siga libre; los del
-     * TXT y los ya usados en una inscripción solo admiten observación.
+     * Pago libre: aún no se usa en ninguna inscripción, así que se puede eliminar, venga
+     * del TXT del banco o se haya registrado a mano.
+     */
+    public function estaLibre(): bool
+    {
+        if ($this->estado_ibd !== EstadoImportacionBancoDetalle::Pendiente) {
+            return false;
+        }
+
+        return $this->relationLoaded('inscripcionPago')
+            ? $this->inscripcionPago === null
+            : $this->inscripcionPago()->doesntExist();
+    }
+
+    /**
+     * Un pago registrado a mano se puede corregir mientras siga libre; los del TXT y los
+     * ya usados en una inscripción solo admiten observación.
      */
     public function esEditableAMano(): bool
     {
-        return $this->origen_ibd === 'MANUAL'
-            && $this->estado_ibd === EstadoImportacionBancoDetalle::Pendiente
-            && ! $this->inscripcionPago()->exists();
+        return $this->origen_ibd === 'MANUAL' && $this->estaLibre();
     }
 }

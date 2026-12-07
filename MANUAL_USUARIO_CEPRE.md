@@ -2,7 +2,7 @@
 ## CENTRO PREUNIVERSITARIO - CEPRE UNU
 ### MANUAL DE USUARIO DEL SISTEMA DE INSCRIPCIONES
 
-**Versión:** 1.7  
+**Versión:** 1.8  
 **Documento:** Manual de usuario funcional  
 **Dirigido a:** SuperAdministrador y Gestor de Inscripciones CEPRE  
 **Fecha:** Diciembre 2026
@@ -10,6 +10,8 @@
 > **Cambios en la versión 1.2:** el pago se valida primero y el asistente pasa a tener 4 pasos; la modalidad se asigna sola según el año de egreso; cada proceso define su propia oferta (modalidades y carreras por sede); se agregaron los pagos manuales, el portal del postulante con revisión de las inscripciones en línea, las fotos, la ficha de matrícula, el carnet con QR y los códigos de Admisión. Se retiraron los expedientes, los convenios, los requisitos, los lugares de inscripción y las ofertas base. Los diagramas del flujo completo están en `FLUJO_PROCESOS_CEPRE.md`.
 
 > **Cambios en la versión 1.3:** se renovó la interfaz. Las pantallas cambian sin recargar la página, los formularios se abren en un panel lateral a la derecha, las acciones delicadas (eliminar, anular, cambiar de estado) piden confirmación en un diálogo y los mensajes aparecen abajo a la derecha. El menú lateral agrupa los módulos en secciones que se pueden plegar, y el tema claro u oscuro se elige con el botón de la barra superior. Los módulos, permisos y procedimientos no cambian.
+
+> **Cambios en la versión 1.8:** cada aula pertenece a una sede o filial (las que ya existían pasaron a la sede central) y cada sede ofrece solo los turnos donde tiene aulas en el proceso; el aula se asigna entre las de la sede del alumno; el N° de registro lleva el número de la sede y un correlativo propio de cada sede (las inscripciones ya registradas conservan su número); la página de verificación del carnet muestra la modalidad de pago y el monto pagado; la lista de estudiantes de un aula o de un turno se descarga en Excel; se registran los convenios con municipalidades (ver 13.7), cuyos alumnos se inscriben con la opción `Por convenio` del paso 1, sin pago y solo en la modalidad ordinario; `Reportes de inscripciones` descarga la `Lista de estudiantes` en Excel; un archivo TXT del banco subido por error se elimina con todos sus pagos si ninguno se usó en una inscripción, y los pagos libres se eliminan uno por uno (ver 15.5); y el aviso de novedades muestra los cambios de uno en uno, con capturas numeradas (ver 9.4).
 
 > **Cambios en la versión 1.7:** el estado de la inscripción se muestra como `APTO` (antes ACTIVA) y `NO APTO` (antes PENDIENTE) en todo el sistema: listado, filtros, detalle, inicio, reportes, Excel, portal y Drive; la identidad étnica es opcional; el proceso tiene un `Código de autorización` que conoce el responsable de la matrícula para continuar una beca o exoneración cuyo documento aún no se emite (la inscripción queda en revisión); los conceptos de pago tienen un `Uso`, y el cambio de carrera y el de turno se cobran por separado, cada uno con su regla de pago (sus fechas dicen cuándo se permite) y un pago libre del postulante; las aulas pueden ser virtuales, con el enlace de la clase en lugar de piso y lugar; `Turnos` muestra las aulas y los estudiantes de cada turno en el proceso actual y descarga la lista de estudiantes por aula en PDF; la ficha de matrícula trae el carnet en la segunda hoja y el carnet muestra el nombre del proceso; el Excel del reporte de inscripciones agrega el aula, el turno y el estado; y el sistema tiene la pantalla `Novedades` (el número de versión, abajo en el menú lateral) con lo que cambió en cada versión y cómo usarlo. La primera vez que cada usuario entra después de una actualización, el sistema le muestra lo nuevo (ver 9.4).
 
@@ -818,7 +820,21 @@ Después de importar un TXT, la acción `Asociar pendientes` del menú de la imp
 
 El pago pasa a `REGISTRADO`, se descuenta del saldo y, si se alcanza el mínimo, la inscripción queda `APTO`. El motivo queda guardado en la validación del pago.
 
-### 15.5. Resultado esperado
+### 15.5. Eliminar pagos subidos por error
+
+Solo se eliminan los pagos `LIBRES`, que todavía no se usaron en una inscripción. Los `REGISTRADOS` no se pueden eliminar: si uno está mal, se anota en su observación (`Editar observación`).
+
+**Un archivo TXT completo** (por ejemplo, un TXT de pagos antiguos o del periodo equivocado):
+
+1. ingresar a `Inscripciones > Pagos` y seleccionar `Importaciones TXT`;
+2. en el menú del archivo, seleccionar `Eliminar lote`. La opción solo aparece si todos sus pagos siguen libres;
+3. confirmar en el diálogo, que indica cuántos pagos y qué monto se eliminan.
+
+Se eliminan el archivo y todos sus pagos. Después se puede volver a importar el mismo TXT o el correcto. Si alguno de sus pagos ya se usó en una inscripción, el lote no se elimina; sus pagos libres se pueden eliminar uno por uno.
+
+**Un solo pago:** en `Inscripciones > Pagos`, en el menú del pago `LIBRE`, seleccionar `Eliminar` y confirmar. Sirve para los pagos del TXT y para los registrados a mano.
+
+### 15.6. Resultado esperado
 
 Los pagos quedan en el sistema como `LIBRES`, listos para usarse en el paso 1 del asistente, en el portal o en `Validar pagos`.
 

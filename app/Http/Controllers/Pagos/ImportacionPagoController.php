@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -145,6 +146,39 @@ class ImportacionPagoController extends CatalogoController
         }
 
         return $this->volverCon("{$resultado['asociados']} pago(s) pendiente(s) asociado(s). {$resultado['pendientes']} quedan por revisar.");
+    }
+
+    /**
+     * Elimina un lote importado por error (por ejemplo, un TXT de pagos antiguos) con
+     * todos sus pagos, siempre que ninguno se haya usado en una inscripción. Se libera el
+     * hash del archivo, que es único, para que el mismo TXT se pueda volver a importar.
+     */
+    public function destroy(ImportacionBanco $importacion): RedirectResponse
+    {
+        $resultado = DB::transaction(function () use ($importacion): array {
+            $pagos = $importacion->detalles()->with('inscripcionPago')->lockForUpdate()->get();
+            $usados = $pagos->reject(fn (ImportacionBancoDetalle $pago): bool => $pago->estaLibre())->count();
+
+            if ($usados > 0) {
+                return ['usados' => $usados, 'eliminados' => 0];
+            }
+
+            $pagos->each(fn (ImportacionBancoDetalle $pago): ?bool => $pago->delete());
+
+            $importacion->forceFill(['hash_archivo_iba' => null])->save();
+            $importacion->delete();
+
+            return ['usados' => 0, 'eliminados' => $pagos->count()];
+        });
+
+        if ($resultado['usados'] > 0) {
+            return $this->volverCon(
+                "No se puede eliminar el lote {$importacion->nombre_archivo_iba}: {$resultado['usados']} de sus pagos ya se usaron en inscripciones. Sus pagos libres se pueden eliminar uno por uno en Pagos.",
+                'error',
+            );
+        }
+
+        return $this->volverCon("Lote {$importacion->nombre_archivo_iba} eliminado con sus {$resultado['eliminados']} pago(s).");
     }
 
     /**

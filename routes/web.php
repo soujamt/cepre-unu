@@ -334,6 +334,11 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('permiso:pago_crear')
         ->name('pagos.importaciones.cancelar');
 
+    Route::delete('/inscripciones/pagos/importaciones/{importacion}', [ImportacionPagoController::class, 'destroy'])
+        ->whereNumber('importacion')
+        ->middleware('permiso:pago_eliminar')
+        ->name('pagos.importaciones.destroy');
+
     Route::post('/inscripciones/pagos/importaciones/{importacion}/validar-pendientes', [ImportacionPagoController::class, 'validarPendientes'])
         ->middleware('permiso:pago_crear')
         ->name('pagos.importaciones.validar-pendientes');

@@ -32,7 +32,7 @@ return [
             'version' => '1.8',
             'fecha' => '2026-12-04',
             'titulo' => 'Sedes, filiales y convenios',
-            'resumen' => 'Ahora cada sede o filial tiene sus aulas, sus turnos y su número de registro. Además: convenios con municipalidades, listas de estudiantes en Excel y la modalidad de pago al verificar el carnet.',
+            'resumen' => 'Ahora cada sede o filial tiene sus aulas, sus turnos y su número de registro. Además: convenios con municipalidades, listas de estudiantes en Excel, la modalidad de pago al verificar el carnet y la opción de eliminar pagos subidos por error.',
             'cambios' => [
                 [
                     'titulo' => 'Cada aula pertenece a una sede',
@@ -188,6 +188,26 @@ return [
                         'marcas' => [
                             ['paso' => 1, 'x' => 44.2, 'y' => 22.1],
                             ['paso' => 2, 'x' => 60.4, 'y' => 67.9],
+                        ],
+                    ],
+                ],
+                [
+                    'titulo' => 'Eliminar pagos subidos por error',
+                    'modulo' => 'Pagos',
+                    'descripcion' => 'Ahora puede eliminar un archivo TXT del banco subido por error, con todos sus pagos, si ninguno se usó en una inscripción. También puede eliminar uno por uno los pagos LIBRES, del TXT o registrados a mano. Los pagos REGISTRADOS (ya usados en una inscripción) no se eliminan.',
+                    'pasos' => [
+                        'En Pagos, pulse "Importaciones TXT".',
+                        'Abra el menú del archivo subido por error y elija "Eliminar lote". Se eliminan el archivo y sus pagos; después puede volver a importar el TXT.',
+                        'Para quitar un solo pago LIBRE, en Pagos abra su menú y elija "Eliminar".',
+                    ],
+                    'ruta' => 'pagos.importaciones',
+                    'permiso' => 'pago_eliminar',
+                    'captura' => [
+                        'imagen' => 'novedades/1.8/eliminar-lote.webp',
+                        'descripcion' => 'Menú de un archivo TXT en Importaciones con la opción "Eliminar lote".',
+                        'marcas' => [
+                            ['paso' => 2, 'x' => 92.5, 'y' => 33.5],
+                            ['paso' => 2, 'x' => 77.0, 'y' => 85.7],
                         ],
                     ],
                 ],

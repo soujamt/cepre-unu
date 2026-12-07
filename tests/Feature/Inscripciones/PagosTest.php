@@ -1,7 +1,9 @@
 <?php
 
+use App\Enums\EstadoImportacionBancoDetalle;
 use App\Models\Accion;
 use App\Models\ImportacionBanco;
+use App\Models\ImportacionBancoDetalle;
 use App\Models\Permiso;
 use App\Models\PermisoAccion;
 use App\Models\Rol;
@@ -278,4 +280,69 @@ test('txt imports with duplicate details in the same file are rejected before cr
         ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'warning', 'message' => 'No se puede importar un TXT con observaciones.']);
 
     expect(ImportacionBanco::query()->count())->toBe(0);
+});
+
+/**
+ * Importa el TXT de prueba con un usuario que puede importar y eliminar pagos.
+ */
+function importarLoteDePrueba(Usuario $usuario): ImportacionBanco
+{
+    test()->actingAs($usuario)
+        ->post(route('pagos.importaciones.previsualizar'), ['archivo' => UploadedFile::fake()->createWithContent('REC10768.TXT', crearTxtBancoValido())]);
+    test()->actingAs($usuario)->post(route('pagos.importaciones.confirmar'));
+
+    return ImportacionBanco::query()->firstOrFail();
+}
+
+test('a txt lote whose payments are all free can be deleted and imported again', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosPago($usuario, ['pago_indice', 'pago_crear', 'pago_eliminar']);
+    $importacion = importarLoteDePrueba($usuario);
+    $pagos = $importacion->detalles()->pluck('id_ibd');
+
+    $this->actingAs($usuario)
+        ->delete(route('pagos.importaciones.destroy', $importacion))
+        ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'success', 'message' => 'Lote REC10768.TXT eliminado con sus 2 pago(s).']);
+
+    $this->assertSoftDeleted('tbl_importacion_banco', ['id_iba' => $importacion->id_iba], deletedAtColumn: 'eliminado_en');
+    $pagos->each(fn (int $id) => $this->assertSoftDeleted('tbl_importacion_banco_detalle', ['id_ibd' => $id, 'id_usuario_eliminador' => $usuario->id_usu], deletedAtColumn: 'eliminado_en'));
+
+    $this->actingAs($usuario)
+        ->post(route('pagos.importaciones.previsualizar'), ['archivo' => UploadedFile::fake()->createWithContent('REC10768.TXT', crearTxtBancoValido())])
+        ->assertSessionHas('importacion_banco.previsualizacion.valido', true);
+    $this->actingAs($usuario)
+        ->post(route('pagos.importaciones.confirmar'))
+        ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'success', 'message' => 'Archivo TXT importado correctamente.']);
+
+    expect(ImportacionBanco::query()->count())->toBe(1)
+        ->and(ImportacionBancoDetalle::query()->count())->toBe(2);
+});
+
+test('a txt lote with a payment already used in an inscription cannot be deleted', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosPago($usuario, ['pago_indice', 'pago_crear', 'pago_eliminar']);
+    $importacion = importarLoteDePrueba($usuario);
+    $importacion->detalles()->firstOrFail()->update(['estado_ibd' => EstadoImportacionBancoDetalle::Asociado->value]);
+
+    $this->actingAs($usuario)
+        ->delete(route('pagos.importaciones.destroy', $importacion))
+        ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', [
+            'type' => 'error',
+            'message' => 'No se puede eliminar el lote REC10768.TXT: 1 de sus pagos ya se usaron en inscripciones. Sus pagos libres se pueden eliminar uno por uno en Pagos.',
+        ]);
+
+    expect($importacion->fresh()?->trashed())->toBeFalse()
+        ->and($importacion->detalles()->count())->toBe(2);
+});
+
+test('deleting a txt lote requires the permission to delete payments', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosPago($usuario, ['pago_indice', 'pago_crear']);
+    $importacion = importarLoteDePrueba($usuario);
+
+    $this->actingAs($usuario)
+        ->delete(route('pagos.importaciones.destroy', $importacion))
+        ->assertForbidden();
+
+    expect($importacion->detalles()->count())->toBe(2);
 });
