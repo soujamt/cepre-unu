@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { DoubleCheck, Eye, FileArrowUp, Link, Receipt, Search, Wallet } from '@keyline-icons/react/fill';
+import { Bin, DoubleCheck, Eye, FileArrowUp, Link, Receipt, Search, Wallet } from '@keyline-icons/react/fill';
 import { useEffect, useRef, useState } from 'react';
 import { Aviso } from '@/components/aviso';
 import { CampoArea, CampoTexto } from '@/components/campo';
@@ -15,7 +15,7 @@ import { useConfirmacion } from '@/components/dialogo-confirmacion';
 import { usePermiso } from '@/hooks/use-permiso';
 import { inicio } from '@/routes';
 import { index as pagos, importaciones } from '@/routes/pagos';
-import { asociar, cancelar, confirmar, obligaciones as buscarObligaciones, previsualizar, validarPendientes } from '@/routes/pagos/importaciones';
+import { asociar, cancelar, confirmar, destroy, obligaciones as buscarObligaciones, previsualizar, validarPendientes } from '@/routes/pagos/importaciones';
 import { cn } from '@/lib/utils';
 import type { FiltrosCatalogo, Paginado, Registro } from '@/types';
 
@@ -254,6 +254,23 @@ export default function Importaciones({ importaciones: lista, filtros, detalle, 
         }
     };
 
+    /**
+     * Elimina un lote subido por error con todos sus pagos. Solo se ofrece cuando ninguno
+     * de sus pagos se usó en una inscripción; el servidor lo vuelve a comprobar.
+     */
+    const eliminar = async (importacion: Importacion): Promise<void> => {
+        const aceptado = await confirmarAccion({
+            titulo: 'Eliminar lote',
+            descripcion: `Se eliminarán el archivo "${importacion.archivo}" y sus ${importacion.registros} pago(s) (${soles(importacion.monto)}). Ninguno se usó en una inscripción. Si fue un error, después puede volver a importar el TXT.`,
+            textoConfirmar: 'Eliminar',
+            peligro: true,
+        });
+
+        if (aceptado) {
+            router.delete(destroy.url(importacion.id), { preserveScroll: true });
+        }
+    };
+
     return (
         <div className="space-y-6">
             <TablaDatos
@@ -336,6 +353,13 @@ export default function Importaciones({ importaciones: lista, filtros, detalle, 
                                         icono: DoubleCheck,
                                         alSeleccionar: () => void validar(importacion),
                                         visible: puede('pago_crear') && importacion.pendientes > 0,
+                                    },
+                                    {
+                                        etiqueta: 'Eliminar lote',
+                                        icono: Bin,
+                                        alSeleccionar: () => void eliminar(importacion),
+                                        peligro: true,
+                                        visible: puede('pago_eliminar') && importacion.pendientes === importacion.registros,
                                     },
                                 ]}
                             />

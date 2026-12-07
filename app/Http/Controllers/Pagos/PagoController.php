@@ -51,6 +51,7 @@ class PagoController extends CatalogoController
                     ],
                     'observacion' => $pago->observacion_ibd,
                     'editable' => $pago->esEditableAMano(),
+                    'eliminable' => $pago->estaLibre(),
                     'formulario' => [
                         'fecha' => $pago->fecha_pago_ibd?->format('Y-m-d') ?? '',
                         'dni' => (string) $pago->numero_documento_ibd,
@@ -101,7 +102,7 @@ class PagoController extends CatalogoController
     {
         return $this->eliminarSiNoSeUsa(
             $pago,
-            $pago->esEditableAMano() ? null : 'Solo se pueden eliminar pagos registrados a mano que sigan libres.',
+            $pago->estaLibre() ? null : 'Solo se pueden eliminar pagos libres: este pago ya se usó en una inscripción.',
             'Pago eliminado correctamente.',
         );
     }

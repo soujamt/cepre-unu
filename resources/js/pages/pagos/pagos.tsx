@@ -40,8 +40,10 @@ interface Pago {
     estado: string;
     inscripcion: { id: string; codigo: string; sede: string | null } | null;
     observacion: string | null;
-    /** Pago a mano que sigue libre: se puede corregir o eliminar. */
+    /** Pago a mano que sigue libre: se puede corregir. */
     editable: boolean;
+    /** Pago libre (del TXT o a mano), aún sin inscripción: se puede eliminar. */
+    eliminable: boolean;
     formulario: FormularioPago;
 }
 
@@ -201,7 +203,7 @@ export default function Pagos({ pagos, filtros, resumen, estados, ubicaciones, h
                                         icono: Bin,
                                         alSeleccionar: () => void control.eliminar(pago),
                                         peligro: true,
-                                        visible: puede('pago_eliminar') && pago.editable,
+                                        visible: puede('pago_eliminar') && pago.eliminable,
                                     },
                                 ]}
                             />

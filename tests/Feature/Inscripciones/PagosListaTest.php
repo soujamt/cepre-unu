@@ -168,13 +168,32 @@ test('a registered payment only allows editing its observation', function () {
 
     $this->actingAs($usuario)
         ->delete(route('pagos.destroy', $pago))
-        ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'error', 'message' => 'Solo se pueden eliminar pagos registrados a mano que sigan libres.']);
+        ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'error', 'message' => 'Solo se pueden eliminar pagos libres: este pago ya se usó en una inscripción.']);
 
     $pago->refresh();
 
     expect((float) $pago->monto_ibd)->toBe(275.0)
         ->and($pago->observacion_ibd)->toBe('SOLICITÓ DEVOLUCIÓN')
         ->and($pago->trashed())->toBeFalse();
+});
+
+test('a free payment from the bank txt can be deleted but not edited', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosPagosLista($usuario, ['pago_indice', 'pago_editar', 'pago_eliminar']);
+    $pago = crearPagoManualPrueba(['origen_ibd' => 'TXT', 'referencia_ibd' => null, 'nombre_depositante_ibd' => 'LUCY BETTY FALCON ROJAS']);
+
+    $this->actingAs($usuario)
+        ->get(route('pagos.index'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('pagos.data.0.id', $pago->id_ibd)
+            ->where('pagos.data.0.editable', false)
+            ->where('pagos.data.0.eliminable', true));
+
+    $this->actingAs($usuario)
+        ->delete(route('pagos.destroy', $pago))
+        ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'success', 'message' => 'Pago eliminado correctamente.']);
+
+    $this->assertSoftDeleted('tbl_importacion_banco_detalle', ['id_ibd' => $pago->id_ibd], deletedAtColumn: 'eliminado_en');
 });
 
 test('authorized users can export the payments', function () {
