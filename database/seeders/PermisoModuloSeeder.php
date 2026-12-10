@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Support\PermisosDelSistema;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -56,118 +57,12 @@ class PermisoModuloSeeder extends Seeder
     }
 
     /**
-     * Permisos del sistema: el código da los accesos con estas claves (pago_indice…).
+     * Permisos del sistema (ver PermisosDelSistema).
      *
      * @return list<array{clave_permiso:string,nombre_permiso:string,acciones:list<string>}>
      */
     public static function modulos(): array
     {
-        return [
-            [
-                'clave_permiso' => 'usuario',
-                'nombre_permiso' => 'USUARIOS',
-                'acciones' => ['indice', 'crear', 'editar', 'estado', 'eliminar'],
-            ],
-            [
-                'clave_permiso' => 'rol',
-                'nombre_permiso' => 'ROLES',
-                'acciones' => ['indice', 'crear', 'editar', 'estado', 'permisos', 'eliminar'],
-            ],
-            [
-                'clave_permiso' => 'permiso',
-                'nombre_permiso' => 'PERMISOS',
-                'acciones' => ['indice', 'crear', 'editar', 'estado', 'eliminar'],
-            ],
-            [
-                'clave_permiso' => 'aula',
-                'nombre_permiso' => 'AULAS',
-                'acciones' => ['indice', 'crear', 'editar', 'estado', 'eliminar'],
-            ],
-            [
-                'clave_permiso' => 'colegio',
-                'nombre_permiso' => 'COLEGIOS',
-                'acciones' => ['indice', 'crear', 'editar', 'estado', 'eliminar'],
-            ],
-            [
-                'clave_permiso' => 'carrera',
-                'nombre_permiso' => 'CARRERAS',
-                'acciones' => ['indice', 'crear', 'editar', 'estado', 'eliminar'],
-            ],
-            [
-                'clave_permiso' => 'sede',
-                'nombre_permiso' => 'SEDES',
-                'acciones' => ['indice', 'crear', 'editar', 'estado', 'eliminar'],
-            ],
-            [
-                'clave_permiso' => 'modalidad',
-                'nombre_permiso' => 'MODALIDADES',
-                'acciones' => ['indice', 'crear', 'editar', 'estado', 'eliminar'],
-            ],
-            [
-                'clave_permiso' => 'turno',
-                'nombre_permiso' => 'TURNOS',
-                'acciones' => ['indice', 'crear', 'editar', 'estado', 'eliminar'],
-            ],
-            [
-                'clave_permiso' => 'concepto_pago',
-                'nombre_permiso' => 'CONCEPTOS DE PAGO',
-                'acciones' => ['indice', 'crear', 'editar', 'estado', 'eliminar'],
-            ],
-            [
-                'clave_permiso' => 'proceso',
-                'nombre_permiso' => 'PROCESOS',
-                'acciones' => ['indice', 'crear', 'editar', 'estado', 'eliminar'],
-            ],
-            [
-                'clave_permiso' => 'oferta',
-                'nombre_permiso' => 'OFERTA DEL PROCESO',
-                'acciones' => ['indice', 'crear', 'editar', 'estado', 'eliminar'],
-            ],
-            [
-                'clave_permiso' => 'aula_proceso',
-                'nombre_permiso' => 'AULAS POR PROCESO',
-                'acciones' => ['indice', 'crear', 'editar', 'estado', 'eliminar'],
-            ],
-            [
-                'clave_permiso' => 'regla_pago',
-                'nombre_permiso' => 'REGLAS DE PAGO',
-                'acciones' => ['indice', 'crear', 'editar', 'estado', 'eliminar'],
-            ],
-            [
-                'clave_permiso' => 'convenio',
-                'nombre_permiso' => 'CONVENIOS',
-                'acciones' => ['indice', 'crear', 'editar', 'estado', 'eliminar'],
-            ],
-            [
-                'clave_permiso' => 'foto',
-                'nombre_permiso' => 'FOTOS',
-                'acciones' => ['indice', 'crear', 'eliminar', 'exportar_excel'],
-            ],
-            [
-                'clave_permiso' => 'parametro',
-                'nombre_permiso' => 'CONFIGURACIÓN DEL CARNET',
-                'acciones' => ['indice', 'editar'],
-            ],
-            [
-                'clave_permiso' => 'codigo_admision',
-                'nombre_permiso' => 'CÓDIGOS DE ADMISIÓN',
-                'acciones' => ['indice', 'editar'],
-            ],
-            [
-                'clave_permiso' => 'pago',
-                'nombre_permiso' => 'PAGOS',
-                'acciones' => ['indice', 'crear', 'editar', 'estado', 'eliminar', 'exportar_excel'],
-            ],
-            [
-                'clave_permiso' => 'inscripcion',
-                'nombre_permiso' => 'INSCRIPCIONES',
-                'acciones' => ['indice', 'crear', 'editar', 'estado', 'eliminar', 'exportar_excel'],
-            ],
-            [
-                'clave_permiso' => 'reporte_inscripcion',
-                'nombre_permiso' => 'REPORTES DE INSCRIPCIONES',
-                'acciones' => ['indice', 'exportar_excel'],
-            ],
-        ];
+        return PermisosDelSistema::modulos();
     }
 }

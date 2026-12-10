@@ -401,13 +401,15 @@ interface PropsCampoOpciones {
     requerido?: boolean;
     /** Columnas de la lista en pantallas medianas. */
     columnas?: 1 | 2;
+    /** Opciones que no se pueden desmarcar (por ejemplo, las acciones de un permiso del sistema). */
+    bloqueadas?: string[];
     className?: string;
 }
 
 /**
  * Lista de casillas para elegir varias opciones (roles de un usuario, acciones de un permiso).
  */
-export function CampoOpciones({ etiqueta, opciones, seleccionadas, alCambiar, error, ayuda, requerido, columnas = 1, className }: PropsCampoOpciones) {
+export function CampoOpciones({ etiqueta, opciones, seleccionadas, alCambiar, error, ayuda, requerido, columnas = 1, bloqueadas = [], className }: PropsCampoOpciones) {
     const idCampo = useId();
     const alternar = (valor: string, marcado: boolean): void => {
         alCambiar(marcado ? [...seleccionadas, valor] : seleccionadas.filter((actual) => actual !== valor));
@@ -435,20 +437,23 @@ export function CampoOpciones({ etiqueta, opciones, seleccionadas, alCambiar, er
                 {opciones.map((opcion) => {
                     const id = `${idCampo}-${opcion.valor}`;
                     const marcado = seleccionadas.includes(opcion.valor);
+                    const bloqueada = bloqueadas.includes(opcion.valor);
+                    const detalle = opcion.detalle ?? (bloqueada ? 'Del sistema' : undefined);
 
                     return (
                         <label
                             key={opcion.valor}
                             htmlFor={id}
                             className={cn(
-                                'flex cursor-pointer items-center gap-3 bg-white px-3.5 py-2.5 text-sm transition-colors hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-white/[0.03]',
+                                'flex items-center gap-3 bg-white px-3.5 py-2.5 text-sm transition-colors dark:bg-zinc-900',
+                                bloqueada ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-zinc-50 dark:hover:bg-white/[0.03]',
                                 marcado && 'bg-index-50/40 dark:bg-index-500/[0.06]',
                             )}
                         >
-                            <Checkbox id={id} checked={marcado} onCheckedChange={(valor) => alternar(opcion.valor, valor === true)} />
+                            <Checkbox id={id} checked={marcado} disabled={bloqueada} onCheckedChange={(valor) => alternar(opcion.valor, valor === true)} />
                             <span className="min-w-0 flex-1">
                                 <span className="block truncate text-zinc-800 dark:text-zinc-100">{opcion.nombre}</span>
-                                {opcion.detalle && <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">{opcion.detalle}</span>}
+                                {detalle && <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">{detalle}</span>}
                             </span>
                         </label>
                     );

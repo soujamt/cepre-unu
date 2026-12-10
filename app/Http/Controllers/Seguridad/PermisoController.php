@@ -8,6 +8,7 @@ use App\Http\Requests\Seguridad\PermisoRequest;
 use App\Models\Accion;
 use App\Models\Permiso;
 use App\Models\PermisoAccion;
+use App\Support\PermisosDelSistema;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,8 @@ class PermisoController extends CatalogoController
             'permisoAcciones' => fn ($query) => $query->where('estado_peracc', EstadoCatalogo::Habilitado->value)->with('accion')->orderBy('id_accion'),
         ]);
 
+        $idsDeAcciones = Accion::query()->habilitadas()->pluck('id_acc', 'clave_accion');
+
         $permisos = $this->aplicarFiltros($consulta, $filtros, ['clave_permiso', 'nombre_permiso'], 'estado_permiso')
             ->orderByDesc('id_permiso')
             ->paginate(self::POR_PAGINA)
@@ -36,6 +39,12 @@ class PermisoController extends CatalogoController
                     'id' => $permisoAccion->id_accion,
                     'nombre' => $permisoAccion->accion?->nombre_accion ?? $permisoAccion->clave_peracc,
                 ])->values()->all(),
+                'delSistema' => $permiso->esDelSistema(),
+                'accionesDelSistema' => collect(PermisosDelSistema::accionesDe($permiso->clave_permiso) ?? [])
+                    ->map(fn (string $clave): ?string => isset($idsDeAcciones[$clave]) ? (string) $idsDeAcciones[$clave] : null)
+                    ->filter()
+                    ->values()
+                    ->all(),
                 'estado' => $permiso->estado_permiso->value,
                 'registro' => $this->registro($permiso->creado_en),
             ]);
@@ -77,14 +86,26 @@ class PermisoController extends CatalogoController
         return $this->volverCon('Permiso actualizado correctamente.');
     }
 
+    /**
+     * Un permiso del sistema se puede volver a habilitar, pero no deshabilitar: dejaría a
+     * todos los roles sin el módulo.
+     */
     public function estado(Permiso $permiso): RedirectResponse
     {
+        if ($permiso->esDelSistema() && $permiso->estado_permiso === EstadoCatalogo::Habilitado) {
+            return $this->volverCon("{$permiso->nombre_permiso} es un permiso del sistema y no se puede deshabilitar. Para que un rol no entre al módulo, desmarque sus acciones en Permisos del rol.", 'error');
+        }
+
         return $this->alternarEstado($permiso, 'estado_permiso', 'Estado del permiso actualizado.');
     }
 
     public function destroy(Permiso $permiso): RedirectResponse
     {
-        return $this->eliminarSiNoSeUsa($permiso, null, 'Permiso eliminado correctamente.');
+        return $this->eliminarSiNoSeUsa(
+            $permiso,
+            $permiso->esDelSistema() ? "{$permiso->nombre_permiso} es un permiso del sistema y no se puede eliminar." : null,
+            'Permiso eliminado correctamente.',
+        );
     }
 
     /**

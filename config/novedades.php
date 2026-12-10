@@ -32,7 +32,7 @@ return [
             'version' => '1.8.1',
             'fecha' => '2026-12-10',
             'titulo' => 'DNI de los pagos y permisos',
-            'resumen' => 'Ahora se puede corregir el DNI de un pago del banco cuando el alumno pagó con un DNI equivocado o con el de un familiar. Además, editar un permiso en Seguridad ya no quita el acceso a los roles que lo tienen.',
+            'resumen' => 'Ahora se puede corregir el DNI de un pago del banco cuando el alumno pagó con un DNI equivocado o con el de un familiar. Además, los permisos del sistema quedan protegidos: editarlos ya no quita el acceso a los roles que los tienen.',
             'cambios' => [
                 [
                     'titulo' => 'Corregir el DNI de un pago del banco',
@@ -57,12 +57,13 @@ return [
                     ],
                 ],
                 [
-                    'titulo' => 'Los permisos ya no se pierden al editarlos',
+                    'titulo' => 'Los permisos del sistema están protegidos',
                     'modulo' => 'Seguridad',
-                    'descripcion' => 'Antes, al editar un permiso en Seguridad › Permisos, su clave cambiaba con el nombre y los roles que lo tenían dejaban de ver el módulo: por eso los usuarios con el permiso PAGOS no veían Pagos. Ahora la clave no cambia al editar, y la actualización reparó los permisos afectados. Los roles conservan las acciones que ya tenían marcadas.',
+                    'descripcion' => 'Antes, al editar un permiso en Seguridad › Permisos, su clave cambiaba con el nombre y los roles que lo tenían dejaban de ver el módulo: por eso los usuarios con el permiso PAGOS no veían Pagos. Ahora la clave no cambia al editar, y la actualización reparó los permisos afectados. Los roles conservan las acciones que ya tenían marcadas. Además, los permisos que usa el sistema llevan la marca "Del sistema": no se pueden deshabilitar ni eliminar, y no se les pueden quitar sus acciones.',
                     'pasos' => [
                         'En Seguridad › Roles, abra "Permisos del rol" del rol del usuario y revise que PAGOS tenga marcadas sus acciones.',
                         'El usuario solo tiene que recargar la página: Pagos ya aparece en su menú.',
+                        'Para que un rol no entre a un módulo, desmarque sus acciones en "Permisos del rol". Ya no hace falta deshabilitar el permiso.',
                     ],
                     'ruta' => 'roles.index',
                     'permiso' => 'rol_indice',

@@ -11,7 +11,7 @@
 
 > **Cambios en la versión 1.3:** se renovó la interfaz. Las pantallas cambian sin recargar la página, los formularios se abren en un panel lateral a la derecha, las acciones delicadas (eliminar, anular, cambiar de estado) piden confirmación en un diálogo y los mensajes aparecen abajo a la derecha. El menú lateral agrupa los módulos en secciones que se pueden plegar, y el tema claro u oscuro se elige con el botón de la barra superior. Los módulos, permisos y procedimientos no cambian.
 
-> **Cambios en la versión 1.8.1:** se puede corregir el DNI de un pago del TXT que sigue libre, cuando el alumno pagó con un DNI equivocado o con el de un familiar, sin cambiar los demás datos del banco (ver 15.6); y editar un permiso en `Seguridad > Permisos` ya no le cambia la clave, que es con la que el sistema da los accesos (ver 11.3.2).
+> **Cambios en la versión 1.8.1:** se puede corregir el DNI de un pago del TXT que sigue libre, cuando el alumno pagó con un DNI equivocado o con el de un familiar, sin cambiar los demás datos del banco (ver 15.6); editar un permiso en `Seguridad > Permisos` ya no le cambia la clave, que es con la que el sistema da los accesos; y los permisos del sistema ya no se pueden deshabilitar, eliminar ni perder sus acciones (ver 11.3.2).
 
 > **Cambios en la versión 1.8:** cada aula pertenece a una sede o filial (las que ya existían pasaron a la sede central) y cada sede ofrece solo los turnos donde tiene aulas en el proceso; el aula se asigna entre las de la sede del alumno; el N° de registro lleva el número de la sede y un correlativo propio de cada sede (las inscripciones ya registradas conservan su número); la página de verificación del carnet muestra la modalidad de pago y el monto pagado; la lista de estudiantes de un aula o de un turno se descarga en Excel; se registran los convenios con municipalidades (ver 13.7), cuyos alumnos se inscriben con la opción `Por convenio` del paso 1, sin pago y solo en la modalidad ordinario; `Reportes de inscripciones` descarga la `Lista de estudiantes` en Excel; un archivo TXT del banco subido por error se elimina con todos sus pagos si ninguno se usó en una inscripción, y los pagos libres se eliminan uno por uno (ver 15.5); y el aviso de novedades muestra los cambios de uno en uno, con capturas numeradas (ver 9.4).
 
@@ -345,6 +345,15 @@ Consultar y controlar los accesos por módulo y tipo de acción.
 4. verificar las acciones de cada permiso y que esté habilitado.
 
 Los permisos de cada módulo se crean junto con el sistema; normalmente no hace falta crear permisos nuevos. Al editar un permiso se pueden cambiar su nombre y sus acciones, pero no su clave (la que aparece debajo del nombre, como `pago`): el sistema da los accesos con ella.
+
+Los permisos que usa el sistema llevan la marca `Del sistema`. Para que ningún módulo quede sin acceso:
+
+- no se pueden deshabilitar ni eliminar; si uno quedó deshabilitado, se puede volver a habilitar;
+- al editarlos, sus acciones aparecen marcadas y bloqueadas, con la nota `Del sistema`. Se les pueden agregar otras acciones, pero no quitar las suyas.
+
+Para que un rol no entre a un módulo, se desmarcan las acciones de ese permiso en `Permisos del rol` (ver 11.2). No hace falta tocar el permiso.
+
+Si un usuario no ve un módulo aunque su rol tenga el permiso, el responsable técnico puede revisar los permisos con el comando `php artisan cepre:revisar-permisos` (ver el manual de instalación, 6.16.15).
 
 #### 11.3.3. Resultado esperado
 
