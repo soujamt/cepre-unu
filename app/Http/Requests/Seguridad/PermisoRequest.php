@@ -26,7 +26,7 @@ class PermisoRequest extends CatalogoRequest
     }
 
     /**
-     * El nombre no puede generar la misma clave que otro permiso.
+     * El nombre no puede repetir el de otro permiso ni generar la misma clave.
      *
      * @return array<string, list<mixed>>
      */
@@ -43,7 +43,9 @@ class PermisoRequest extends CatalogoRequest
                 function (string $attribute, mixed $value, Closure $fail) use ($permiso): void {
                     $existe = Permiso::query()
                         ->withTrashed()
-                        ->where('clave_permiso', self::claveDesdeNombre((string) $value))
+                        ->where(fn ($query) => $query
+                            ->where('clave_permiso', self::claveDesdeNombre((string) $value))
+                            ->orWhere('nombre_permiso', (string) $value))
                         ->when($permiso, fn ($query) => $query->whereKeyNot($permiso->id_permiso))
                         ->exists();
 

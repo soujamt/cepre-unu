@@ -10,7 +10,7 @@ import type { FiltrosCatalogo, Opcion, Paginado, Registro } from '@/types';
 interface Permiso {
     id: number;
     nombre: string;
-    /** Clave generada a partir del nombre, base de las claves de sus acciones (usuario_crear…). */
+    /** Clave generada del nombre al crear el permiso; no cambia después. Base de las claves de sus acciones (usuario_crear…). */
     clave: string;
     acciones: { id: number; nombre: string }[];
     estado: string;
@@ -78,7 +78,7 @@ export default function Permisos({ permisos, filtros, acciones }: PropsPermisos)
                         value={formulario.data.nombre}
                         onChange={(evento) => formulario.setData('nombre', evento.target.value)}
                         error={formulario.errors.nombre}
-                        ayuda="La clave se genera del nombre: «Reglas de pago» → reglas_de_pago."
+                        ayuda={control.editando ? 'La clave no cambia: el sistema da los accesos con ella.' : 'La clave se genera del nombre: «Reglas de pago» → reglas_de_pago.'}
                         requerido
                     />
                     <CampoOpciones

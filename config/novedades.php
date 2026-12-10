@@ -29,6 +29,25 @@
 return [
     'versiones' => [
         [
+            'version' => '1.8.1',
+            'fecha' => '2026-12-10',
+            'titulo' => 'Corrección de permisos',
+            'resumen' => 'Editar un permiso en Seguridad ya no quita el acceso a los roles que lo tienen. La actualización reparó los permisos afectados, como Pagos.',
+            'cambios' => [
+                [
+                    'titulo' => 'Los permisos ya no se pierden al editarlos',
+                    'modulo' => 'Seguridad',
+                    'descripcion' => 'Antes, al editar un permiso en Seguridad › Permisos, su clave cambiaba con el nombre y los roles que lo tenían dejaban de ver el módulo: por eso los usuarios con el permiso PAGOS no veían Pagos. Ahora la clave no cambia al editar, y la actualización reparó los permisos afectados. Los roles conservan las acciones que ya tenían marcadas.',
+                    'pasos' => [
+                        'En Seguridad › Roles, abra "Permisos del rol" del rol del usuario y revise que PAGOS tenga marcadas sus acciones.',
+                        'El usuario solo tiene que recargar la página: Pagos ya aparece en su menú.',
+                    ],
+                    'ruta' => 'roles.index',
+                    'permiso' => 'rol_indice',
+                ],
+            ],
+        ],
+        [
             'version' => '1.8',
             'fecha' => '2026-12-04',
             'titulo' => 'Sedes, filiales y convenios',

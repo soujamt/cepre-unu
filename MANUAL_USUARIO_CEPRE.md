@@ -342,7 +342,7 @@ Consultar y controlar los accesos por módulo y tipo de acción.
 3. utilizar el buscador para ubicar permisos específicos;
 4. verificar las acciones de cada permiso y que esté habilitado.
 
-Los permisos de cada módulo se crean junto con el sistema; normalmente no hace falta crear permisos nuevos.
+Los permisos de cada módulo se crean junto con el sistema; normalmente no hace falta crear permisos nuevos. Al editar un permiso se pueden cambiar su nombre y sus acciones, pero no su clave (la que aparece debajo del nombre, como `pago`): el sistema da los accesos con ella.
 
 #### 11.3.3. Resultado esperado
 

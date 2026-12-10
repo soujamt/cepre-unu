@@ -12,7 +12,7 @@ class PermisoModuloSeeder extends Seeder
         $acciones = DB::table('tbl_accion')
             ->pluck('id_acc', 'clave_accion');
 
-        foreach ($this->modulos() as $modulo) {
+        foreach (self::modulos() as $modulo) {
             DB::table('tbl_permiso')->updateOrInsert(
                 ['clave_permiso' => $modulo['clave_permiso']],
                 [
@@ -27,7 +27,7 @@ class PermisoModuloSeeder extends Seeder
         $permisos = DB::table('tbl_permiso')
             ->pluck('id_permiso', 'clave_permiso');
 
-        foreach ($this->modulos() as $modulo) {
+        foreach (self::modulos() as $modulo) {
             $permisoId = $permisos[$modulo['clave_permiso']] ?? null;
 
             if (! is_numeric($permisoId)) {
@@ -56,9 +56,11 @@ class PermisoModuloSeeder extends Seeder
     }
 
     /**
+     * Permisos del sistema: el código da los accesos con estas claves (pago_indice…).
+     *
      * @return list<array{clave_permiso:string,nombre_permiso:string,acciones:list<string>}>
      */
-    private function modulos(): array
+    public static function modulos(): array
     {
         return [
             [

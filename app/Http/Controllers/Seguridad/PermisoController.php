@@ -62,13 +62,14 @@ class PermisoController extends CatalogoController
         return $this->volverCon('Permiso registrado correctamente.');
     }
 
+    /**
+     * Cambia el nombre y las acciones, pero no la clave: el sistema da los accesos por la
+     * clave (pago_indice, inscripcion_crear…), así que cambiarla dejaría sin acceso a los roles.
+     */
     public function update(PermisoRequest $request, Permiso $permiso): RedirectResponse
     {
         DB::transaction(function () use ($request, $permiso): void {
-            $permiso->update([
-                'clave_permiso' => PermisoRequest::claveDesdeNombre($request->validated('nombre')),
-                'nombre_permiso' => $request->validated('nombre'),
-            ]);
+            $permiso->update(['nombre_permiso' => $request->validated('nombre')]);
 
             $this->sincronizarAcciones($permiso->refresh(), $this->accionesSeleccionadas($request));
         });
