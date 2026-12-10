@@ -335,6 +335,23 @@ test('a txt lote with a payment already used in an inscription cannot be deleted
         ->and($importacion->detalles()->count())->toBe(2);
 });
 
+test('a payment whose dni was corrected is still recognized when another txt brings it again', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosPago($usuario, ['pago_indice', 'pago_crear', 'pago_editar']);
+    importarLoteDePrueba($usuario);
+    $pago = ImportacionBancoDetalle::query()->where('numero_documento_ibd', '47467212')->firstOrFail();
+
+    $this->actingAs($usuario)
+        ->put(route('pagos.dni', $pago), ['dni' => '71234567', 'observacion' => 'pagó con el dni de su madre'])
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($usuario)
+        ->post(route('pagos.importaciones.previsualizar'), ['archivo' => UploadedFile::fake()->createWithContent('REC10769.TXT', crearTxtBancoConDetalleExistente())])
+        ->assertSessionHas('importacion_banco.previsualizacion.valido', false);
+
+    expect(ImportacionBancoDetalle::query()->count())->toBe(2);
+});
+
 test('deleting a txt lote requires the permission to delete payments', function () {
     $usuario = Usuario::factory()->create();
     otorgarPermisosPago($usuario, ['pago_indice', 'pago_crear']);

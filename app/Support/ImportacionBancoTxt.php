@@ -158,12 +158,19 @@ class ImportacionBancoTxt
     }
 
     /**
+     * Un pago ya importado se reconoce por su DNI, operación, fecha y monto. Si después se
+     * le corrigió el DNI, se compara con el DNI con que llegó del banco.
+     *
      * @param  array<string, mixed>  $detalle
      */
     private function yaImportado(array $detalle): bool
     {
+        $documento = $detalle['numero_documento_normalizado'] ?? $detalle['numero_documento'];
+
         return ImportacionBancoDetalle::query()
-            ->where('numero_documento_ibd', $detalle['numero_documento_normalizado'] ?? $detalle['numero_documento'])
+            ->where(fn ($query) => $query
+                ->where('numero_documento_ibd', $documento)
+                ->orWhere('numero_documento_banco_ibd', $documento))
             ->where('numero_operacion_ibd', $detalle['numero_operacion_normalizado'] ?? $detalle['numero_operacion'])
             ->whereDate('fecha_pago_ibd', (string) $detalle['fecha_pago'])
             ->where('monto_ibd', (float) $detalle['monto'])

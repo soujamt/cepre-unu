@@ -733,11 +733,15 @@ La versión 1.8 da a cada sede o filial sus aulas, sus turnos y su número de re
 - La lista de estudiantes por aula y por turno se descarga en Excel (antes en PDF).
 - Al leer el QR del carnet, la verificación muestra la modalidad de pago y el monto pagado.
 
-### 6.16.15. Actualizar a la versión 1.8.1: corrección de permisos (diciembre 2026)
+### 6.16.15. Actualizar a la versión 1.8.1: DNI de los pagos y permisos (diciembre 2026)
+
+La 1.8.1 permite corregir el DNI de un pago del TXT cuando el alumno pagó con un DNI equivocado o con el de un familiar (ver el manual de usuario, 15.6), y corrige un error de los permisos.
 
 En las versiones anteriores, editar un permiso en `Seguridad › Permisos` le cambiaba la clave según el nombre: `PAGOS` pasaba de `pago` a `pagos`. El sistema da los accesos por la clave, así que los roles con ese permiso dejaban de ver el módulo. Solo el ADMINISTRADOR lo seguía viendo, porque tiene acceso total. La 1.8.1 ya no cambia la clave al editar y repara los permisos afectados.
 
-1. Actualizar como en 6.16.14, pasos 1 a 4: `git stash`, `git pull origin main`, `git stash pop`, `actualizar-sistema.bat` e `iniciar-red-local.bat`. La actualización aplica una migración que devuelve su clave a los permisos del sistema que la perdieron. Corrige las mismas filas, así que los roles conservan las acciones que ya tenían marcadas.
+1. Actualizar como en 6.16.14, pasos 1 a 4: `git stash`, `git pull origin main`, `git stash pop`, `actualizar-sistema.bat` e `iniciar-red-local.bat`. La actualización aplica dos migraciones:
+   - `tbl_importacion_banco_detalle` recibe `numero_documento_banco_ibd`, donde se guarda el DNI con que llegó el pago del banco cuando se corrige;
+   - los permisos del sistema que perdieron su clave la recuperan. Se corrigen las mismas filas, así que los roles conservan las acciones que ya tenían marcadas.
 2. El menú lateral debe decir `v1.8.1`.
 3. En `Seguridad › Permisos`, debajo del nombre de cada permiso, la clave debe ser la original: `pago`, `inscripcion`, `reporte_inscripcion`, etc., y no `pagos` o `inscripciones`.
 4. Entrar con el usuario afectado: ya debe ver `Pagos` en el menú.

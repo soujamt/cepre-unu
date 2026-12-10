@@ -31,9 +31,31 @@ return [
         [
             'version' => '1.8.1',
             'fecha' => '2026-12-10',
-            'titulo' => 'Corrección de permisos',
-            'resumen' => 'Editar un permiso en Seguridad ya no quita el acceso a los roles que lo tienen. La actualización reparó los permisos afectados, como Pagos.',
+            'titulo' => 'DNI de los pagos y permisos',
+            'resumen' => 'Ahora se puede corregir el DNI de un pago del banco cuando el alumno pagó con un DNI equivocado o con el de un familiar. Además, editar un permiso en Seguridad ya no quita el acceso a los roles que lo tienen.',
             'cambios' => [
+                [
+                    'titulo' => 'Corregir el DNI de un pago del banco',
+                    'modulo' => 'Pagos',
+                    'descripcion' => 'Ahora, si el alumno pagó con un DNI equivocado o con el de un familiar, puede corregir el DNI del pago para que el sistema lo encuentre con el DNI del postulante. Solo cambia el DNI: la fecha, la operación y el importe del banco quedan igual, y el DNI del banco se sigue mostrando debajo. Solo se corrigen los pagos del TXT que siguen LIBRES.',
+                    'pasos' => [
+                        'En Pagos, busque el pago por el DNI con que se pagó o por el número de operación.',
+                        'Abra el menú del pago y elija "Corregir DNI".',
+                        'Escriba el DNI correcto del postulante y el motivo, y pulse "Corregir DNI". El motivo queda en la observación del pago.',
+                        'El pago ya aparece con el DNI del postulante: inscríbalo como siempre.',
+                    ],
+                    'ruta' => 'pagos.index',
+                    'permiso' => 'pago_editar',
+                    'captura' => [
+                        'imagen' => 'novedades/1.8.1/corregir-dni.webp',
+                        'descripcion' => 'Ventana "Corregir DNI" de un pago hecho con el DNI de la madre.',
+                        'marcas' => [
+                            ['paso' => 3, 'x' => 4.9, 'y' => 50.9],
+                            ['paso' => 3, 'x' => 4.9, 'y' => 67.9],
+                            ['paso' => 3, 'x' => 67.9, 'y' => 91.4],
+                        ],
+                    ],
+                ],
                 [
                     'titulo' => 'Los permisos ya no se pierden al editarlos',
                     'modulo' => 'Seguridad',

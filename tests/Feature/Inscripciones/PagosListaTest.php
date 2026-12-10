@@ -8,6 +8,7 @@ use App\Models\Permiso;
 use App\Models\PermisoAccion;
 use App\Models\Rol;
 use App\Models\Usuario;
+use App\Support\InscripcionPagoManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -194,6 +195,92 @@ test('a free payment from the bank txt can be deleted but not edited', function 
         ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'success', 'message' => 'Pago eliminado correctamente.']);
 
     $this->assertSoftDeleted('tbl_importacion_banco_detalle', ['id_ibd' => $pago->id_ibd], deletedAtColumn: 'eliminado_en');
+});
+
+test('a free payment from the bank txt can get its dni corrected without changing the bank data', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosPagosLista($usuario, ['pago_indice', 'pago_editar']);
+    $pago = crearPagoManualPrueba(['origen_ibd' => 'TXT', 'numero_documento_ibd' => '40123456', 'referencia_ibd' => null, 'nombre_depositante_ibd' => 'ROSA FALCON ROJAS']);
+
+    $this->actingAs($usuario)
+        ->put(route('pagos.dni', $pago), ['dni' => '71234567', 'observacion' => 'pagó con el dni de su madre'])
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'success', 'message' => 'DNI del pago corregido a 71234567.']);
+
+    expect($pago->refresh())
+        ->numero_documento_ibd->toBe('71234567')
+        ->numero_documento_banco_ibd->toBe('40123456')
+        ->observacion_ibd->toBe('PAGÓ CON EL DNI DE SU MADRE')
+        ->numero_operacion_ibd->toBe('54123')
+        ->nombre_depositante_ibd->toBe('ROSA FALCON ROJAS')
+        ->and((float) $pago->monto_ibd)->toBe(275.0)
+        ->and(app(InscripcionPagoManager::class)->buscarDetallesDisponibles('71234567')->pluck('id_ibd')->all())->toBe([$pago->id_ibd]);
+
+    $this->actingAs($usuario)
+        ->get(route('pagos.index', ['buscar' => '40123456']))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('pagos.data', 1)
+            ->where('pagos.data.0.dni', '71234567')
+            ->where('pagos.data.0.dniBanco', '40123456')
+            ->where('pagos.data.0.dniCorregible', true));
+});
+
+test('correcting the dni back to the one from the bank removes the correction', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosPagosLista($usuario, ['pago_editar']);
+    $pago = crearPagoManualPrueba(['origen_ibd' => 'TXT', 'numero_documento_ibd' => '71234567', 'numero_documento_banco_ibd' => '40123456']);
+
+    $this->actingAs($usuario)
+        ->put(route('pagos.dni', $pago), ['dni' => '40123456', 'observacion' => 'el dni del banco era el correcto'])
+        ->assertSessionHasNoErrors();
+
+    expect($pago->refresh())
+        ->numero_documento_ibd->toBe('40123456')
+        ->numero_documento_banco_ibd->toBeNull();
+});
+
+test('only a free payment from the bank txt can get its dni corrected', function (array $atributos) {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosPagosLista($usuario, ['pago_editar']);
+    $pago = crearPagoManualPrueba($atributos);
+
+    $this->actingAs($usuario)
+        ->put(route('pagos.dni', $pago), ['dni' => '71234567', 'observacion' => 'pagó con el dni de su madre'])
+        ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'error', 'message' => 'Solo se corrige el DNI de los pagos del banco que siguen libres.']);
+
+    expect($pago->refresh()->numero_documento_ibd)->toBe('47940211');
+})->with([
+    'used in an inscription' => [['origen_ibd' => 'TXT', 'estado_ibd' => EstadoImportacionBancoDetalle::Asociado->value]],
+    'registered by hand' => [['origen_ibd' => 'MANUAL']],
+]);
+
+test('the corrected dni must be a different valid dni and come with a reason', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosPagosLista($usuario, ['pago_editar']);
+    $pago = crearPagoManualPrueba(['origen_ibd' => 'TXT']);
+
+    $this->actingAs($usuario)
+        ->put(route('pagos.dni', $pago), ['dni' => '47940211', 'observacion' => 'pagó con el dni de su madre'])
+        ->assertSessionHasErrors(['dni' => 'Es el mismo DNI que ya tiene el pago.']);
+
+    $this->actingAs($usuario)
+        ->put(route('pagos.dni', $pago), ['dni' => '7123', 'observacion' => 'madre'])
+        ->assertSessionHasErrors([
+            'dni' => 'El DNI debe tener entre 8 y 12 dígitos.',
+            'observacion' => 'El motivo debe tener al menos 10 caracteres.',
+        ]);
+
+    expect($pago->refresh()->numero_documento_ibd)->toBe('47940211');
+});
+
+test('correcting the dni of a payment requires the permission to edit payments', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosPagosLista($usuario, ['pago_indice']);
+    $pago = crearPagoManualPrueba(['origen_ibd' => 'TXT']);
+
+    $this->actingAs($usuario)
+        ->put(route('pagos.dni', $pago), ['dni' => '71234567', 'observacion' => 'pagó con el dni de su madre'])
+        ->assertForbidden();
 });
 
 test('authorized users can export the payments', function () {

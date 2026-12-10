@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Pagos;
 use App\Enums\EstadoImportacionBancoDetalle;
 use App\Exports\PagosExport;
 use App\Http\Controllers\CatalogoController;
+use App\Http\Requests\Pagos\CorregirDniPagoRequest;
 use App\Http\Requests\Pagos\PagoManualRequest;
 use App\Models\ImportacionBancoDetalle;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Maatwebsite\Excel\Facades\Excel;
@@ -38,6 +40,7 @@ class PagoController extends CatalogoController
                     'id' => $pago->id_ibd,
                     'fecha' => $pago->fecha_pago_ibd?->format('d/m/Y'),
                     'dni' => $pago->numero_documento_ibd,
+                    'dniBanco' => $pago->numero_documento_banco_ibd,
                     'referencia' => $pago->referencia_ibd ?? $pago->nombre_depositante_ibd,
                     'importe' => (float) $pago->monto_ibd,
                     'operacion' => $pago->numero_operacion_visible_ibd ?: $pago->numero_operacion_ibd,
@@ -52,6 +55,7 @@ class PagoController extends CatalogoController
                     'observacion' => $pago->observacion_ibd,
                     'editable' => $pago->esEditableAMano(),
                     'eliminable' => $pago->estaLibre(),
+                    'dniCorregible' => $pago->admiteCorreccionDeDocumento(),
                     'formulario' => [
                         'fecha' => $pago->fecha_pago_ibd?->format('Y-m-d') ?? '',
                         'dni' => (string) $pago->numero_documento_ibd,
@@ -98,6 +102,38 @@ class PagoController extends CatalogoController
         return $this->volverCon('Pago actualizado correctamente.');
     }
 
+    /**
+     * Corrige el DNI de un pago del TXT que sigue libre (el alumno se equivocó o pagó con el
+     * DNI de un familiar) para que el sistema lo encuentre con el DNI del postulante. El DNI
+     * del banco queda guardado y los demás datos del recaudo no cambian.
+     */
+    public function corregirDni(CorregirDniPagoRequest $request, ImportacionBancoDetalle $pago): RedirectResponse
+    {
+        $dni = ltrim($request->validated('dni'), '0');
+
+        $corregido = DB::transaction(function () use ($request, $pago, $dni): bool {
+            $pago = ImportacionBancoDetalle::query()->lockForUpdate()->findOrFail($pago->id_ibd);
+
+            if (! $pago->admiteCorreccionDeDocumento()) {
+                return false;
+            }
+
+            $dniBanco = $pago->numero_documento_banco_ibd ?? $pago->numero_documento_ibd;
+
+            $pago->update([
+                'numero_documento_ibd' => $dni,
+                'numero_documento_banco_ibd' => $dni === $dniBanco ? null : $dniBanco,
+                'observacion_ibd' => $this->mayusculas($request->validated('observacion')),
+            ]);
+
+            return true;
+        });
+
+        return $corregido
+            ? $this->volverCon("DNI del pago corregido a {$dni}.")
+            : $this->volverCon('Solo se corrige el DNI de los pagos del banco que siguen libres.', 'error');
+    }
+
     public function destroy(ImportacionBancoDetalle $pago): RedirectResponse
     {
         return $this->eliminarSiNoSeUsa(
@@ -139,6 +175,7 @@ class PagoController extends CatalogoController
         return ImportacionBancoDetalle::query()
             ->when($filtros['buscar'] !== '', fn (Builder $query) => $query->where(fn (Builder $interna) => $interna
                 ->where('numero_documento_ibd', 'like', "%{$filtros['buscar']}%")
+                ->orWhere('numero_documento_banco_ibd', 'like', "%{$filtros['buscar']}%")
                 ->orWhere('numero_operacion_visible_ibd', 'like', "%{$filtros['buscar']}%")
                 ->orWhere('referencia_ibd', 'like', "%{$filtros['buscar']}%")
                 ->orWhere('nombre_depositante_ibd', 'like', "%{$filtros['buscar']}%")))

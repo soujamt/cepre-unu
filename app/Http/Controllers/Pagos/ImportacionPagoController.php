@@ -247,6 +247,7 @@ class ImportacionPagoController extends CatalogoController
             'pagos' => $importacion->detalles->map(fn (ImportacionBancoDetalle $pago): array => [
                 'id' => $pago->id_ibd,
                 'documento' => $this->documento($pago->numero_documento_ibd),
+                'documentoBanco' => $pago->numero_documento_banco_ibd === null ? null : $this->documento($pago->numero_documento_banco_ibd),
                 'depositante' => $pago->nombre_depositante_ibd,
                 'operacion' => $pago->numero_operacion_visible_ibd ?: $pago->numero_operacion_ibd,
                 'oficina' => trim(($pago->codigo_oficina_ibd ?? '').' '.($pago->codigo_canal_ibd ?? '')),
