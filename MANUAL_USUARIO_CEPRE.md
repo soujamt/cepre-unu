@@ -2,7 +2,7 @@
 ## CENTRO PREUNIVERSITARIO - CEPRE UNU
 ### MANUAL DE USUARIO DEL SISTEMA DE INSCRIPCIONES
 
-**Versión:** 1.8  
+**Versión:** 1.8.1  
 **Documento:** Manual de usuario funcional  
 **Dirigido a:** SuperAdministrador y Gestor de Inscripciones CEPRE  
 **Fecha:** Diciembre 2026
@@ -10,6 +10,8 @@
 > **Cambios en la versión 1.2:** el pago se valida primero y el asistente pasa a tener 4 pasos; la modalidad se asigna sola según el año de egreso; cada proceso define su propia oferta (modalidades y carreras por sede); se agregaron los pagos manuales, el portal del postulante con revisión de las inscripciones en línea, las fotos, la ficha de matrícula, el carnet con QR y los códigos de Admisión. Se retiraron los expedientes, los convenios, los requisitos, los lugares de inscripción y las ofertas base. Los diagramas del flujo completo están en `FLUJO_PROCESOS_CEPRE.md`.
 
 > **Cambios en la versión 1.3:** se renovó la interfaz. Las pantallas cambian sin recargar la página, los formularios se abren en un panel lateral a la derecha, las acciones delicadas (eliminar, anular, cambiar de estado) piden confirmación en un diálogo y los mensajes aparecen abajo a la derecha. El menú lateral agrupa los módulos en secciones que se pueden plegar, y el tema claro u oscuro se elige con el botón de la barra superior. Los módulos, permisos y procedimientos no cambian.
+
+> **Cambios en la versión 1.8.1:** se puede corregir el DNI de un pago del TXT que sigue libre, cuando el alumno pagó con un DNI equivocado o con el de un familiar, sin cambiar los demás datos del banco (ver 15.6); editar un permiso en `Seguridad > Permisos` ya no le cambia la clave, que es con la que el sistema da los accesos; y los permisos del sistema ya no se pueden deshabilitar, eliminar ni perder sus acciones (ver 11.3.2).
 
 > **Cambios en la versión 1.8:** cada aula pertenece a una sede o filial (las que ya existían pasaron a la sede central) y cada sede ofrece solo los turnos donde tiene aulas en el proceso; el aula se asigna entre las de la sede del alumno; el N° de registro lleva el número de la sede y un correlativo propio de cada sede (las inscripciones ya registradas conservan su número); la página de verificación del carnet muestra la modalidad de pago y el monto pagado; la lista de estudiantes de un aula o de un turno se descarga en Excel; se registran los convenios con municipalidades (ver 13.7), cuyos alumnos se inscriben con la opción `Por convenio` del paso 1, sin pago y solo en la modalidad ordinario; `Reportes de inscripciones` descarga la `Lista de estudiantes` en Excel; un archivo TXT del banco subido por error se elimina con todos sus pagos si ninguno se usó en una inscripción, y los pagos libres se eliminan uno por uno (ver 15.5); y el aviso de novedades muestra los cambios de uno en uno, con capturas numeradas (ver 9.4).
 
@@ -342,7 +344,16 @@ Consultar y controlar los accesos por módulo y tipo de acción.
 3. utilizar el buscador para ubicar permisos específicos;
 4. verificar las acciones de cada permiso y que esté habilitado.
 
-Los permisos de cada módulo se crean junto con el sistema; normalmente no hace falta crear permisos nuevos.
+Los permisos de cada módulo se crean junto con el sistema; normalmente no hace falta crear permisos nuevos. Al editar un permiso se pueden cambiar su nombre y sus acciones, pero no su clave (la que aparece debajo del nombre, como `pago`): el sistema da los accesos con ella.
+
+Los permisos que usa el sistema llevan la marca `Del sistema`. Para que ningún módulo quede sin acceso:
+
+- no se pueden deshabilitar ni eliminar; si uno quedó deshabilitado, se puede volver a habilitar;
+- al editarlos, sus acciones aparecen marcadas y bloqueadas, con la nota `Del sistema`. Se les pueden agregar otras acciones, pero no quitar las suyas.
+
+Para que un rol no entre a un módulo, se desmarcan las acciones de ese permiso en `Permisos del rol` (ver 11.2). No hace falta tocar el permiso.
+
+Si un usuario no ve un módulo aunque su rol tenga el permiso, el responsable técnico puede revisar los permisos con el comando `php artisan cepre:revisar-permisos` (ver el manual de instalación, 6.16.15).
 
 #### 11.3.3. Resultado esperado
 
@@ -834,7 +845,20 @@ Se eliminan el archivo y todos sus pagos. Después se puede volver a importar el
 
 **Un solo pago:** en `Inscripciones > Pagos`, en el menú del pago `LIBRE`, seleccionar `Eliminar` y confirmar. Sirve para los pagos del TXT y para los registrados a mano.
 
-### 15.6. Resultado esperado
+### 15.6. Corregir el DNI de un pago
+
+Si el alumno pagó con un DNI equivocado o con el de un familiar (por ejemplo, el de su madre), el pago no aparece con su DNI en el paso 1 del asistente, en el portal ni en `Asociar pendientes`. Para corregirlo:
+
+1. ingresar a `Inscripciones > Pagos` y buscar el pago por el DNI con que se pagó o por el número de operación;
+2. en el menú del pago, seleccionar `Corregir DNI`. La opción aparece en los pagos del TXT que siguen `LIBRES`;
+3. escribir el `DNI correcto del postulante` y el `Motivo` (mínimo 10 caracteres; por ejemplo, pagó con el DNI de su madre y presentó el voucher);
+4. seleccionar `Corregir DNI`.
+
+Solo cambia el DNI: la fecha, la operación, el importe y el depositante quedan como llegaron del banco. El motivo queda en la observación del pago, y debajo del DNI corregido se muestra `DNI del banco`, también en `Ver pagos del lote`. El pago se encuentra buscando cualquiera de los dos DNI. Si se corrigió por error, se vuelve a corregir con el DNI del banco.
+
+Los pagos registrados a mano se corrigen con `Editar` mientras siguen libres. Los `REGISTRADOS` ya no cambian de DNI. Para asociar un pago con otro DNI a una cuota con saldo, también se puede usar `Asociar` con un motivo (ver 15.4).
+
+### 15.7. Resultado esperado
 
 Los pagos quedan en el sistema como `LIBRES`, listos para usarse en el paso 1 del asistente, en el portal o en `Validar pagos`.
 

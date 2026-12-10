@@ -29,6 +29,48 @@
 return [
     'versiones' => [
         [
+            'version' => '1.8.1',
+            'fecha' => '2026-12-10',
+            'titulo' => 'DNI de los pagos y permisos',
+            'resumen' => 'Ahora se puede corregir el DNI de un pago del banco cuando el alumno pagó con un DNI equivocado o con el de un familiar. Además, los permisos del sistema quedan protegidos: editarlos ya no quita el acceso a los roles que los tienen.',
+            'cambios' => [
+                [
+                    'titulo' => 'Corregir el DNI de un pago del banco',
+                    'modulo' => 'Pagos',
+                    'descripcion' => 'Ahora, si el alumno pagó con un DNI equivocado o con el de un familiar, puede corregir el DNI del pago para que el sistema lo encuentre con el DNI del postulante. Solo cambia el DNI: la fecha, la operación y el importe del banco quedan igual, y el DNI del banco se sigue mostrando debajo. Solo se corrigen los pagos del TXT que siguen LIBRES.',
+                    'pasos' => [
+                        'En Pagos, busque el pago por el DNI con que se pagó o por el número de operación.',
+                        'Abra el menú del pago y elija "Corregir DNI".',
+                        'Escriba el DNI correcto del postulante y el motivo, y pulse "Corregir DNI". El motivo queda en la observación del pago.',
+                        'El pago ya aparece con el DNI del postulante: inscríbalo como siempre.',
+                    ],
+                    'ruta' => 'pagos.index',
+                    'permiso' => 'pago_editar',
+                    'captura' => [
+                        'imagen' => 'novedades/1.8.1/corregir-dni.webp',
+                        'descripcion' => 'Ventana "Corregir DNI" de un pago hecho con el DNI de la madre.',
+                        'marcas' => [
+                            ['paso' => 3, 'x' => 4.9, 'y' => 50.9],
+                            ['paso' => 3, 'x' => 4.9, 'y' => 67.9],
+                            ['paso' => 3, 'x' => 67.9, 'y' => 91.4],
+                        ],
+                    ],
+                ],
+                [
+                    'titulo' => 'Los permisos del sistema están protegidos',
+                    'modulo' => 'Seguridad',
+                    'descripcion' => 'Antes, al editar un permiso en Seguridad › Permisos, su clave cambiaba con el nombre y los roles que lo tenían dejaban de ver el módulo: por eso los usuarios con el permiso PAGOS no veían Pagos. Ahora la clave no cambia al editar, y la actualización reparó los permisos afectados. Los roles conservan las acciones que ya tenían marcadas. Además, los permisos que usa el sistema llevan la marca "Del sistema": no se pueden deshabilitar ni eliminar, y no se les pueden quitar sus acciones.',
+                    'pasos' => [
+                        'En Seguridad › Roles, abra "Permisos del rol" del rol del usuario y revise que PAGOS tenga marcadas sus acciones.',
+                        'El usuario solo tiene que recargar la página: Pagos ya aparece en su menú.',
+                        'Para que un rol no entre a un módulo, desmarque sus acciones en "Permisos del rol". Ya no hace falta deshabilitar el permiso.',
+                    ],
+                    'ruta' => 'roles.index',
+                    'permiso' => 'rol_indice',
+                ],
+            ],
+        ],
+        [
             'version' => '1.8',
             'fecha' => '2026-12-04',
             'titulo' => 'Sedes, filiales y convenios',

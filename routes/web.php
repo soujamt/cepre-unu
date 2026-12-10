@@ -314,6 +314,10 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('permiso:pago_editar')
         ->name('pagos.update');
 
+    Route::put('/inscripciones/pagos/{pago}/dni', [PagoController::class, 'corregirDni'])
+        ->middleware('permiso:pago_editar')
+        ->name('pagos.dni');
+
     Route::delete('/inscripciones/pagos/{pago}', [PagoController::class, 'destroy'])
         ->middleware('permiso:pago_eliminar')
         ->name('pagos.destroy');

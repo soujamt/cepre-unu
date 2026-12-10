@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\EstadoCatalogo;
+use App\Support\PermisosDelSistema;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,6 +19,15 @@ class Permiso extends LegacyModel
         return array_merge(parent::casts(), [
             'estado_permiso' => EstadoCatalogo::class,
         ]);
+    }
+
+    /**
+     * El código da los accesos con la clave de los permisos del sistema (pago_indice…),
+     * así que no se deshabilitan, no se eliminan ni pierden sus acciones.
+     */
+    public function esDelSistema(): bool
+    {
+        return PermisosDelSistema::accionesDe($this->clave_permiso) !== null;
     }
 
     public function permisoAcciones(): HasMany

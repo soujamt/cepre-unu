@@ -35,6 +35,8 @@ interface Importacion {
 interface PagoLote {
     id: number;
     documento: string;
+    /** DNI con que llegó en el TXT, si después se corrigió en Pagos; si no, null. */
+    documentoBanco: string | null;
     depositante: string | null;
     operacion: string | null;
     oficina: string;
@@ -386,6 +388,11 @@ export default function Importaciones({ importaciones: lista, filtros, detalle, 
                                 celda: (pago) => (
                                     <>
                                         <span className="block font-mono font-medium text-zinc-900 dark:text-white">{pago.documento}</span>
+                                        {pago.documentoBanco && (
+                                            <span className="block text-xs text-amber-600 dark:text-amber-400">
+                                                DNI del banco: <span className="font-mono">{pago.documentoBanco}</span>
+                                            </span>
+                                        )}
                                         <span className="block text-xs text-zinc-500 dark:text-zinc-400">{pago.depositante ?? '—'}</span>
                                     </>
                                 ),

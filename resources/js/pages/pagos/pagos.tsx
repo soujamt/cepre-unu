@@ -1,5 +1,6 @@
-import { CircleCheck, Clock, Download, FileArrowUp, Link as Enlazado, PenLine, Bin, Plus, Wallet } from '@keyline-icons/react/fill';
-import { useState } from 'react';
+import { useForm } from '@inertiajs/react';
+import { CircleCheck, Clock, Download, FileArrowUp, IdCard, Link as Enlazado, PenLine, Bin, Plus, Wallet } from '@keyline-icons/react/fill';
+import { useEffect, useState } from 'react';
 import { CampoArea, CampoSelect, CampoTexto } from '@/components/campo';
 import { Enlace } from '@/components/enlace';
 import { FiltroLista } from '@/components/filtro-lista';
@@ -11,11 +12,12 @@ import { EstadoVacio } from '@/components/panel';
 import { Resumen, ResumenItem } from '@/components/resumen';
 import { Buscador, TablaDatos, useFiltros } from '@/components/tabla-datos';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useCatalogo } from '@/hooks/use-catalogo';
 import { usePermiso } from '@/hooks/use-permiso';
 import { inicio } from '@/routes';
 import { detalle } from '@/routes/inscripciones';
-import { destroy, exportar, importaciones, index, store, update } from '@/routes/pagos';
+import { destroy, dni as corregirDni, exportar, importaciones, index, store, update } from '@/routes/pagos';
 import type { Opcion, Paginado } from '@/types';
 
 interface FormularioPago {
@@ -32,6 +34,8 @@ interface Pago {
     id: number;
     fecha: string | null;
     dni: string | null;
+    /** DNI con que llegó del banco, si después se corrigió; si no, null. */
+    dniBanco: string | null;
     referencia: string | null;
     importe: number;
     operacion: string | null;
@@ -44,6 +48,8 @@ interface Pago {
     editable: boolean;
     /** Pago libre (del TXT o a mano), aún sin inscripción: se puede eliminar. */
     eliminable: boolean;
+    /** Pago del TXT que sigue libre: se le puede corregir el DNI. */
+    dniCorregible: boolean;
     formulario: FormularioPago;
 }
 
@@ -58,10 +64,78 @@ interface PropsPagos {
 
 const soles = (monto: number): string => `S/ ${monto.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+/**
+ * Corrige el DNI de un pago del TXT (el alumno se equivocó o pagó con el DNI de un
+ * familiar) para que el sistema lo encuentre con el DNI del postulante. El motivo queda
+ * en la observación y el DNI del banco queda guardado.
+ */
+function DialogoCorregirDni({ pago, alCerrar }: { pago: Pago | null; alCerrar: () => void }) {
+    const formulario = useForm({ dni: '', observacion: '' });
+
+    useEffect(() => {
+        formulario.setData({ dni: '', observacion: pago?.observacion ?? '' });
+        formulario.clearErrors();
+    }, [pago?.id]);
+
+    const guardar = (): void => {
+        if (pago) {
+            formulario.put(corregirDni.url(pago.id), { preserveScroll: true, onSuccess: alCerrar });
+        }
+    };
+
+    return (
+        <Dialog open={pago !== null} onOpenChange={(abierto) => !abierto && !formulario.processing && alCerrar()}>
+            <DialogContent className="sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>Corregir DNI del pago {pago?.operacion ?? ''}</DialogTitle>
+                    <DialogDescription>
+                        DNI {pago?.dni} · {pago?.referencia ?? 'sin nombre'} · {pago ? soles(pago.importe) : ''} del {pago?.fecha ?? '—'}
+                    </DialogDescription>
+                </DialogHeader>
+                <Aviso tono="info">
+                    Úselo cuando el alumno pagó con un DNI equivocado o con el de un familiar. Solo cambia el DNI: la fecha, la operación y el importe del banco quedan igual
+                    {pago?.dniBanco ? `, y se conserva el DNI del banco (${pago.dniBanco})` : ', y el DNI del banco queda guardado'}.
+                </Aviso>
+                <CampoTexto
+                    etiqueta="DNI correcto del postulante"
+                    inputMode="numeric"
+                    maxLength={12}
+                    autoComplete="off"
+                    value={formulario.data.dni}
+                    onChange={(evento) => formulario.setData('dni', evento.target.value.replace(/\D/g, ''))}
+                    error={formulario.errors.dni}
+                    iconoInicio={IdCard}
+                    autoFocus
+                    requerido
+                />
+                <CampoArea
+                    etiqueta="Motivo"
+                    value={formulario.data.observacion}
+                    onChange={(evento) => formulario.setData('observacion', evento.target.value)}
+                    error={formulario.errors.observacion}
+                    ayuda="Queda en la observación del pago. Por ejemplo: pagó con el DNI de su madre, presentó el voucher."
+                    maxLength={255}
+                    requerido
+                />
+                <DialogFooter>
+                    <Button variant="outline" onClick={alCerrar} disabled={formulario.processing}>
+                        Cancelar
+                    </Button>
+                    <Button onClick={guardar} disabled={formulario.processing}>
+                        <IdCard className="size-4.5" />
+                        {formulario.processing ? 'Guardando…' : 'Corregir DNI'}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 export default function Pagos({ pagos, filtros, resumen, estados, ubicaciones, hoy }: PropsPagos) {
     const puede = usePermiso();
     const [filtro, cambiarFiltro] = useFiltros(filtros);
     const [soloObservacion, setSoloObservacion] = useState(false);
+    const [corrigiendo, setCorrigiendo] = useState<Pago | null>(null);
     const { formulario, control } = useCatalogo({
         vacio: {
             fecha: hoy,
@@ -133,6 +207,11 @@ export default function Pagos({ pagos, filtros, resumen, estados, ubicaciones, h
                         celda: (pago) => (
                             <>
                                 <span className="block font-mono font-medium text-zinc-900 dark:text-white">{pago.dni}</span>
+                                {pago.dniBanco && (
+                                    <span className="block text-xs text-amber-600 dark:text-amber-400">
+                                        DNI del banco: <span className="font-mono">{pago.dniBanco}</span>
+                                    </span>
+                                )}
                                 <span className="block max-w-56 truncate text-xs text-zinc-500 dark:text-zinc-400" title={pago.referencia ?? undefined}>
                                     {pago.referencia ?? '—'}
                                 </span>
@@ -199,6 +278,12 @@ export default function Pagos({ pagos, filtros, resumen, estados, ubicaciones, h
                                         visible: puede('pago_editar'),
                                     },
                                     {
+                                        etiqueta: 'Corregir DNI',
+                                        icono: IdCard,
+                                        alSeleccionar: () => setCorrigiendo(pago),
+                                        visible: puede('pago_editar') && pago.dniCorregible,
+                                    },
+                                    {
                                         etiqueta: 'Eliminar',
                                         icono: Bin,
                                         alSeleccionar: () => void control.eliminar(pago),
@@ -214,6 +299,7 @@ export default function Pagos({ pagos, filtros, resumen, estados, ubicaciones, h
                 claveFila={(pago) => pago.id}
                 vacio={<EstadoVacio icono={Wallet} titulo="No se encontraron pagos." />}
             />
+            <DialogoCorregirDni pago={corrigiendo} alCerrar={() => setCorrigiendo(null)} />
             <HojaFormulario abierta={control.hoja.abierta} alCerrar={control.hoja.cerrar} titulo={control.hoja.titulo} alEnviar={control.guardar} procesando={control.procesando}>
                 {soloObservacion && (
                     <Aviso tono="info" titulo="Solo se puede editar la observación">

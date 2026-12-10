@@ -2,8 +2,11 @@
 
 namespace App\Http\Requests\Seguridad;
 
+use App\Enums\EstadoCatalogo;
 use App\Http\Requests\CatalogoRequest;
+use App\Models\Accion;
 use App\Models\Permiso;
+use App\Support\PermisosDelSistema;
 use Closure;
 use Illuminate\Support\Str;
 
@@ -26,7 +29,8 @@ class PermisoRequest extends CatalogoRequest
     }
 
     /**
-     * El nombre no puede generar la misma clave que otro permiso.
+     * El nombre no puede repetir el de otro permiso ni generar la misma clave, y un permiso
+     * del sistema no puede perder sus acciones.
      *
      * @return array<string, list<mixed>>
      */
@@ -43,7 +47,9 @@ class PermisoRequest extends CatalogoRequest
                 function (string $attribute, mixed $value, Closure $fail) use ($permiso): void {
                     $existe = Permiso::query()
                         ->withTrashed()
-                        ->where('clave_permiso', self::claveDesdeNombre((string) $value))
+                        ->where(fn ($query) => $query
+                            ->where('clave_permiso', self::claveDesdeNombre((string) $value))
+                            ->orWhere('nombre_permiso', (string) $value))
                         ->when($permiso, fn ($query) => $query->whereKeyNot($permiso->id_permiso))
                         ->exists();
 
@@ -52,7 +58,23 @@ class PermisoRequest extends CatalogoRequest
                     }
                 },
             ],
-            'acciones' => ['required', 'array', 'min:1'],
+            'acciones' => [
+                'required',
+                'array',
+                'min:1',
+                function (string $attribute, mixed $value, Closure $fail) use ($permiso): void {
+                    $faltan = Accion::query()
+                        ->where('estado_accion', EstadoCatalogo::Habilitado->value)
+                        ->whereIn('clave_accion', $permiso === null ? [] : PermisosDelSistema::accionesDe($permiso->clave_permiso) ?? [])
+                        ->whereNotIn('id_acc', collect(is_array($value) ? $value : [])->map(fn (mixed $id): int => (int) $id)->all())
+                        ->orderBy('id_acc')
+                        ->pluck('nombre_accion');
+
+                    if ($faltan->isNotEmpty()) {
+                        $fail("{$permiso?->nombre_permiso} es un permiso del sistema: no se le pueden quitar sus acciones ({$faltan->join(', ', ' y ')}).");
+                    }
+                },
+            ],
             'acciones.*' => ['integer', 'exists:tbl_accion,id_acc'],
         ];
     }

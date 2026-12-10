@@ -733,6 +733,32 @@ La versión 1.8 da a cada sede o filial sus aulas, sus turnos y su número de re
 - La lista de estudiantes por aula y por turno se descarga en Excel (antes en PDF).
 - Al leer el QR del carnet, la verificación muestra la modalidad de pago y el monto pagado.
 
+### 6.16.15. Actualizar a la versión 1.8.1: DNI de los pagos y permisos (diciembre 2026)
+
+La 1.8.1 permite corregir el DNI de un pago del TXT cuando el alumno pagó con un DNI equivocado o con el de un familiar (ver el manual de usuario, 15.6), corrige un error de los permisos y protege los permisos del sistema. También agrega el comando `cepre:revisar-permisos` para revisarlos y repararlos (paso 4).
+
+En las versiones anteriores, editar un permiso en `Seguridad › Permisos` le cambiaba la clave según el nombre: `PAGOS` pasaba de `pago` a `pagos`. El sistema da los accesos por la clave, así que los roles con ese permiso dejaban de ver el módulo. Solo el ADMINISTRADOR lo seguía viendo, porque tiene acceso total. La 1.8.1 ya no cambia la clave al editar y repara los permisos afectados.
+
+1. Actualizar como en 6.16.14, pasos 1 a 4: `git stash`, `git pull origin main`, `git stash pop`, `actualizar-sistema.bat` e `iniciar-red-local.bat`. La actualización aplica dos migraciones:
+   - `tbl_importacion_banco_detalle` recibe `numero_documento_banco_ibd`, donde se guarda el DNI con que llegó el pago del banco cuando se corrige;
+   - los permisos del sistema que perdieron su clave la recuperan. Se corrigen las mismas filas, así que los roles conservan las acciones que ya tenían marcadas.
+2. El menú lateral debe decir `v1.8.1`.
+3. En `Seguridad › Permisos`, debajo del nombre de cada permiso, la clave debe ser la original: `pago`, `inscripcion`, `reporte_inscripcion`, etc., y no `pagos` o `inscripciones`. Los permisos que usa el sistema llevan la marca `Del sistema`: desde esta versión no se pueden deshabilitar ni eliminar, y no se les pueden quitar sus acciones.
+4. Revisar los permisos del sistema. En una consola, dentro de la carpeta del proyecto:
+
+   ```powershell
+   php artisan cepre:revisar-permisos
+   ```
+
+   El comando no cambia nada: muestra cada permiso del sistema con su estado (`Bien` o el problema que tiene) y los roles que lo tienen, además del ADMINISTRADOR. Si hay permisos creados a mano, también los lista: el sistema no los usa, así que no dan acceso a ningún módulo. Si algún permiso tiene problemas (deshabilitado, eliminado, con otra clave o sin alguna acción), corregirlos con:
+
+   ```powershell
+   php artisan cepre:revisar-permisos --reparar
+   ```
+
+   La reparación habilita y completa los permisos del sistema sin quitar ni agregar accesos a ningún rol. Si un rol necesita un módulo que aparece con `Ninguno`, se le da en `Seguridad › Roles › Permisos del rol`.
+5. Entrar con el usuario afectado: ya debe ver `Pagos` en el menú.
+
 ## 7. Verificación de la instalación local
 
 Realizar las siguientes validaciones:

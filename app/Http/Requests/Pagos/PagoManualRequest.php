@@ -60,7 +60,9 @@ class PagoManualRequest extends FormRequest
                 'regex:/^\d{1,30}$/',
                 function (string $attribute, mixed $value, Closure $fail) use ($pago): void {
                     $repetido = ImportacionBancoDetalle::query()
-                        ->where('numero_documento_ibd', $this->input('dni'))
+                        ->where(fn ($query) => $query
+                            ->where('numero_documento_ibd', $this->input('dni'))
+                            ->orWhere('numero_documento_banco_ibd', $this->input('dni')))
                         ->where('numero_operacion_visible_ibd', $value)
                         ->when($pago, fn ($query) => $query->whereKeyNot($pago->id_ibd))
                         ->exists();
