@@ -4,7 +4,7 @@
 
 Este documento resume con diagramas **qué se hace y en qué orden** para que el sistema funcione de punta a punta. Empieza en la puesta en marcha y termina cuando el postulante tiene su ficha y su carnet y aparece en los reportes.
 
-> **Actualizado en diciembre de 2026:** la inscripción se muestra como **APTO** (internamente ACTIVO) y **NO APTO** (internamente PENDIENTE); código de autorización del proceso para un documento aún no emitido; cambio de carrera y de turno cobrados por separado con su regla de pago; aulas virtuales con enlace; lista de estudiantes por aula; ficha con el carnet en la segunda hoja.
+> **Actualizado en diciembre de 2026:** la inscripción se muestra como **APTO** (internamente ACTIVO) y **NO APTO** (internamente PENDIENTE), y es APTO solo con el pago completo (con la primera cuota queda NO APTO); código de autorización del proceso para un documento aún no emitido; cambio de carrera y de turno cobrados por separado con su regla de pago; aulas virtuales con enlace; lista de estudiantes por aula; ficha con el carnet en la segunda hoja.
 
 > **Actualizado en noviembre de 2026** para la nueva interfaz (Inertia + React): nombres de botones y menús, avisos del paso de pago, DNI automático, lengua materna CASTELLANO, aviso de pago sin inscripción en la consulta del portal, y el seguimiento con gráficos en el inicio y en el reporte.
 
@@ -222,7 +222,7 @@ flowchart TD
     P4["Paso 4 · Postulación<br/>sede, carrera y turno<br/>revisión del resumen y foto"] --> V4{"¿Aula con cupo<br/>en ese turno?"}
     V4 -- No --> X4[Error: sin aulas disponibles]
     V4 -- Sí --> S4["Se registra la inscripción<br/>código correlativo + aula automática<br/>pagos pasan a REGISTRADO"]
-    S4 --> OK([Inscripción APTO])
+    S4 --> OK(["APTO con el pago completo<br/>NO APTO si falta una cuota"])
 ```
 
 Notas:
@@ -233,7 +233,7 @@ Notas:
 - **Lengua materna:** `CASTELLANO`, `NATIVA` (pide la lengua nativa) o `EXTRANJERA` (pide la lengua extranjera). Un postulante mestizo que habla castellano marca `MESTIZO` y `CASTELLANO`.
 - **Validación:** todos los datos los valida el servidor; los campos con error se marcan en rojo con su mensaje.
 - **Modalidad automática:** si el año de egreso es menor o igual al máximo del proceso, el postulante es egresado (ORDINARIO); si es mayor, está en el colegio (EXTRAORDINARIO O RESERVA). Se toma la modalidad CEPRE habilitada en el proceso para esa condición.
-- **Activación:** la inscripción queda **APTO** en cuanto lo pagado alcanza el mínimo de la regla; mientras no, es **NO APTO**. Como el paso 1 ya lo exige, normalmente queda APTO al terminar.
+- **Activación:** la inscripción queda **APTO** cuando lo pagado cubre el total de la regla. Con la primera cuota se inscribe, pero queda **NO APTO** hasta completar el pago; al registrar el pago que lo completa (**Validar pago**), pasa sola a APTO. Las modalidades sin costo, como Parentesco UNU, quedan APTO al registrarse.
 - **Duplicados:** si el postulante ya tiene una inscripción en el mismo proceso, el sistema avisa y el personal decide si continuar.
 - **Aula:** se asigna sola, recorriendo las aulas del turno por lugar, piso y nombre, y tomando la primera con cupo. Puede cambiarse desde el menú de la fila en el listado (**Asignar aula**).
 
@@ -299,7 +299,7 @@ sequenceDiagram
     W->>S: Registra la inscripción EN REVISIÓN
     S-->>P: Código de inscripción
     G->>S: Inscripciones › Ver solo en revisión › Aprobar revisión
-    S->>S: Si el pago alcanza el mínimo: APTO
+    S->>S: Si el pago cubre el total: APTO
     P->>W: Consulta con DNI + N° de operación
     alt Pagó pero no terminó de inscribirse
         W-->>P: Aviso "Aún no completa su inscripción" + botón Inscribirme
@@ -360,7 +360,8 @@ flowchart LR
 ```mermaid
 stateDiagram-v2
     [*] --> NO_APTO: Postulación guardada
-    NO_APTO --> APTO: Lo pagado alcanza el mínimo
+    NO_APTO --> APTO: Lo pagado cubre el total
+    NO_APTO --> ANULADO: Anulada con motivo
     NO_APTO --> EN_REVISION: Registrada desde el portal o con documento en trámite
     EN_REVISION --> APTO: Aprobada por un gestor
     EN_REVISION --> ANULADO: Anulada con motivo

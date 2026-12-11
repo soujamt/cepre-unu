@@ -761,6 +761,15 @@ En las versiones anteriores, editar un permiso en `Seguridad › Permisos` le ca
    La reparación habilita y completa los permisos del sistema sin quitar ni agregar accesos a ningún rol. Si un rol necesita un módulo que aparece con `Ninguno`, se le da en `Seguridad › Roles › Permisos del rol`.
 5. Entrar con el usuario afectado: ya debe ver `Pagos` en el menú.
 
+### 6.16.16. Actualizar a la versión 1.8.2: APTO con el pago completo, carnet y ficha (diciembre 2026)
+
+La 1.8.2 cambia cuándo una inscripción es `APTO`: solo con el pago completo. Con la primera cuota el alumno se inscribe, pero queda `NO APTO` hasta completar el pago. Trae una migración que pasa a `NO APTO` las inscripciones que estaban `APTO` con la segunda cuota pendiente; `actualizar-sistema.bat` la ejecuta después de respaldar la base. También corrige el carnet: cuando la carrera tenía un nombre largo, como CIENCIAS DE LA COMUNICACIÓN, el texto llegaba hasta la foto. Ahora los datos largos pasan a la línea siguiente, y la foto del carnet y la de la ficha de matrícula llevan un marco y se imprimen con la proporción con que se guardaron (3:4). No cambia los scripts de Windows.
+
+1. Actualizar como en 6.16.14, pasos 1 a 4: `git stash`, `git pull origin main`, `git stash pop`, `actualizar-sistema.bat` e `iniciar-red-local.bat`. La salida de `actualizar-sistema.bat` debe mostrar la migración `dejar_no_apto_las_inscripciones_con_saldo` con `DONE`.
+2. El menú lateral debe decir `v1.8.2`.
+3. En `Inscripciones`, las que tienen el pago `PARCIAL` deben figurar como `NO APTO`, y las de pago `PAGADO` como `APTO`.
+4. Descargar el carnet de un alumno `APTO` con una carrera de nombre largo, por ejemplo de Educación Secundaria: la carrera debe ocupar varias líneas sin tocar la foto, y la foto debe tener un marco verde. En la ficha de matrícula, la foto debe tener un marco negro.
+
 ## 7. Verificación de la instalación local
 
 Realizar las siguientes validaciones:

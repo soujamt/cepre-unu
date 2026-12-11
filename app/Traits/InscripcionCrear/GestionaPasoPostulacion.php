@@ -539,6 +539,7 @@ trait GestionaPasoPostulacion
                 $activa => "Inscripcion {$inscripcion->codigo_ins} registrada. Quedo activa y los pagos quedaron registrados.",
                 (bool) $inscripcion?->enRevision() && $inscripcion->esPorConvenio() => "Inscripcion {$inscripcion->codigo_ins} registrada EN REVISION hasta verificar los requisitos del convenio.",
                 (bool) $inscripcion?->enRevision() => "Inscripcion {$inscripcion->codigo_ins} registrada EN REVISION hasta validar su documento.",
+                (bool) $inscripcion?->obligacionesPago()->exists() => "Inscripcion {$inscripcion->codigo_ins} registrada con pago parcial. Queda NO APTO hasta completar el pago.",
                 default => 'Postulacion guardada. La inscripcion sigue pendiente hasta completar el pago.',
             },
             type: 'success',

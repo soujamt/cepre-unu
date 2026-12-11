@@ -21,17 +21,18 @@
                 @endif
                 <table style="width: 100%;">
                     <tr>
-                        <td>
+                        {{-- Los datos largos, como el nombre de una carrera, pasan a la línea siguiente sin llegar a la foto. --}}
+                        <td style="padding: 8px 10px 0 12px;">
                             <table class="cn-datos">
-                                <tr><td class="cn-et">TURNO</td><td>: {{ $carnet['turno'] }}</td></tr>
-                                <tr><td class="cn-et">MODALIDAD</td><td>: {{ $carnet['modalidad'] }}</td></tr>
-                                <tr><td class="cn-et">CARRERA</td><td>: {{ $carnet['carrera'] }}</td></tr>
-                                <tr><td class="cn-et">DOCUMENTO</td><td>: {{ $carnet['documento'] }}</td></tr>
-                                <tr><td class="cn-et">APELLIDOS</td><td>: {{ $carnet['apellidos'] }}</td></tr>
-                                <tr><td class="cn-et">NOMBRES</td><td>: {{ $carnet['nombres'] }}</td></tr>
+                                <tr><td class="cn-et">TURNO</td><td class="cn-dos">:</td><td>{{ $carnet['turno'] }}</td></tr>
+                                <tr><td class="cn-et">MODALIDAD</td><td class="cn-dos">:</td><td>{{ $carnet['modalidad'] }}</td></tr>
+                                <tr><td class="cn-et">CARRERA</td><td class="cn-dos">:</td><td>{{ $carnet['carrera'] }}</td></tr>
+                                <tr><td class="cn-et">DOCUMENTO</td><td class="cn-dos">:</td><td>{{ $carnet['documento'] }}</td></tr>
+                                <tr><td class="cn-et">APELLIDOS</td><td class="cn-dos">:</td><td>{{ $carnet['apellidos'] }}</td></tr>
+                                <tr><td class="cn-et">NOMBRES</td><td class="cn-dos">:</td><td>{{ $carnet['nombres'] }}</td></tr>
                             </table>
                         </td>
-                        <td style="width: 96px; padding: 4px 8px 6px 0;">
+                        <td style="width: 80px; padding: 4px 14px 6px 0;">
                             <div @class (['cn-foto', 'cn-con-foto' => $carnet['foto']])>
                                 @if ($carnet['foto'])
                                     <img src="{{ $carnet['foto'] }}" alt="" />

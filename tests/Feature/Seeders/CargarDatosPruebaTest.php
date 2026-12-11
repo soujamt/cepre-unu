@@ -32,7 +32,8 @@ function inscripcionesDePrueba(): Builder
 it('loads fictitious applicants in every state of the process', function (): void {
     $this->artisan('cepre:datos-prueba')->assertSuccessful();
 
-    expect(inscripcionesDePrueba()->where('estado_ins', EstadoInscripcion::Activo->value)->count())->toBe(28)
+    expect(inscripcionesDePrueba()->where('estado_ins', EstadoInscripcion::Activo->value)->count())->toBe(22)
+        ->and(inscripcionesDePrueba()->where('estado_ins', EstadoInscripcion::Pendiente->value)->where('requiere_revision_ins', false)->whereHas('obligacionesPago', fn ($query) => $query->where('estado_iop', EstadoObligacionPago::Parcial->value))->count())->toBe(6)
         ->and(inscripcionesDePrueba()->where('estado_ins', EstadoInscripcion::Pendiente->value)->where('requiere_revision_ins', true)->where('origen_ins', 'PORTAL')->count())->toBe(4)
         ->and(inscripcionesDePrueba()->where('estado_ins', EstadoInscripcion::Anulado->value)->count())->toBe(2)
         ->and(inscripcionesDePrueba()->whereHas('obligacionesPago', fn ($query) => $query->where('estado_iop', EstadoObligacionPago::Parcial->value))->count())->toBe(6)

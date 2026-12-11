@@ -55,6 +55,8 @@ export interface DatosAsistente {
         /** Nombre del documento escaneado ya subido. */
         archivo: string | null;
         montoMinimo: number | null;
+        /** Total de la modalidad: con menos, la inscripción queda NO APTO hasta completarlo. */
+        montoTotal: number | null;
         montoMarcado: number;
         encontrados: { id: number; monto: number; operacion: string | null; fecha: string | null; ubicacion: string | null }[];
     };
