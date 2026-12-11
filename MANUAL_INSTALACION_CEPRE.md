@@ -735,7 +735,7 @@ La versión 1.8 da a cada sede o filial sus aulas, sus turnos y su número de re
 
 ### 6.16.15. Actualizar a la versión 1.8.1: colegios, DNI de los pagos y permisos (diciembre 2026)
 
-La 1.8.1 actualiza la lista de distritos con la oficial del RENIEC, reemplaza el catálogo de colegios por el de códigos modulares que entregó el CEPRE, permite corregir el DNI de un pago del TXT cuando el alumno pagó con un DNI equivocado o con el de un familiar (ver el manual de usuario, 15.6), corrige un error de los permisos y protege los permisos del sistema. También agrega el comando `cepre:revisar-permisos` para revisarlos y repararlos (paso 4).
+La 1.8.1 actualiza la lista de distritos con la oficial del RENIEC, reemplaza el catálogo de colegios por el de códigos modulares que entregó el CEPRE, permite corregir el DNI de un pago del TXT cuando el alumno pagó con un DNI equivocado o con el de un familiar (ver el manual de usuario, 15.6), corrige un error de los permisos y protege los permisos del sistema. También agrega el comando `cepre:revisar-permisos` para revisarlos y repararlos (paso 4). Además corrige dos errores del asistente de inscripción: con una regla de pago sin `Vigente hasta`, al registrar salía el aviso «La regla de pago seleccionada ya no se encuentra vigente para esta inscripción», y la foto del postulante se veía estirada en la revisión.
 
 En las versiones anteriores, editar un permiso en `Seguridad › Permisos` le cambiaba la clave según el nombre: `PAGOS` pasaba de `pago` a `pagos`. El sistema da los accesos por la clave, así que los roles con ese permiso dejaban de ver el módulo. Solo el ADMINISTRADOR lo seguía viendo, porque tiene acceso total. La 1.8.1 ya no cambia la clave al editar y repara los permisos afectados.
 
