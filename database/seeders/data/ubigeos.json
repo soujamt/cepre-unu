@@ -586,7 +586,7 @@
         "codigo_distrito_ubi":  "16",
         "nombre_departamento_ubi":  "AMAZONAS",
         "nombre_provincia_ubi":  "LUYA",
-        "nombre_distrito_ubi":  "SAN FRANCISCO DE YESO",
+        "nombre_distrito_ubi":  "SAN FRANCISCO DEL YESO",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -3030,6 +3030,16 @@
         "estado_ubi":  "HABILITADO"
     },
     {
+        "id_ubi":  "030712",
+        "codigo_departamento_ubi":  "03",
+        "codigo_provincia_ubi":  "07",
+        "codigo_distrito_ubi":  "12",
+        "nombre_departamento_ubi":  "APURÍMAC",
+        "nombre_provincia_ubi":  "CHINCHEROS",
+        "nombre_distrito_ubi":  "AHUAYRO",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
         "id_ubi":  "030705",
         "codigo_departamento_ubi":  "03",
         "codigo_provincia_ubi":  "07",
@@ -4780,6 +4790,16 @@
         "estado_ubi":  "HABILITADO"
     },
     {
+        "id_ubi":  "050314",
+        "codigo_departamento_ubi":  "05",
+        "codigo_provincia_ubi":  "03",
+        "codigo_distrito_ubi":  "14",
+        "nombre_departamento_ubi":  "AYACUCHO",
+        "nombre_provincia_ubi":  "HUANTA",
+        "nombre_distrito_ubi":  "PUTIS",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
         "id_ubi":  "050307",
         "codigo_departamento_ubi":  "05",
         "codigo_provincia_ubi":  "03",
@@ -4870,6 +4890,16 @@
         "estado_ubi":  "HABILITADO"
     },
     {
+        "id_ubi":  "050414",
+        "codigo_departamento_ubi":  "05",
+        "codigo_provincia_ubi":  "04",
+        "codigo_distrito_ubi":  "14",
+        "nombre_departamento_ubi":  "AYACUCHO",
+        "nombre_provincia_ubi":  "LA MAR",
+        "nombre_distrito_ubi":  "NINABAMBA",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
         "id_ubi":  "050411",
         "codigo_departamento_ubi":  "05",
         "codigo_provincia_ubi":  "04",
@@ -4877,6 +4907,26 @@
         "nombre_departamento_ubi":  "AYACUCHO",
         "nombre_provincia_ubi":  "LA MAR",
         "nombre_distrito_ubi":  "ORONCCOY",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
+        "id_ubi":  "050413",
+        "codigo_departamento_ubi":  "05",
+        "codigo_provincia_ubi":  "04",
+        "codigo_distrito_ubi":  "13",
+        "nombre_departamento_ubi":  "AYACUCHO",
+        "nombre_provincia_ubi":  "LA MAR",
+        "nombre_distrito_ubi":  "PATIBAMBA",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
+        "id_ubi":  "050415",
+        "codigo_departamento_ubi":  "05",
+        "codigo_provincia_ubi":  "04",
+        "codigo_distrito_ubi":  "15",
+        "nombre_departamento_ubi":  "AYACUCHO",
+        "nombre_provincia_ubi":  "LA MAR",
+        "nombre_distrito_ubi":  "RIO MAGDALENA",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -4917,6 +4967,16 @@
         "nombre_departamento_ubi":  "AYACUCHO",
         "nombre_provincia_ubi":  "LA MAR",
         "nombre_distrito_ubi":  "TAMBO",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
+        "id_ubi":  "050412",
+        "codigo_departamento_ubi":  "05",
+        "codigo_provincia_ubi":  "04",
+        "codigo_distrito_ubi":  "12",
+        "nombre_departamento_ubi":  "AYACUCHO",
+        "nombre_provincia_ubi":  "LA MAR",
+        "nombre_distrito_ubi":  "UNIÓN PROGRESO",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -5480,6 +5540,16 @@
         "estado_ubi":  "HABILITADO"
     },
     {
+        "id_ubi":  "050708",
+        "codigo_departamento_ubi":  "05",
+        "codigo_provincia_ubi":  "07",
+        "codigo_distrito_ubi":  "08",
+        "nombre_departamento_ubi":  "AYACUCHO",
+        "nombre_provincia_ubi":  "VÍCTOR FAJARDO",
+        "nombre_distrito_ubi":  "HUALLA",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
         "id_ubi":  "050709",
         "codigo_departamento_ubi":  "05",
         "codigo_provincia_ubi":  "07",
@@ -5507,16 +5577,6 @@
         "nombre_departamento_ubi":  "AYACUCHO",
         "nombre_provincia_ubi":  "VÍCTOR FAJARDO",
         "nombre_distrito_ubi":  "HUANCARAYLLA",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "050708",
-        "codigo_departamento_ubi":  "05",
-        "codigo_provincia_ubi":  "07",
-        "codigo_distrito_ubi":  "08",
-        "nombre_departamento_ubi":  "AYACUCHO",
-        "nombre_provincia_ubi":  "VÍCTOR FAJARDO",
-        "nombre_distrito_ubi":  "HUAYA",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -5647,16 +5707,6 @@
         "nombre_departamento_ubi":  "CAJAMARCA",
         "nombre_provincia_ubi":  "CAJABAMBA",
         "nombre_distrito_ubi":  "CONDEBAMBA",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "060204",
-        "codigo_departamento_ubi":  "06",
-        "codigo_provincia_ubi":  "02",
-        "codigo_distrito_ubi":  "04",
-        "nombre_departamento_ubi":  "CAJAMARCA",
-        "nombre_provincia_ubi":  "CAJABAMBA",
-        "nombre_distrito_ubi":  "SAYAPULLO",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -6097,16 +6147,6 @@
         "nombre_departamento_ubi":  "CAJAMARCA",
         "nombre_provincia_ubi":  "CHOTA",
         "nombre_distrito_ubi":  "TOCMOCHE",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "060402",
-        "codigo_departamento_ubi":  "06",
-        "codigo_provincia_ubi":  "04",
-        "codigo_distrito_ubi":  "02",
-        "nombre_departamento_ubi":  "CAJAMARCA",
-        "nombre_provincia_ubi":  "CONTUMAZÁ",
-        "nombre_distrito_ubi":  "CASCAS",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -7620,6 +7660,16 @@
         "estado_ubi":  "HABILITADO"
     },
     {
+        "id_ubi":  "070917",
+        "codigo_departamento_ubi":  "07",
+        "codigo_provincia_ubi":  "09",
+        "codigo_distrito_ubi":  "17",
+        "nombre_departamento_ubi":  "CUSCO",
+        "nombre_provincia_ubi":  "LA CONVENCIÓN",
+        "nombre_distrito_ubi":  "CIELO PUNCO",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
         "id_ubi":  "070902",
         "codigo_departamento_ubi":  "07",
         "codigo_provincia_ubi":  "09",
@@ -7657,6 +7707,26 @@
         "nombre_departamento_ubi":  "CUSCO",
         "nombre_provincia_ubi":  "LA CONVENCIÓN",
         "nombre_distrito_ubi":  "KIMBIRI",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
+        "id_ubi":  "070916",
+        "codigo_departamento_ubi":  "07",
+        "codigo_provincia_ubi":  "09",
+        "codigo_distrito_ubi":  "16",
+        "nombre_departamento_ubi":  "CUSCO",
+        "nombre_provincia_ubi":  "LA CONVENCIÓN",
+        "nombre_distrito_ubi":  "KUMPIRUSHIATO",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
+        "id_ubi":  "070918",
+        "codigo_departamento_ubi":  "07",
+        "codigo_provincia_ubi":  "09",
+        "codigo_distrito_ubi":  "18",
+        "nombre_departamento_ubi":  "CUSCO",
+        "nombre_provincia_ubi":  "LA CONVENCIÓN",
+        "nombre_distrito_ubi":  "MANITEA",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -7727,6 +7797,16 @@
         "nombre_departamento_ubi":  "CUSCO",
         "nombre_provincia_ubi":  "LA CONVENCIÓN",
         "nombre_distrito_ubi":  "SANTA TERESA",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
+        "id_ubi":  "070919",
+        "codigo_departamento_ubi":  "07",
+        "codigo_provincia_ubi":  "09",
+        "codigo_distrito_ubi":  "19",
+        "nombre_departamento_ubi":  "CUSCO",
+        "nombre_provincia_ubi":  "LA CONVENCIÓN",
+        "nombre_distrito_ubi":  "UNIÓN ASHÁNINKA",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -8930,6 +9010,16 @@
         "estado_ubi":  "HABILITADO"
     },
     {
+        "id_ubi":  "080534",
+        "codigo_departamento_ubi":  "08",
+        "codigo_provincia_ubi":  "05",
+        "codigo_distrito_ubi":  "34",
+        "nombre_departamento_ubi":  "HUANCAVELICA",
+        "nombre_provincia_ubi":  "TAYACAJA",
+        "nombre_distrito_ubi":  "COCHABAMBA",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
         "id_ubi":  "080506",
         "codigo_departamento_ubi":  "08",
         "codigo_provincia_ubi":  "05",
@@ -8960,16 +9050,6 @@
         "estado_ubi":  "HABILITADO"
     },
     {
-        "id_ubi":  "080527",
-        "codigo_departamento_ubi":  "08",
-        "codigo_provincia_ubi":  "05",
-        "codigo_distrito_ubi":  "27",
-        "nombre_departamento_ubi":  "HUANCAVELICA",
-        "nombre_provincia_ubi":  "TAYACAJA",
-        "nombre_distrito_ubi":  "HUANDO",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
         "id_ubi":  "080512",
         "codigo_departamento_ubi":  "08",
         "codigo_provincia_ubi":  "05",
@@ -8980,6 +9060,16 @@
         "estado_ubi":  "HABILITADO"
     },
     {
+        "id_ubi":  "080533",
+        "codigo_departamento_ubi":  "08",
+        "codigo_provincia_ubi":  "05",
+        "codigo_distrito_ubi":  "33",
+        "nombre_departamento_ubi":  "HUANCAVELICA",
+        "nombre_provincia_ubi":  "TAYACAJA",
+        "nombre_distrito_ubi":  "LAMBRAS",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
         "id_ubi":  "080515",
         "codigo_departamento_ubi":  "08",
         "codigo_provincia_ubi":  "05",
@@ -8987,16 +9077,6 @@
         "nombre_departamento_ubi":  "HUANCAVELICA",
         "nombre_provincia_ubi":  "TAYACAJA",
         "nombre_distrito_ubi":  "ÑAHUIMPUQUIO",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "080524",
-        "codigo_departamento_ubi":  "08",
-        "codigo_provincia_ubi":  "05",
-        "codigo_distrito_ubi":  "24",
-        "nombre_departamento_ubi":  "HUANCAVELICA",
-        "nombre_provincia_ubi":  "TAYACAJA",
-        "nombre_distrito_ubi":  "PACHAMARCA",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -9200,56 +9280,6 @@
         "estado_ubi":  "HABILITADO"
     },
     {
-        "id_ubi":  "090324",
-        "codigo_departamento_ubi":  "09",
-        "codigo_provincia_ubi":  "03",
-        "codigo_distrito_ubi":  "24",
-        "nombre_departamento_ubi":  "HUÁNUCO",
-        "nombre_provincia_ubi":  "DOS DE MAYO",
-        "nombre_distrito_ubi":  "APARICIO POMARES (CHUPAN)",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "090325",
-        "codigo_departamento_ubi":  "09",
-        "codigo_provincia_ubi":  "03",
-        "codigo_distrito_ubi":  "25",
-        "nombre_departamento_ubi":  "HUÁNUCO",
-        "nombre_provincia_ubi":  "DOS DE MAYO",
-        "nombre_distrito_ubi":  "BAÑOS",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "090326",
-        "codigo_departamento_ubi":  "09",
-        "codigo_provincia_ubi":  "03",
-        "codigo_distrito_ubi":  "26",
-        "nombre_departamento_ubi":  "HUÁNUCO",
-        "nombre_provincia_ubi":  "DOS DE MAYO",
-        "nombre_distrito_ubi":  "CAHUAC",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "090327",
-        "codigo_departamento_ubi":  "09",
-        "codigo_provincia_ubi":  "03",
-        "codigo_distrito_ubi":  "27",
-        "nombre_departamento_ubi":  "HUÁNUCO",
-        "nombre_provincia_ubi":  "DOS DE MAYO",
-        "nombre_distrito_ubi":  "CHACABAMBA",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "090328",
-        "codigo_departamento_ubi":  "09",
-        "codigo_provincia_ubi":  "03",
-        "codigo_distrito_ubi":  "28",
-        "nombre_departamento_ubi":  "HUÁNUCO",
-        "nombre_provincia_ubi":  "DOS DE MAYO",
-        "nombre_distrito_ubi":  "CHAVINILLO",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
         "id_ubi":  "090307",
         "codigo_departamento_ubi":  "09",
         "codigo_provincia_ubi":  "03",
@@ -9257,46 +9287,6 @@
         "nombre_departamento_ubi":  "HUÁNUCO",
         "nombre_provincia_ubi":  "DOS DE MAYO",
         "nombre_distrito_ubi":  "CHUQUIS",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "090302",
-        "codigo_departamento_ubi":  "09",
-        "codigo_provincia_ubi":  "03",
-        "codigo_distrito_ubi":  "02",
-        "nombre_departamento_ubi":  "HUÁNUCO",
-        "nombre_provincia_ubi":  "DOS DE MAYO",
-        "nombre_distrito_ubi":  "HUALLANCA",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "090329",
-        "codigo_departamento_ubi":  "09",
-        "codigo_provincia_ubi":  "03",
-        "codigo_distrito_ubi":  "29",
-        "nombre_departamento_ubi":  "HUÁNUCO",
-        "nombre_provincia_ubi":  "DOS DE MAYO",
-        "nombre_distrito_ubi":  "JACAS CHICO",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "090330",
-        "codigo_departamento_ubi":  "09",
-        "codigo_provincia_ubi":  "03",
-        "codigo_distrito_ubi":  "30",
-        "nombre_departamento_ubi":  "HUÁNUCO",
-        "nombre_provincia_ubi":  "DOS DE MAYO",
-        "nombre_distrito_ubi":  "JESUS",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "090331",
-        "codigo_departamento_ubi":  "09",
-        "codigo_provincia_ubi":  "03",
-        "codigo_distrito_ubi":  "31",
-        "nombre_departamento_ubi":  "HUÁNUCO",
-        "nombre_provincia_ubi":  "DOS DE MAYO",
-        "nombre_distrito_ubi":  "JIVIA",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -9320,16 +9310,6 @@
         "estado_ubi":  "HABILITADO"
     },
     {
-        "id_ubi":  "090332",
-        "codigo_departamento_ubi":  "09",
-        "codigo_provincia_ubi":  "03",
-        "codigo_distrito_ubi":  "32",
-        "nombre_departamento_ubi":  "HUÁNUCO",
-        "nombre_provincia_ubi":  "DOS DE MAYO",
-        "nombre_distrito_ubi":  "OBAS",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
         "id_ubi":  "090314",
         "codigo_departamento_ubi":  "09",
         "codigo_provincia_ubi":  "03",
@@ -9337,26 +9317,6 @@
         "nombre_departamento_ubi":  "HUÁNUCO",
         "nombre_provincia_ubi":  "DOS DE MAYO",
         "nombre_distrito_ubi":  "PACHAS",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "090333",
-        "codigo_departamento_ubi":  "09",
-        "codigo_provincia_ubi":  "03",
-        "codigo_distrito_ubi":  "33",
-        "nombre_departamento_ubi":  "HUÁNUCO",
-        "nombre_provincia_ubi":  "DOS DE MAYO",
-        "nombre_distrito_ubi":  "PAMPAMARCA",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "090334",
-        "codigo_departamento_ubi":  "09",
-        "codigo_provincia_ubi":  "03",
-        "codigo_distrito_ubi":  "34",
-        "nombre_departamento_ubi":  "HUÁNUCO",
-        "nombre_provincia_ubi":  "DOS DE MAYO",
-        "nombre_distrito_ubi":  "QUEROPALCA",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -9377,36 +9337,6 @@
         "nombre_departamento_ubi":  "HUÁNUCO",
         "nombre_provincia_ubi":  "DOS DE MAYO",
         "nombre_distrito_ubi":  "RIPAN",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "090335",
-        "codigo_departamento_ubi":  "09",
-        "codigo_provincia_ubi":  "03",
-        "codigo_distrito_ubi":  "35",
-        "nombre_departamento_ubi":  "HUÁNUCO",
-        "nombre_provincia_ubi":  "DOS DE MAYO",
-        "nombre_distrito_ubi":  "RONDOS",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "090336",
-        "codigo_departamento_ubi":  "09",
-        "codigo_provincia_ubi":  "03",
-        "codigo_distrito_ubi":  "36",
-        "nombre_departamento_ubi":  "HUÁNUCO",
-        "nombre_provincia_ubi":  "DOS DE MAYO",
-        "nombre_distrito_ubi":  "SAN FRANCISCO DE ASIS",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "090337",
-        "codigo_departamento_ubi":  "09",
-        "codigo_provincia_ubi":  "03",
-        "codigo_distrito_ubi":  "37",
-        "nombre_departamento_ubi":  "HUÁNUCO",
-        "nombre_provincia_ubi":  "DOS DE MAYO",
-        "nombre_distrito_ubi":  "SAN MIGUEL DE CAURI",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -9656,7 +9586,7 @@
         "codigo_distrito_ubi":  "05",
         "nombre_departamento_ubi":  "HUÁNUCO",
         "nombre_provincia_ubi":  "HUÁNUCO",
-        "nombre_distrito_ubi":  "QUISQUI (KICHKI)",
+        "nombre_distrito_ubi":  "QUISQUI",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -10590,6 +10520,16 @@
         "estado_ubi":  "HABILITADO"
     },
     {
+        "id_ubi":  "110807",
+        "codigo_departamento_ubi":  "11",
+        "codigo_provincia_ubi":  "08",
+        "codigo_distrito_ubi":  "07",
+        "nombre_departamento_ubi":  "JUNÍN",
+        "nombre_provincia_ubi":  "CHANCHAMAYO",
+        "nombre_distrito_ubi":  "SANGANI",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
         "id_ubi":  "110803",
         "codigo_departamento_ubi":  "11",
         "codigo_provincia_ubi":  "08",
@@ -10927,16 +10867,6 @@
         "nombre_departamento_ubi":  "JUNÍN",
         "nombre_provincia_ubi":  "HUANCAYO",
         "nombre_distrito_ubi":  "EL TAMBO",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "110137",
-        "codigo_departamento_ubi":  "11",
-        "codigo_provincia_ubi":  "01",
-        "codigo_distrito_ubi":  "37",
-        "nombre_departamento_ubi":  "JUNÍN",
-        "nombre_provincia_ubi":  "HUANCAYO",
-        "nombre_distrito_ubi":  "HUACHOCOLPA",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -12480,6 +12410,16 @@
         "estado_ubi":  "HABILITADO"
     },
     {
+        "id_ubi":  "120113",
+        "codigo_departamento_ubi":  "12",
+        "codigo_provincia_ubi":  "01",
+        "codigo_distrito_ubi":  "13",
+        "nombre_departamento_ubi":  "LA LIBERTAD",
+        "nombre_provincia_ubi":  "TRUJILLO",
+        "nombre_distrito_ubi":  "ALTO TRUJILLO",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
         "id_ubi":  "120110",
         "codigo_departamento_ubi":  "12",
         "codigo_provincia_ubi":  "01",
@@ -13550,16 +13490,6 @@
         "estado_ubi":  "HABILITADO"
     },
     {
-        "id_ubi":  "140631",
-        "codigo_departamento_ubi":  "14",
-        "codigo_provincia_ubi":  "06",
-        "codigo_distrito_ubi":  "31",
-        "nombre_departamento_ubi":  "LIMA",
-        "nombre_provincia_ubi":  "HUAROCHIRÍ",
-        "nombre_distrito_ubi":  "LARAOS",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
         "id_ubi":  "140612",
         "codigo_departamento_ubi":  "14",
         "codigo_provincia_ubi":  "06",
@@ -13697,6 +13627,16 @@
         "nombre_departamento_ubi":  "LIMA",
         "nombre_provincia_ubi":  "HUAROCHIRÍ",
         "nombre_distrito_ubi":  "SAN PEDRO DE HUANCAYRE",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
+        "id_ubi":  "140631",
+        "codigo_departamento_ubi":  "14",
+        "codigo_provincia_ubi":  "06",
+        "codigo_distrito_ubi":  "31",
+        "nombre_departamento_ubi":  "LIMA",
+        "nombre_provincia_ubi":  "HUAROCHIRÍ",
+        "nombre_distrito_ubi":  "SAN PEDRO DE LARAOS",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -14710,16 +14650,6 @@
         "estado_ubi":  "HABILITADO"
     },
     {
-        "id_ubi":  "150212",
-        "codigo_departamento_ubi":  "15",
-        "codigo_provincia_ubi":  "02",
-        "codigo_distrito_ubi":  "12",
-        "nombre_departamento_ubi":  "LORETO",
-        "nombre_provincia_ubi":  "ALTO AMAZONAS",
-        "nombre_distrito_ubi":  "ANDOAS",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
         "id_ubi":  "150202",
         "codigo_departamento_ubi":  "15",
         "codigo_provincia_ubi":  "02",
@@ -14727,26 +14657,6 @@
         "nombre_departamento_ubi":  "LORETO",
         "nombre_provincia_ubi":  "ALTO AMAZONAS",
         "nombre_distrito_ubi":  "BALSAPUERTO",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "150203",
-        "codigo_departamento_ubi":  "15",
-        "codigo_provincia_ubi":  "02",
-        "codigo_distrito_ubi":  "03",
-        "nombre_departamento_ubi":  "LORETO",
-        "nombre_provincia_ubi":  "ALTO AMAZONAS",
-        "nombre_distrito_ubi":  "BARRANCA",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "150204",
-        "codigo_departamento_ubi":  "15",
-        "codigo_provincia_ubi":  "02",
-        "codigo_distrito_ubi":  "04",
-        "nombre_departamento_ubi":  "LORETO",
-        "nombre_provincia_ubi":  "ALTO AMAZONAS",
-        "nombre_distrito_ubi":  "CAHUAPANAS",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -14767,36 +14677,6 @@
         "nombre_departamento_ubi":  "LORETO",
         "nombre_provincia_ubi":  "ALTO AMAZONAS",
         "nombre_distrito_ubi":  "LAGUNAS",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "150207",
-        "codigo_departamento_ubi":  "15",
-        "codigo_provincia_ubi":  "02",
-        "codigo_distrito_ubi":  "07",
-        "nombre_departamento_ubi":  "LORETO",
-        "nombre_provincia_ubi":  "ALTO AMAZONAS",
-        "nombre_distrito_ubi":  "MANSERICHE",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "150208",
-        "codigo_departamento_ubi":  "15",
-        "codigo_provincia_ubi":  "02",
-        "codigo_distrito_ubi":  "08",
-        "nombre_departamento_ubi":  "LORETO",
-        "nombre_provincia_ubi":  "ALTO AMAZONAS",
-        "nombre_distrito_ubi":  "MORONA",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "150209",
-        "codigo_departamento_ubi":  "15",
-        "codigo_provincia_ubi":  "02",
-        "codigo_distrito_ubi":  "09",
-        "nombre_departamento_ubi":  "LORETO",
-        "nombre_provincia_ubi":  "ALTO AMAZONAS",
-        "nombre_distrito_ubi":  "PASTAZA",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -14827,16 +14707,6 @@
         "nombre_departamento_ubi":  "LORETO",
         "nombre_provincia_ubi":  "ALTO AMAZONAS",
         "nombre_distrito_ubi":  "YURIMAGUAS",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "150801",
-        "codigo_departamento_ubi":  "15",
-        "codigo_provincia_ubi":  "08",
-        "codigo_distrito_ubi":  "01",
-        "nombre_departamento_ubi":  "LORETO",
-        "nombre_provincia_ubi":  "CORONEL PORTILLO",
-        "nombre_distrito_ubi":  "MASISEA",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -14980,6 +14850,16 @@
         "estado_ubi":  "HABILITADO"
     },
     {
+        "id_ubi":  "150605",
+        "codigo_departamento_ubi":  "15",
+        "codigo_provincia_ubi":  "06",
+        "codigo_distrito_ubi":  "05",
+        "nombre_departamento_ubi":  "LORETO",
+        "nombre_provincia_ubi":  "MARISCAL RAMÓN CASTILLA",
+        "nombre_distrito_ubi":  "SANTA ROSA DE LORETO",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
         "id_ubi":  "150603",
         "codigo_departamento_ubi":  "15",
         "codigo_provincia_ubi":  "06",
@@ -15080,16 +14960,6 @@
         "estado_ubi":  "HABILITADO"
     },
     {
-        "id_ubi":  "150107",
-        "codigo_departamento_ubi":  "15",
-        "codigo_provincia_ubi":  "01",
-        "codigo_distrito_ubi":  "07",
-        "nombre_departamento_ubi":  "LORETO",
-        "nombre_provincia_ubi":  "MAYNAS",
-        "nombre_distrito_ubi":  "PUTUMAYO",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
         "id_ubi":  "150113",
         "codigo_departamento_ubi":  "15",
         "codigo_provincia_ubi":  "01",
@@ -15100,16 +14970,6 @@
         "estado_ubi":  "HABILITADO"
     },
     {
-        "id_ubi":  "150114",
-        "codigo_departamento_ubi":  "15",
-        "codigo_provincia_ubi":  "01",
-        "codigo_distrito_ubi":  "14",
-        "nombre_departamento_ubi":  "LORETO",
-        "nombre_provincia_ubi":  "MAYNAS",
-        "nombre_distrito_ubi":  "TENIENTE MANUEL CLAVERO",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
         "id_ubi":  "150108",
         "codigo_departamento_ubi":  "15",
         "codigo_provincia_ubi":  "01",
@@ -15117,16 +14977,6 @@
         "nombre_departamento_ubi":  "LORETO",
         "nombre_provincia_ubi":  "MAYNAS",
         "nombre_distrito_ubi":  "TORRES CAUSANA",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "150109",
-        "codigo_departamento_ubi":  "15",
-        "codigo_provincia_ubi":  "01",
-        "codigo_distrito_ubi":  "09",
-        "nombre_departamento_ubi":  "LORETO",
-        "nombre_provincia_ubi":  "MAYNAS",
-        "nombre_distrito_ubi":  "YAQUERANA",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -15627,6 +15477,16 @@
         "nombre_departamento_ubi":  "MOQUEGUA",
         "nombre_provincia_ubi":  "MARISCAL NIETO",
         "nombre_distrito_ubi":  "SAMEGUA",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
+        "id_ubi":  "170107",
+        "codigo_departamento_ubi":  "17",
+        "codigo_provincia_ubi":  "01",
+        "codigo_distrito_ubi":  "07",
+        "nombre_departamento_ubi":  "MOQUEGUA",
+        "nombre_provincia_ubi":  "MARISCAL NIETO",
+        "nombre_distrito_ubi":  "SAN ANTONIO",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -18430,6 +18290,16 @@
         "estado_ubi":  "HABILITADO"
     },
     {
+        "id_ubi":  "210806",
+        "codigo_departamento_ubi":  "21",
+        "codigo_provincia_ubi":  "08",
+        "codigo_distrito_ubi":  "06",
+        "nombre_departamento_ubi":  "SAN MARTÍN",
+        "nombre_provincia_ubi":  "TOCACHE",
+        "nombre_distrito_ubi":  "SANTA LUCIA",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
         "id_ubi":  "210804",
         "codigo_departamento_ubi":  "21",
         "codigo_provincia_ubi":  "08",
@@ -18876,7 +18746,7 @@
         "codigo_distrito_ubi":  "01",
         "nombre_departamento_ubi":  "UCAYALI",
         "nombre_provincia_ubi":  "ATALAYA",
-        "nombre_distrito_ubi":  "RAYMONDI",
+        "nombre_distrito_ubi":  "RAIMONDI",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -18990,6 +18860,16 @@
         "estado_ubi":  "HABILITADO"
     },
     {
+        "id_ubi":  "250206",
+        "codigo_departamento_ubi":  "25",
+        "codigo_provincia_ubi":  "02",
+        "codigo_distrito_ubi":  "06",
+        "nombre_departamento_ubi":  "UCAYALI",
+        "nombre_provincia_ubi":  "PADRE ABAD",
+        "nombre_distrito_ubi":  "BOQUERON",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
         "id_ubi":  "250203",
         "codigo_departamento_ubi":  "25",
         "codigo_provincia_ubi":  "02",
@@ -18997,6 +18877,16 @@
         "nombre_departamento_ubi":  "UCAYALI",
         "nombre_provincia_ubi":  "PADRE ABAD",
         "nombre_distrito_ubi":  "CURIMANA",
+        "estado_ubi":  "HABILITADO"
+    },
+    {
+        "id_ubi":  "250207",
+        "codigo_departamento_ubi":  "25",
+        "codigo_provincia_ubi":  "02",
+        "codigo_distrito_ubi":  "07",
+        "nombre_departamento_ubi":  "UCAYALI",
+        "nombre_provincia_ubi":  "PADRE ABAD",
+        "nombre_distrito_ubi":  "HUIPOCA",
         "estado_ubi":  "HABILITADO"
     },
     {
@@ -19037,16 +18927,6 @@
         "nombre_departamento_ubi":  "UCAYALI",
         "nombre_provincia_ubi":  "PURÚS",
         "nombre_distrito_ubi":  "PURUS",
-        "estado_ubi":  "HABILITADO"
-    },
-    {
-        "id_ubi":  "250207",
-        "codigo_departamento_ubi":  "25",
-        "codigo_provincia_ubi":  "02",
-        "codigo_distrito_ubi":  "07",
-        "nombre_departamento_ubi":  "UCAYALI",
-        "nombre_provincia_ubi":  "PADRE ABAD",
-        "nombre_distrito_ubi":  "BOQUERON",
         "estado_ubi":  "HABILITADO"
     }
 ]

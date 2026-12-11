@@ -25,7 +25,7 @@ export function FichaPostulante({ asistente, control }: { asistente: DatosAsiste
         <section className="shadow-card flex gap-4 rounded-2xl border border-zinc-200/80 bg-white p-4 lg:flex-col lg:items-center lg:text-center dark:border-white/[0.07] dark:bg-white/[0.02] dark:shadow-none">
             <div
                 className={cn(
-                    'relative flex aspect-[3/4] w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border lg:w-40',
+                    'relative flex aspect-[3/4] w-24 shrink-0 items-center justify-center self-start overflow-hidden rounded-xl border lg:w-40 lg:self-center',
                     actual ? 'border-zinc-200/80 dark:border-white/[0.08]' : 'border-dashed border-zinc-300 bg-zinc-50 dark:border-white/[0.12] dark:bg-white/[0.03]',
                 )}
             >

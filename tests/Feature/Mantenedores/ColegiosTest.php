@@ -264,7 +264,7 @@ test('authorized users can delete a colegio without inscripciones', function () 
         ->and($colegioEliminado?->id_usuario_eliminador)->toBe($usuario->id_usu);
 });
 
-test('authenticated users cannot register duplicated colegio by codigo modular or name', function () {
+test('a colegio cannot repeat a code but can share its name with another colegio', function () {
     $usuario = Usuario::factory()->create();
     otorgarPermisosColegio($usuario, ['colegio_indice', 'colegio_crear']);
 
@@ -272,6 +272,7 @@ test('authenticated users cannot register duplicated colegio by codigo modular o
         'id_col' => '0915389',
         'codigo_modular_col' => '0915389',
         'nombre_col' => 'AGROPECUARIO PADRE ABAD',
+        'nivel_col' => 'Secundaria',
         'estado_col' => 'HABILITADO',
     ]);
 
@@ -280,8 +281,15 @@ test('authenticated users cannot register duplicated colegio by codigo modular o
         ->assertSessionHasErrors([
             'id' => 'Ya existe un colegio con ese código.',
             'codigo_modular' => 'Ya existe un colegio con ese código modular.',
-            'nombre' => 'Ya existe un colegio con ese nombre.',
         ]);
+
+    $this->actingAs($usuario)
+        ->post(route('mantenedor-colegios.store'), ['id' => '1234567', 'codigo_modular' => '1234567', 'nombre' => 'Agropecuario Padre Abad', 'nivel' => 'Secundaria de Adultos'])
+        ->assertSessionHasNoErrors();
+
+    expect(Colegio::query()->find('1234567'))
+        ->nombre_col->toBe('AGROPECUARIO PADRE ABAD')
+        ->nivel_col->toBe('Secundaria de Adultos');
 });
 
 test('authenticated users cannot delete a colegio with inscripciones', function () {

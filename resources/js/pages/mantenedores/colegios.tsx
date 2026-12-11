@@ -15,6 +15,8 @@ interface Colegio {
     id: string;
     codigoModular: string | null;
     nombre: string;
+    /** Nivel del código modular: Secundaria, Secundaria de Adultos, Básica Alternativa… */
+    nivel: string | null;
     idTipo: number | null;
     tipo: string | null;
     ubigeo: { codigo: string; etiqueta: string; ubicacion: string } | null;
@@ -36,11 +38,12 @@ const textoTenue = 'text-zinc-400 dark:text-zinc-500';
 export default function Colegios({ colegios, filtros, tipos }: PropsColegios) {
     const [etiquetaUbigeo, setEtiquetaUbigeo] = useState('');
     const { formulario, control } = useCatalogo({
-        vacio: { id: '', codigo_modular: '', nombre: '', id_tipo_colegio: '', id_ubigeo: '', direccion: '' },
+        vacio: { id: '', codigo_modular: '', nombre: '', nivel: '', id_tipo_colegio: '', id_ubigeo: '', direccion: '' },
         aFormulario: (colegio: Colegio) => ({
             id: colegio.id,
             codigo_modular: colegio.codigoModular ?? '',
             nombre: colegio.nombre,
+            nivel: colegio.nivel ?? '',
             id_tipo_colegio: colegio.idTipo === null ? '' : String(colegio.idTipo),
             id_ubigeo: colegio.ubigeo?.codigo ?? '',
             direccion: colegio.direccion ?? '',
@@ -58,7 +61,7 @@ export default function Colegios({ colegios, filtros, tipos }: PropsColegios) {
             paginado={colegios}
             filtros={filtros}
             catalogo={control}
-            placeholderBusqueda="Buscar por código, nombre o dirección"
+            placeholderBusqueda="Buscar por código, nombre, nivel o dirección"
             vacio={{ icono: School, titulo: 'No se encontraron colegios registrados.' }}
             filtrosExtra={(cambiar, filtro) => (
                 <FiltroLista valor={String(filtro.tipo ?? '')} alCambiar={(tipo) => cambiar({ tipo }, true)} opciones={tipos} textoTodos="Todos los tipos" />
@@ -66,7 +69,17 @@ export default function Colegios({ colegios, filtros, tipos }: PropsColegios) {
             columnas={[
                 { clave: 'codigo', titulo: 'Código', celda: (colegio) => <span className="font-mono text-xs font-medium text-zinc-700 dark:text-zinc-200">{colegio.id}</span> },
                 { clave: 'modular', titulo: 'Modular', celda: (colegio) => colegio.codigoModular ?? <span className={textoTenue}>Sin código</span> },
-                { clave: 'nombre', titulo: 'Nombre', className: 'whitespace-normal font-medium text-zinc-800 dark:text-zinc-100', celda: (colegio) => colegio.nombre },
+                {
+                    clave: 'nombre',
+                    titulo: 'Nombre',
+                    className: 'whitespace-normal',
+                    celda: (colegio) => (
+                        <>
+                            <span className="block font-medium text-zinc-800 dark:text-zinc-100">{colegio.nombre}</span>
+                            {colegio.nivel && <span className={`block text-xs ${textoTenue}`}>{colegio.nivel}</span>}
+                        </>
+                    ),
+                },
                 { clave: 'tipo', titulo: 'Tipo', celda: (colegio) => colegio.tipo ?? <span className={textoTenue}>Sin tipo</span> },
                 {
                     clave: 'ubicacion',
@@ -107,6 +120,13 @@ export default function Colegios({ colegios, filtros, tipos }: PropsColegios) {
                         onChange={(evento) => formulario.setData('nombre', evento.target.value)}
                         error={formulario.errors.nombre}
                         requerido
+                    />
+                    <CampoTexto
+                        etiqueta="Nivel"
+                        value={formulario.data.nivel}
+                        onChange={(evento) => formulario.setData('nivel', evento.target.value)}
+                        error={formulario.errors.nivel}
+                        ayuda="Por ejemplo: Secundaria, Secundaria de Adultos o Básica Alternativa-Avanzado."
                     />
                     <CampoSelect
                         etiqueta="Tipo de colegio"

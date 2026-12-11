@@ -31,9 +31,32 @@ return [
         [
             'version' => '1.8.1',
             'fecha' => '2026-12-10',
-            'titulo' => 'DNI de los pagos y permisos',
-            'resumen' => 'Ahora se puede corregir el DNI de un pago del banco cuando el alumno pagó con un DNI equivocado o con el de un familiar. Además, los permisos del sistema quedan protegidos: editarlos ya no quita el acceso a los roles que los tienen.',
+            'titulo' => 'Colegios, distritos, DNI de los pagos y permisos',
+            'resumen' => 'El catálogo de colegios se reemplazó por el de códigos modulares del CEPRE y la lista de distritos ahora es la oficial del RENIEC. Ahora se puede corregir el DNI de un pago del banco cuando el alumno pagó con un DNI equivocado o con el de un familiar. Además, los permisos del sistema quedan protegidos: editarlos ya no quita el acceso a los roles que los tienen. También se corrigió el aviso que impedía registrar inscripciones con una regla de pago sin fecha de fin, y la foto estirada en la revisión.',
             'cambios' => [
+                [
+                    'titulo' => 'Nuevo catálogo de colegios',
+                    'modulo' => 'Mantenedores',
+                    'descripcion' => 'El catálogo de colegios se reemplazó por el de códigos modulares que entregó el CEPRE: ahora tiene 26 725 colegios de todo el país, cada uno en su distrito correcto y con su nivel (Secundaria, Secundaria de Adultos, Básica Alternativa…). Antes muchos colegios aparecían en otro distrito, por ejemplo los de Padre Abad en Atalaya, y faltaban los de varios distritos.',
+                    'pasos' => [
+                        'En el paso de información general, busque el colegio por su nombre o su código modular. Debajo de cada resultado aparece su nivel: elija el que corresponde, porque hay colegios con el mismo nombre en varios niveles.',
+                        'Los colegios que no estaban antes no tienen tipo: aparecen tanto con "Colegio nacional" como con "Colegio particular", y la inscripción guarda el tipo que usted eligió.',
+                        'Si un colegio tiene un dato equivocado, corríjalo en Mantenedores › Colegios.',
+                    ],
+                    'ruta' => 'mantenedor-colegios.index',
+                    'permiso' => 'colegio_indice',
+                ],
+                [
+                    'titulo' => 'Lista de distritos del RENIEC',
+                    'modulo' => 'Nueva inscripción',
+                    'descripcion' => 'La lista de distritos (ubigeos) ahora es la oficial del RENIEC, la misma del DNI. Se agregaron 18 distritos que faltaban, como Huipoca y Alto Trujillo, y se corrigieron los nombres equivocados. Boquerón tenía el código de Huipoca: ahora tiene el suyo, y quien lo eligió pasa con él. Ya no se ofrecen los códigos antiguos, de cuando algunas provincias no existían, como Masisea en Loreto.',
+                    'pasos' => [
+                        'En el paso de datos personales, busque el distrito de nacimiento y el de domicilio por su nombre, su provincia o su código.',
+                        'Huipoca y Boquerón, en Padre Abad, ya aparecen cada uno con su propio código.',
+                    ],
+                    'ruta' => 'inscripciones.crear',
+                    'permiso' => 'inscripcion_crear',
+                ],
                 [
                     'titulo' => 'Corregir el DNI de un pago del banco',
                     'modulo' => 'Pagos',
@@ -67,6 +90,24 @@ return [
                     ],
                     'ruta' => 'roles.index',
                     'permiso' => 'rol_indice',
+                ],
+                [
+                    'titulo' => 'Reglas de pago sin fecha de fin',
+                    'modulo' => 'Nueva inscripción',
+                    'descripcion' => 'Antes, si una regla de pago no tenía "Vigente hasta", el asistente la ofrecía en el primer paso, pero al registrar la inscripción salía el aviso "La regla de pago seleccionada ya no se encuentra vigente para esta inscripción" y no se podía terminar. Ahora una regla sin fecha de fin sigue vigente mientras esté habilitada. Además, si la modalidad de pago elegida es solo para otra modalidad de admisión, el aviso lo dice y pide volver al primer paso.',
+                    'pasos' => [
+                        'Si una inscripción no se pudo registrar por ese aviso, hágala de nuevo: el pago del postulante sigue libre.',
+                        'Si una regla de pago debe terminar en una fecha, póngala en "Vigente hasta" en Configuración académica › Reglas de pago.',
+                    ],
+                    'ruta' => 'inscripciones.crear',
+                    'permiso' => 'inscripcion_crear',
+                ],
+                [
+                    'titulo' => 'La foto ya no se ve estirada en la revisión',
+                    'modulo' => 'Nueva inscripción',
+                    'descripcion' => 'En la revisión del último paso, la foto del postulante se veía angosta y alargada cuando los datos ocupaban varias líneas. Ahora conserva su proporción, como en la tarjeta del postulante. Solo era la vista: la foto guardada no cambió.',
+                    'ruta' => 'inscripciones.crear',
+                    'permiso' => 'inscripcion_crear',
                 ],
             ],
         ],

@@ -793,6 +793,42 @@ test('general information validates future graduation year and required postulat
         ->assertSet('pasoActual', 3);
 });
 
+test('a colegio without type can be chosen with the type the postulante says, but not a colegio of the other type', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
+
+    $catalogos = crearCatalogosPasoPersonal();
+    $catalogos['colegio']->update(['id_tipo_colegio' => null]);
+    $particular = TipoColegio::query()->create(['codigo_tco' => 'PRI', 'nombre_tco' => 'PRIVADO', 'estado_tco' => 'HABILITADO']);
+    $colegioParticular = Colegio::query()->create([
+        'id_col' => '1234567',
+        'codigo_modular_col' => '1234567',
+        'nombre_col' => 'COLEGIO PARTICULAR',
+        'id_tipo_colegio' => $particular->id_tco,
+        'estado_col' => 'HABILITADO',
+    ]);
+
+    $this->actingAs($usuario);
+
+    $asistente = AsistentePrueba::personal(test())
+        ->set('inscripcionId', 1)
+        ->set('pasoActual', 3)
+        ->set('generalForm.anio_graduacion', '2025')
+        ->set('generalForm.id_pais_colegio', (string) $catalogos['pais']->id_pai)
+        ->set('generalForm.id_tipo_colegio', (string) $catalogos['tipoColegio']->id_tco)
+        ->set('generalForm.id_colegio', $catalogos['colegio']->id_col)
+        ->set('generalForm.veces_postula_unu', '0')
+        ->set('generalForm.veces_postula_otras', '0')
+        ->call('guardarPasoGeneral')
+        ->assertHasNoErrors(['generalForm.id_colegio']);
+
+    $asistente
+        ->set('pasoActual', 3)
+        ->set('generalForm.id_colegio', $colegioParticular->id_col)
+        ->call('guardarPasoGeneral')
+        ->assertHasErrors(['generalForm.id_colegio']);
+});
+
 test('cannot jump to postulacion step when general information is invalid', function () {
     $usuario = Usuario::factory()->create();
     otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
@@ -1433,6 +1469,41 @@ test('the inscripcion starts by validating a payment and ends active with the pa
         ->and($obligacion->id_regla_pago)->toBe($reglaPago->id_rpa)
         ->and((float) $obligacion->monto_pagado_iop)->toBe(300.0)
         ->and($obligacion->estado_iop)->toBe(EstadoObligacionPago::Parcial)
+        ->and($detalle->fresh()->estado_ibd)->toBe(EstadoImportacionBancoDetalle::Asociado);
+
+    Carbon\Carbon::setTestNow();
+});
+
+test('a payment rule without an end date registers the inscripcion at the end of the wizard', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
+    sembrarConfiguracionAcademicaParaInscripcion();
+    Carbon\Carbon::setTestNow('2026-04-15 10:00:00');
+
+    $persona = crearPersonaParaPostulacion('46027899');
+    $reglaPago = ReglaPago::query()->whereHas('conceptoPago', fn ($query) => $query->where('codigo_cpg', 'INS_CUO'))->firstOrFail();
+    $reglaPago->update(['vigente_hasta_rpa' => null]);
+    $detalle = crearPagoLibrePrueba('46027899', 300, '41677');
+
+    $this->actingAs($usuario);
+
+    $componente = AsistentePrueba::personal(test())
+        ->set('pagoForm.numero_documento', '46027899')
+        ->set('pagoForm.numero_operacion', '41677')
+        ->call('buscarPagosPasoPago')
+        ->set('pagoForm.id_regla_pago', (string) $reglaPago->id_rpa)
+        ->call('confirmarPasoPago')
+        ->assertHasNoErrors()
+        ->assertSet('pasoActual', 2);
+
+    completarInscripcionDePrueba($componente, $persona)
+        ->assertHasNoErrors()
+        ->assertRedirect(route('inscripciones.index'));
+
+    $obligacion = InscripcionObligacionPago::query()->sole();
+
+    expect($obligacion->id_regla_pago)->toBe($reglaPago->id_rpa)
+        ->and(Inscripcion::query()->sole()->estado_ins)->toBe(EstadoInscripcion::Activo)
         ->and($detalle->fresh()->estado_ibd)->toBe(EstadoImportacionBancoDetalle::Asociado);
 
     Carbon\Carbon::setTestNow();

@@ -71,7 +71,9 @@ trait GestionaPasoGeneral
                 'nullable',
                 'string',
                 Rule::exists('tbl_colegio', 'id_col')
-                    ->where('id_tipo_colegio', $this->generalForm['id_tipo_colegio']),
+                    ->where(fn ($query) => $query
+                        ->where('id_tipo_colegio', $this->generalForm['id_tipo_colegio'])
+                        ->orWhereNull('id_tipo_colegio')),
                 function (string $attribute, mixed $value, Closure $fail): void {
                     if ($this->esPaisPeruSeleccionado() && blank($value)) {
                         $fail('Debe seleccionar el colegio de procedencia.');
@@ -80,7 +82,9 @@ trait GestionaPasoGeneral
                     if ($this->esPaisPeruSeleccionado() && filled($value)) {
                         $colegioPerteneceAlTipo = Colegio::query()
                             ->whereKey($value)
-                            ->where('id_tipo_colegio', $this->generalForm['id_tipo_colegio'])
+                            ->where(fn ($query) => $query
+                                ->where('id_tipo_colegio', $this->generalForm['id_tipo_colegio'])
+                                ->orWhereNull('id_tipo_colegio'))
                             ->exists();
 
                         if (! $colegioPerteneceAlTipo) {
