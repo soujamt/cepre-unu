@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use App\Enums\EstadoInscripcion;
 use App\Enums\EstadoValidacionPago;
 use App\Models\FotoPostulante;
 use App\Models\Inscripcion;
@@ -47,17 +46,17 @@ class DocumentosInscripcion
     ];
 
     /**
-     * Ficha de matrícula; si la inscripción está activa, el carnet va en la segunda hoja.
+     * Ficha de matrícula; si la inscripción tiene carnet, va en la segunda hoja.
      */
     public function ficha(Inscripcion $inscripcion): DocumentoPdf
     {
         $inscripcion->loadMissing(self::RELACIONES);
         ['obligacion' => $obligacion, 'pagos' => $pagos] = $this->pagoDeInscripcion($inscripcion);
 
-        $activa = $inscripcion->estado_ins === EstadoInscripcion::Activo;
+        $conCarnet = $inscripcion->emiteCarnet();
 
         return Pdf::loadView('pdf.ficha-matricula', [
-            ...($activa ? $this->datosFirma() : []),
+            ...($conCarnet ? $this->datosFirma() : []),
             'inscripcion' => $inscripcion,
             'persona' => $inscripcion->persona,
             'obligacion' => $obligacion,
@@ -65,7 +64,7 @@ class DocumentosInscripcion
             'convenio' => $inscripcion->convenio(),
             'foto' => FotoPostulante::deDocumento($inscripcion->persona?->numero_documento_per)?->comoDataUri(),
             'logo' => $this->logo(),
-            'carnet' => $activa ? $this->datosCarnet($inscripcion) : null,
+            'carnet' => $conCarnet ? $this->datosCarnet($inscripcion) : null,
         ])->setPaper('a4');
     }
 

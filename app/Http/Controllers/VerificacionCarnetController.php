@@ -12,8 +12,8 @@ use Illuminate\Support\Str;
 class VerificacionCarnetController extends Controller
 {
     /**
-     * Página pública a la que lleva el QR del carnet: datos del estudiante, la modalidad de
-     * pago de su inscripción y el monto pagado.
+     * Página pública a la que lleva el QR del carnet: si el estudiante es APTO o aún debe parte
+     * del pago, sus datos, la modalidad de pago de su inscripción y el monto pagado.
      */
     public function __invoke(string $token, DocumentosInscripcion $documentos): View
     {
@@ -24,9 +24,13 @@ class VerificacionCarnetController extends Controller
 
         $persona = $inscripcion->persona;
         $documento = (string) $persona?->numero_documento_per;
+        $esApto = $inscripcion->estado_ins === EstadoInscripcion::Activo;
 
         return view('verificacion-carnet', [
-            'esValido' => $inscripcion->estado_ins === EstadoInscripcion::Activo,
+            'esValido' => $esApto,
+            'faltaPagar' => ! $esApto && $inscripcion->emiteCarnet()
+                ? 'S/ '.number_format((float) $inscripcion->obligacionInscripcion()?->saldo_iop, 2)
+                : null,
             'nombre' => trim($persona?->nombres_per.' '.$persona?->apellido_paterno_per.' '.$persona?->apellido_materno_per),
             'documento' => Str::mask($documento, '*', 0, max(strlen($documento) - 4, 0)),
             'proceso' => $inscripcion->proceso?->nombre_pro,

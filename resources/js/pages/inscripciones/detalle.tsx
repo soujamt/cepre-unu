@@ -24,6 +24,8 @@ interface PropsDetalle {
         codigo: string;
         estado: string;
         enRevision: boolean;
+        /** APTO, o NO APTO con una cuota pagada: el QR dice si es APTO. */
+        conCarnet: boolean;
         origen: string | null;
         fecha: string | null;
         motivoAnulacion: string | null;
@@ -170,7 +172,7 @@ export default function Detalle({ inscripcion, persona, postulacion, obligacione
                             Ficha
                         </a>
                     </Button>
-                    {inscripcion.estado === 'ACTIVO' && (
+                    {inscripcion.conCarnet && (
                         <Button variant="outline" asChild>
                             <a href={carnet.url(inscripcion.id)} target="_blank" rel="noopener">
                                 <IdCard className="size-4.5" />

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\EstadoInscripcion;
 use App\Models\Inscripcion;
 use App\Support\DocumentosInscripcion;
 use Illuminate\Http\Response;
@@ -23,13 +22,13 @@ class DocumentoInscripcionController extends Controller
     }
 
     /**
-     * Carnet de una inscripción ACTIVA.
+     * Carnet de una inscripción APTO o de una NO APTO que ya pagó una cuota.
      */
     public function carnet(string $inscripcion): Response
     {
         $registro = $this->resolverInscripcion($inscripcion);
 
-        abort_unless($registro->estado_ins === EstadoInscripcion::Activo, 409, 'El carnet solo se genera para inscripciones ACTIVAS.');
+        abort_unless($registro->emiteCarnet(), 409, 'El carnet se genera para inscripciones APTO o con una cuota pagada.');
 
         return $this->documentos->carnets(collect([$registro]))->stream("carnet-{$registro->codigo_ins}.pdf");
     }
@@ -62,7 +61,7 @@ class DocumentoInscripcionController extends Controller
 
         return [
             'ficha' => URL::temporarySignedRoute('publico.ficha', $vence, ['inscripcion' => $id]),
-            'carnet' => $inscripcion->estado_ins === EstadoInscripcion::Activo
+            'carnet' => $inscripcion->emiteCarnet()
                 ? URL::temporarySignedRoute('publico.carnet', $vence, ['inscripcion' => $id])
                 : null,
         ];

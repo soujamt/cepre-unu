@@ -4,7 +4,7 @@
 
 Este documento resume con diagramas **qué se hace y en qué orden** para que el sistema funcione de punta a punta. Empieza en la puesta en marcha y termina cuando el postulante tiene su ficha y su carnet y aparece en los reportes.
 
-> **Actualizado en diciembre de 2026:** la inscripción se muestra como **APTO** (internamente ACTIVO) y **NO APTO** (internamente PENDIENTE), y es APTO solo con el pago completo (con la primera cuota queda NO APTO); código de autorización del proceso para un documento aún no emitido; cambio de carrera y de turno cobrados por separado con su regla de pago; aulas virtuales con enlace; lista de estudiantes por aula; ficha con el carnet en la segunda hoja.
+> **Actualizado en diciembre de 2026:** la inscripción se muestra como **APTO** (internamente ACTIVO) y **NO APTO** (internamente PENDIENTE), y es APTO solo con el pago completo (con la primera cuota queda NO APTO, pero ya tiene carnet y su QR dice que le falta pagar); código de autorización del proceso para un documento aún no emitido; cambio de carrera y de turno cobrados por separado con su regla de pago; aulas virtuales con enlace; lista de estudiantes por aula; ficha con el carnet en la segunda hoja.
 
 > **Actualizado en noviembre de 2026** para la nueva interfaz (Inertia + React): nombres de botones y menús, avisos del paso de pago, DNI automático, lengua materna CASTELLANO, aviso de pago sin inscripción en la consulta del portal, y el seguimiento con gráficos en el inicio y en el reporte.
 
@@ -304,7 +304,7 @@ sequenceDiagram
     alt Pagó pero no terminó de inscribirse
         W-->>P: Aviso "Aún no completa su inscripción" + botón Inscribirme
     else Tiene inscripción
-        W-->>P: Estado, aula (y enlace si es virtual) y ficha; carnet si es APTO
+        W-->>P: Estado, aula (y enlace si es APTO y virtual) y ficha; carnet si es APTO o pagó la 1.ª cuota
     end
 ```
 
@@ -327,13 +327,13 @@ flowchart LR
     U["Paso 4 del asistente<br/>Subir foto / Cambiar foto"] --> A
     A --> FI["Ficha de matrícula PDF"]
     A --> CA["Carnet PDF con QR"]
-    CA --> Q["/verificar/código<br/>VÁLIDO o NO VÁLIDO"]
+    CA --> Q["/verificar/código<br/>VÁLIDO, PAGO INCOMPLETO<br/>o NO VÁLIDO"]
 ```
 
 - **Fotos:** se guardan por DNI (sirven para todos los procesos), recortadas a 300 × 400 px. Se suben en lote con **Subir fotos** y se exportan con **Descargar ZIP** por proceso para la imprenta. La foto también aparece en el listado de inscripciones y en las últimas inscripciones del inicio; sin foto se muestran las iniciales.
-- **Ficha de matrícula:** datos del postulante, del colegio, de la postulación y la tabla de pagos de la inscripción, con espacio para firmas. Si la inscripción es APTO, el carnet sale en la segunda hoja. Se abre desde el menú de la fila (**Ficha (PDF)**) o desde el detalle (**Ficha**).
-- **Carnet:** solo para inscripciones APTO; muestra el nombre del proceso (por ejemplo, `PROCESO 2027-III`). Se genera uno por uno (**Carnet (PDF)** o **Carnet** en el detalle) o en lote con los filtros del listado (**Carnets**).
-- **Verificación:** el QR del carnet lleva a una página pública que muestra el nombre, el DNI enmascarado y si la inscripción es **VÁLIDA** (APTO) o **NO VÁLIDA** (anulada o NO APTO).
+- **Ficha de matrícula:** datos del postulante, del colegio, de la postulación y la tabla de pagos de la inscripción, con espacio para firmas. Si la inscripción tiene carnet, sale en la segunda hoja. Se abre desde el menú de la fila (**Ficha (PDF)**) o desde el detalle (**Ficha**).
+- **Carnet:** para las inscripciones APTO y las NO APTO que ya pagaron la primera cuota (no para las anuladas, en revisión o sin pago); muestra el nombre del proceso (por ejemplo, `PROCESO 2027-III`). Se genera uno por uno (**Carnet (PDF)** o **Carnet** en el detalle) o en lote con los filtros del listado (**Carnets**).
+- **Verificación:** el QR del carnet lleva a una página pública que muestra el nombre, el DNI enmascarado y si la inscripción es **VÁLIDA** (APTO), **NO APTO · PAGO INCOMPLETO** (pagó la primera cuota; dice cuánto le falta) o **NO VÁLIDA** (anulada, o sin carnet).
 - **Lista de estudiantes por aula:** en **Mantenedores › Turnos** (todas las aulas del turno, una hoja por aula) o en **Aulas por proceso** (una sola aula). Es un PDF generado al momento, con código, apellidos y nombres, DNI, carrera, estado y firma.
 
 ---

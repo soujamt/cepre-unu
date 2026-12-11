@@ -42,6 +42,7 @@ class InscripcionDetalleController extends Controller
                 'codigo' => $registro->codigo_ins,
                 'estado' => $registro->estado_ins->value,
                 'enRevision' => $registro->enRevision(),
+                'conCarnet' => $registro->emiteCarnet(),
                 'origen' => $registro->origen_ins,
                 'fecha' => $registro->fecha_inscripcion_ins?->format('d/m/Y h:i a'),
                 'motivoAnulacion' => $registro->motivo_anulacion_ins,

@@ -22,9 +22,16 @@
             <div @class([
                 'px-5 py-4 text-center text-lg font-semibold tracking-wide',
                 'bg-green-600 text-white' => $esValido,
-                'bg-red-600 text-white' => ! $esValido,
+                'bg-amber-400 text-zinc-900' => ! $esValido && $faltaPagar !== null,
+                'bg-red-600 text-white' => ! $esValido && $faltaPagar === null,
             ])>
-                {{ $esValido ? 'CARNET VÁLIDO' : 'CARNET NO VÁLIDO' }}
+                @if ($esValido)
+                    CARNET VÁLIDO
+                @elseif ($faltaPagar !== null)
+                    NO APTO · PAGO INCOMPLETO
+                @else
+                    CARNET NO VÁLIDO
+                @endif
             </div>
 
             <dl class="divide-y divide-zinc-100 text-sm">
@@ -46,9 +53,11 @@
             </dl>
         </div>
 
-        @unless ($esValido)
+        @if ($faltaPagar !== null)
+            <p class="mt-4 text-center text-sm text-zinc-500">Inscrito con pago parcial: falta pagar {{ $faltaPagar }}. Será APTO cuando complete el pago.</p>
+        @elseif (! $esValido)
             <p class="mt-4 text-center text-sm text-zinc-500">La inscripción no está activa. Consulte en las oficinas del CEPRE-UNU.</p>
-        @endunless
+        @endif
     </main>
 </body>
 </html>

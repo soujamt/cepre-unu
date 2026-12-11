@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\EstadoInscripcion;
+use App\Http\Controllers\DocumentoInscripcionController;
 use App\Models\Accion;
 use App\Models\ConceptoPago;
 use App\Models\FotoPostulante;
@@ -113,6 +114,25 @@ function crearInscripcionDocumento(EstadoInscripcion $estado, string $documento 
 }
 
 /**
+ * Obligación de la inscripción de S/ 550 en dos cuotas, con lo pagado hasta ahora.
+ */
+function pagarInscripcionDocumento(Inscripcion $inscripcion, float $pagado): InscripcionObligacionPago
+{
+    $regla = ReglaPago::query()->create([
+        'id_concepto_pago' => ConceptoPago::query()->where('codigo_cpg', 'INS_CUO')->value('id_cpg'), 'id_proceso' => $inscripcion->id_proceso,
+        'monto_total_rpa' => 550, 'permite_cuotas_rpa' => true, 'monto_minimo_primera_cuota_rpa' => 275, 'numero_maximo_cuotas_rpa' => 2,
+        'requiere_pago_completo_rpa' => false, 'vigente_desde_rpa' => '2026-01-01', 'vigente_hasta_rpa' => '2027-12-31', 'estado_rpa' => 'HABILITADO',
+    ]);
+    $obligacion = (new InscripcionObligacionPago)->forceFill([
+        'id_inscripcion' => $inscripcion->id_ins, 'id_regla_pago' => $regla->id_rpa, 'monto_total_iop' => 550,
+        'monto_pagado_iop' => $pagado, 'saldo_iop' => 550 - $pagado, 'numero_cuotas_iop' => 2, 'estado_iop' => $pagado >= 550 ? 'PAGADO' : 'PARCIAL',
+    ]);
+    $obligacion->save();
+
+    return $obligacion;
+}
+
+/**
  * Captura los datos con los que se arma la vista del PDF.
  *
  * @return ArrayObject<string, mixed>
@@ -174,14 +194,45 @@ test('the carnet of an active inscripcion carries its data and qr', function () 
         ->and($datos['carnets'][0]['qr'])->toStartWith('data:image/svg+xml;base64,');
 });
 
-test('a pending inscripcion has no carnet', function () {
+test('a NO APTO inscripcion that paid its first installment has a carnet whose qr says it is not apto yet', function () {
     $usuario = Usuario::factory()->create();
     otorgarPermisosDocumentos($usuario, ['inscripcion_indice']);
     $inscripcion = crearInscripcionDocumento(EstadoInscripcion::Pendiente);
+    pagarInscripcionDocumento($inscripcion, 275);
+    $ficha = capturarVistaPdf('pdf.ficha-matricula');
 
-    $this->actingAs($usuario)
-        ->get(route('inscripciones.carnet', encode($inscripcion->id_ins)))
-        ->assertStatus(409);
+    $this->actingAs($usuario);
+
+    $this->get(route('inscripciones.carnet', encode($inscripcion->id_ins)))
+        ->assertOk()
+        ->assertHeader('content-type', 'application/pdf');
+    $this->get(route('inscripciones.ficha', encode($inscripcion->id_ins)))->assertOk();
+
+    expect($ficha['carnet'])->not->toBeNull()
+        ->and(DocumentoInscripcionController::enlacesPublicos($inscripcion)['carnet'])->not->toBeNull();
+
+    $this->get(route('carnet.verificar', $inscripcion->token_verificacion_ins))
+        ->assertOk()
+        ->assertSee('NO APTO · PAGO INCOMPLETO')
+        ->assertSee('falta pagar S/ 275.00')
+        ->assertDontSee('CARNET VÁLIDO');
+});
+
+test('a NO APTO inscripcion without a payment or in revision has no carnet', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosDocumentos($usuario, ['inscripcion_indice']);
+    $sinPago = crearInscripcionDocumento(EstadoInscripcion::Pendiente);
+    $enRevision = crearInscripcionDocumento(EstadoInscripcion::Pendiente, '61417851');
+    pagarInscripcionDocumento($enRevision, 275);
+    $enRevision->update(['requiere_revision_ins' => true]);
+
+    $this->actingAs($usuario);
+
+    $this->get(route('inscripciones.carnet', encode($sinPago->id_ins)))->assertStatus(409);
+    $this->get(route('inscripciones.carnet', encode($enRevision->id_ins)))->assertStatus(409);
+
+    expect(DocumentoInscripcionController::enlacesPublicos($sinPago)['carnet'])->toBeNull()
+        ->and(DocumentoInscripcionController::enlacesPublicos($enRevision)['carnet'])->toBeNull();
 });
 
 test('ficha and carnet require the inscripcion indice permiso', function () {
@@ -196,22 +247,23 @@ test('ficha and carnet require the inscripcion indice permiso', function () {
         ->assertForbidden();
 });
 
-test('batch carnets only include active inscripciones of the filtered list', function () {
+test('batch carnets include the APTO and the NO APTO with a paid installment of the filtered list', function () {
     $usuario = Usuario::factory()->create();
     otorgarPermisosDocumentos($usuario, ['inscripcion_indice']);
     crearInscripcionDocumento(EstadoInscripcion::Activo, '47940211');
-    crearInscripcionDocumento(EstadoInscripcion::Pendiente, '61417851');
-    crearInscripcionDocumento(EstadoInscripcion::Anulado, '70000001');
+    pagarInscripcionDocumento(crearInscripcionDocumento(EstadoInscripcion::Pendiente, '61417851'), 275);
+    crearInscripcionDocumento(EstadoInscripcion::Pendiente, '61417852');
+    pagarInscripcionDocumento(crearInscripcionDocumento(EstadoInscripcion::Anulado, '70000001'), 275);
     $datos = capturarVistaPdf('pdf.carnet');
 
     $this->actingAs($usuario);
 
     $this->get(route('inscripciones.carnets', ['proceso' => 'todos']))->assertDownload();
 
-    expect(collect($datos['carnets'])->pluck('documento')->all())->toBe(['DNI N° 47940211']);
+    expect(collect($datos['carnets'])->pluck('documento')->all())->toBe(['DNI N° 47940211', 'DNI N° 61417851']);
 });
 
-test('batch carnets warn when the filtered list has no active inscripciones', function () {
+test('batch carnets warn when the filtered list has no inscripcion with a carnet', function () {
     $usuario = Usuario::factory()->create();
     otorgarPermisosDocumentos($usuario, ['inscripcion_indice']);
     crearInscripcionDocumento(EstadoInscripcion::Pendiente);
@@ -220,7 +272,7 @@ test('batch carnets warn when the filtered list has no active inscripciones', fu
 
     $this->get(route('inscripciones.carnets', ['proceso' => 'todos']))
         ->assertRedirect()
-        ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'warning', 'message' => 'No hay inscripciones ACTIVAS con los filtros actuales.']);
+        ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'warning', 'message' => 'No hay inscripciones con carnet (APTO o con una cuota pagada) con los filtros actuales.']);
 });
 
 test('the public verification page shows a valid carnet with a masked dni', function () {
@@ -278,12 +330,14 @@ test('the documents of a convenio student say that the municipality pays', funct
         ->assertSeeInOrder(['Convenio', 'MUNICIPALIDAD DE NESHUYA', 'Modalidad de pago', 'CONVENIO N° 015-2026-UNU', 'Monto pagado', 'A cargo de la municipalidad']);
 });
 
-test('the public verification page marks a cancelled inscripcion as not valid', function () {
+test('the public verification page marks a cancelled inscripcion as not valid, even with an installment paid', function () {
     $inscripcion = crearInscripcionDocumento(EstadoInscripcion::Anulado);
+    pagarInscripcionDocumento($inscripcion, 275);
 
     $this->get(route('carnet.verificar', $inscripcion->token_verificacion_ins))
         ->assertOk()
-        ->assertSee('CARNET NO VÁLIDO');
+        ->assertSee('CARNET NO VÁLIDO')
+        ->assertDontSee('PAGO INCOMPLETO');
 });
 
 test('an unknown verification token returns not found', function () {
