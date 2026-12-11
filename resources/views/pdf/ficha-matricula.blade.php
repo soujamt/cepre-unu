@@ -169,7 +169,7 @@
         </tr>
     </table>
 
-    {{-- Con la inscripción activa, el carnet sale en la segunda hoja de la ficha. --}}
+    {{-- Si la inscripción tiene carnet, sale en la segunda hoja de la ficha. --}}
     @if ($carnet ?? null)
         <div class="salto"></div>
         @include('pdf.partials.carnet', ['carnet' => $carnet])

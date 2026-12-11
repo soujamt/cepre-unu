@@ -11,7 +11,7 @@
 
 > **Cambios en la versión 1.3:** se renovó la interfaz. Las pantallas cambian sin recargar la página, los formularios se abren en un panel lateral a la derecha, las acciones delicadas (eliminar, anular, cambiar de estado) piden confirmación en un diálogo y los mensajes aparecen abajo a la derecha. El menú lateral agrupa los módulos en secciones que se pueden plegar, y el tema claro u oscuro se elige con el botón de la barra superior. Los módulos, permisos y procedimientos no cambian.
 
-> **Cambios en la versión 1.8.3:** el alumno `NO APTO` que ya pagó la primera cuota vuelve a tener carnet: en el detalle, en el menú de la fila, en la segunda hoja de la ficha, en `Carnets` y en el portal. Al leer su QR, la verificación dice `NO APTO · PAGO INCOMPLETO` y cuánto le falta pagar; cuando completa el pago, el mismo carnet sale `VÁLIDO`, sin reimprimirlo. El enlace del aula virtual sigue siendo solo para los `APTO`.
+> **Cambios en la versión 1.8.3:** el alumno `NO APTO` que ya pagó la primera cuota vuelve a tener carnet: en el detalle, en el menú de la fila, en la segunda hoja de la ficha, en `Carnets` y en el portal. Al leer su QR, la verificación dice `NO APTO · PAGO INCOMPLETO` y cuánto le falta pagar; cuando completa el pago, el mismo carnet sale `VÁLIDO`, sin reimprimirlo. El enlace del aula virtual sigue siendo solo para los `APTO`. Además, el carnet mide 18,62 × 6,2 cm (antes 19,7 × 5,45 cm), para que entre en la mica.
 
 > **Cambios en la versión 1.8.2:** la inscripción queda `APTO` solo con el pago completo: con la primera cuota el alumno se inscribe, pero queda `NO APTO` hasta completar el pago, y al registrar el pago que completa el total pasa sola a `APTO` (las que estaban `APTO` con la segunda cuota pendiente pasaron a `NO APTO`). Mientras sea `NO APTO`, el alumno no tiene carnet, su QR figura `NO VÁLIDO` y el portal no le muestra el enlace del aula virtual; `Anular` aparece también en las `NO APTO`; en el carnet, la carrera, la modalidad, los apellidos y los nombres largos pasan a la línea siguiente en lugar de llegar hasta la foto; la foto del carnet lleva un marco verde y la de la ficha de matrícula uno negro, y ambas se imprimen con la proporción con que se guardaron.
 
@@ -1240,7 +1240,7 @@ Se abre con `Ficha (PDF)` desde el menú de la fila o con `Ficha` desde el detal
 
 ### 18.2. Carnet
 
-Es un PDF con:
+Es un PDF con un carnet por hoja A4. El carnet mide 18,62 × 6,2 cm, frente y reverso juntos (cada mitad, 9,31 × 6,2 cm), la medida de la mica. Para que salga con esa medida, al imprimirlo se elige la escala `Tamaño real` o 100 %, no `Ajustar a la página`, y se recorta por el borde exterior verde. Lleva:
 
 - en la mitad izquierda, el nombre del proceso en la cabecera (por ejemplo, `PROCESO 2027-III`), los datos del postulante (turno, modalidad, carrera, documento, apellidos y nombres), la foto y la sede (en un convenio, la municipalidad con la palabra `CONVENIO`);
 - en la mitad derecha, la firma y el sello, el nombre y cargo del director, el código QR y la nota.

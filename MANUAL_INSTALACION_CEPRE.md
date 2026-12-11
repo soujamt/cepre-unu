@@ -770,14 +770,15 @@ La 1.8.2 cambia cuándo una inscripción es `APTO`: solo con el pago completo. C
 3. En `Inscripciones`, las que tienen el pago `PARCIAL` deben figurar como `NO APTO`, y las de pago `PAGADO` como `APTO`.
 4. Descargar el carnet de un alumno `APTO` con una carrera de nombre largo, por ejemplo de Educación Secundaria: la carrera debe ocupar varias líneas sin tocar la foto, y la foto debe tener un marco verde. En la ficha de matrícula, la foto debe tener un marco negro.
 
-### 6.16.17. Actualizar a la versión 1.8.3: carnet para quien pagó la primera cuota (diciembre 2026)
+### 6.16.17. Actualizar a la versión 1.8.3: carnet con la primera cuota y a la medida de la mica (diciembre 2026)
 
-En la 1.8.2, el alumno `NO APTO` no tenía carnet, así que quien pagaba solo la primera cuota terminaba de inscribirse sin poder imprimirlo. La 1.8.3 se lo devuelve: tiene carnet la inscripción `APTO` y la `NO APTO` que ya pagó la primera cuota; no lo tienen las anuladas, las que están en revisión ni las que aún no registran su pago. Al leer el QR de un alumno que debe parte del pago, la verificación dice `NO APTO · PAGO INCOMPLETO`, en amarillo, y cuánto le falta; cuando completa el pago, el mismo carnet sale `CARNET VÁLIDO`. El enlace del aula virtual sigue siendo solo para los `APTO`. No trae migraciones ni cambia los scripts de Windows.
+En la 1.8.2, el alumno `NO APTO` no tenía carnet, así que quien pagaba solo la primera cuota terminaba de inscribirse sin poder imprimirlo. La 1.8.3 se lo devuelve: tiene carnet la inscripción `APTO` y la `NO APTO` que ya pagó la primera cuota; no lo tienen las anuladas, las que están en revisión ni las que aún no registran su pago. Al leer el QR de un alumno que debe parte del pago, la verificación dice `NO APTO · PAGO INCOMPLETO`, en amarillo, y cuánto le falta; cuando completa el pago, el mismo carnet sale `CARNET VÁLIDO`. El enlace del aula virtual sigue siendo solo para los `APTO`. Además, el carnet mide 18,62 × 6,2 cm (antes 19,7 × 5,45 cm), para que entre en la mica. No trae migraciones ni cambia los scripts de Windows.
 
 1. Actualizar como en 6.16.14, pasos 1 a 4: `git stash`, `git pull origin main`, `git stash pop`, `actualizar-sistema.bat` e `iniciar-red-local.bat`. `actualizar-sistema.bat` debe decir que no hay migraciones pendientes (`Nothing to migrate`).
 2. El menú lateral debe decir `v1.8.3`.
 3. En `Inscripciones`, filtrar por `NO APTO` y abrir una inscripción con pago `PARCIAL`: el detalle debe mostrar el botón `Carnet`, y el menú de la fila, `Carnet (PDF)`.
 4. Leer con el celular el QR de ese carnet: debe decir `NO APTO · PAGO INCOMPLETO`, en amarillo, con lo que falta pagar. El QR de un alumno `APTO` debe decir `CARNET VÁLIDO`, en verde.
+5. Imprimir un carnet con la escala `Tamaño real` o 100 % (no `Ajustar a la página`) y medirlo por el borde exterior verde: 18,62 × 6,2 cm. Debe entrar en la mica.
 
 ## 7. Verificación de la instalación local
 
