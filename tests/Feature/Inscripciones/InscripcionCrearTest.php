@@ -1474,6 +1474,41 @@ test('the inscripcion starts by validating a payment and ends active with the pa
     Carbon\Carbon::setTestNow();
 });
 
+test('a payment rule without an end date registers the inscripcion at the end of the wizard', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
+    sembrarConfiguracionAcademicaParaInscripcion();
+    Carbon\Carbon::setTestNow('2026-04-15 10:00:00');
+
+    $persona = crearPersonaParaPostulacion('46027899');
+    $reglaPago = ReglaPago::query()->whereHas('conceptoPago', fn ($query) => $query->where('codigo_cpg', 'INS_CUO'))->firstOrFail();
+    $reglaPago->update(['vigente_hasta_rpa' => null]);
+    $detalle = crearPagoLibrePrueba('46027899', 300, '41677');
+
+    $this->actingAs($usuario);
+
+    $componente = AsistentePrueba::personal(test())
+        ->set('pagoForm.numero_documento', '46027899')
+        ->set('pagoForm.numero_operacion', '41677')
+        ->call('buscarPagosPasoPago')
+        ->set('pagoForm.id_regla_pago', (string) $reglaPago->id_rpa)
+        ->call('confirmarPasoPago')
+        ->assertHasNoErrors()
+        ->assertSet('pasoActual', 2);
+
+    completarInscripcionDePrueba($componente, $persona)
+        ->assertHasNoErrors()
+        ->assertRedirect(route('inscripciones.index'));
+
+    $obligacion = InscripcionObligacionPago::query()->sole();
+
+    expect($obligacion->id_regla_pago)->toBe($reglaPago->id_rpa)
+        ->and(Inscripcion::query()->sole()->estado_ins)->toBe(EstadoInscripcion::Activo)
+        ->and($detalle->fresh()->estado_ibd)->toBe(EstadoImportacionBancoDetalle::Asociado);
+
+    Carbon\Carbon::setTestNow();
+});
+
 test('payments of the same dni are added to reach the minimum', function () {
     $usuario = Usuario::factory()->create();
     otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);

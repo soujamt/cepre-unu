@@ -123,6 +123,36 @@ test('an expired payment rule is rejected with its end date', function () {
     'La regla de pago seleccionada ya no se encuentra vigente para esta inscripción. Su vigencia terminó el 30/04/2026.',
 );
 
+test('a payment rule without an end date is accepted after it starts', function () {
+    Carbon::setTestNow('2026-04-15 10:00:00');
+
+    $reglaPago = ReglaPago::query()->where('id_proceso', $this->proceso->id_pro)->firstOrFail();
+    $reglaPago->update(['vigente_hasta_rpa' => null]);
+    $inscripcion = (new Inscripcion)->forceFill([
+        'id_proceso' => $this->proceso->id_pro,
+        'id_modalidad_admision' => $this->modalidad->id_mad,
+    ]);
+
+    expect($this->validador->reglaPagoVigente($reglaPago->id_rpa, $inscripcion)->id_rpa)->toBe($reglaPago->id_rpa);
+});
+
+test('a payment rule of another modalidad is rejected naming the modalidad it is for', function () {
+    Carbon::setTestNow('2026-04-15 10:00:00');
+
+    $reserva = ModalidadAdmision::query()->where('codigo_mad', 'EXT')->firstOrFail();
+    $reglaPago = ReglaPago::query()->where('id_proceso', $this->proceso->id_pro)->firstOrFail();
+    $reglaPago->update(['id_modalidad_admision' => $reserva->id_mad]);
+    $inscripcion = (new Inscripcion)->forceFill([
+        'id_proceso' => $this->proceso->id_pro,
+        'id_modalidad_admision' => $this->modalidad->id_mad,
+    ]);
+
+    $this->validador->reglaPagoVigente($reglaPago->id_rpa, $inscripcion);
+})->throws(
+    RuntimeException::class,
+    'La modalidad de pago elegida es solo para postulantes de la modalidad EXTRAORDINARIO O RESERVA. Vuelva al paso 1 y elija otra modalidad de pago.',
+);
+
 test('a payment rule cannot be validated without an inscription process', function () {
     $reglaPago = ReglaPago::query()->where('id_proceso', $this->proceso->id_pro)->firstOrFail();
 
