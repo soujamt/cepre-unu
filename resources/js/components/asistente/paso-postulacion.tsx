@@ -146,7 +146,7 @@ export function PasoPostulacion({ asistente, control, alSalir }: { asistente: Da
             <Seccion titulo="Revisión" descripcion="Revise los datos antes de registrar la inscripción.">
                 <div className="flex flex-col gap-5 sm:flex-row">
                     {asistente.foto.actual && (
-                        <div className="flex aspect-[3/4] w-28 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200/80 dark:border-white/[0.08]">
+                        <div className="flex aspect-[3/4] w-28 shrink-0 items-center justify-center self-start overflow-hidden rounded-xl border border-zinc-200/80 dark:border-white/[0.08]">
                             <img src={asistente.foto.actual} alt="Foto del postulante" className="size-full object-cover" />
                         </div>
                     )}
