@@ -31,8 +31,8 @@ return [
         [
             'version' => '1.8.3',
             'fecha' => '2026-12-11',
-            'titulo' => 'Carnet para quien pagó la primera cuota',
-            'resumen' => 'El alumno NO APTO que ya pagó la primera cuota vuelve a tener carnet. Al leer el QR, el carnet dice que aún no es APTO y cuánto le falta pagar; cuando completa el pago, el mismo carnet sale válido, sin reimprimirlo.',
+            'titulo' => 'Carnet con la primera cuota y a la medida de la mica',
+            'resumen' => 'El alumno NO APTO que ya pagó la primera cuota vuelve a tener carnet. Al leer el QR, el carnet dice que aún no es APTO y cuánto le falta pagar; cuando completa el pago, el mismo carnet sale válido, sin reimprimirlo. Además, el carnet mide 18,62 × 6,2 cm, para que entre en la mica.',
             'cambios' => [
                 [
                     'titulo' => 'Carnet para quien pagó la primera cuota',
@@ -49,6 +49,18 @@ return [
                     'titulo' => 'El QR dice si el alumno ya es APTO',
                     'modulo' => 'Inscripciones',
                     'descripcion' => 'Al leer el QR del carnet de un alumno que debe parte del pago, la página dice NO APTO · PAGO INCOMPLETO, en amarillo, y cuánto le falta pagar. Cuando completa el pago, el mismo carnet sale CARNET VÁLIDO, en verde, sin reimprimirlo. El de una inscripción anulada sigue saliendo CARNET NO VÁLIDO, en rojo.',
+                    'permiso' => 'inscripcion_indice',
+                ],
+                [
+                    'titulo' => 'El carnet entra en la mica',
+                    'modulo' => 'Inscripciones',
+                    'descripcion' => 'Antes el carnet medía 19,7 × 5,45 cm y no entraba en la mica. Ahora mide 18,62 × 6,2 cm, frente y reverso juntos: cada cara, 9,31 × 6,2 cm. Los datos largos, como el nombre de una carrera de Educación Secundaria, pasan a la línea siguiente sin agrandarlo. La medida es la misma en el carnet suelto, en los carnets en lote y en la segunda hoja de la ficha.',
+                    'pasos' => [
+                        'Al imprimir el carnet, elija la escala "Tamaño real" o 100 %, no "Ajustar a la página": si no, sale más pequeño.',
+                        'Recorte por el borde exterior verde.',
+                        'Vuelva a imprimir los carnets que no entraban en la mica.',
+                    ],
+                    'ruta' => 'inscripciones.index',
                     'permiso' => 'inscripcion_indice',
                 ],
             ],
