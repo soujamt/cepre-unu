@@ -23,9 +23,9 @@
         .titulo { text-align: center; font-weight: bold; line-height: 1.3; }
         .titulo .uni { font-size: 19px; }
         .titulo .sub { font-size: 16px; }
-        .foto { width: 108px; height: 140px; text-align: center; color: #999; font-size: 9px; border: 1px solid #bbb; }
-        .foto.con-foto { border: 0; }
-        .foto img { width: 108px; height: 140px; }
+        .foto { width: 105px; height: 140px; text-align: center; color: #999; font-size: 9px; border: 1px solid #bbb; }
+        .foto.con-foto { border: 1.2px solid #222; }
+        .foto img { width: 105px; height: 140px; }
         .reg { text-align: center; font-size: 12.5px; margin-top: 4px; }
         .seccion { font-weight: bold; font-size: 12px; margin: 0 0 7px; }
         .izq { width: 52%; padding: 4px 12px 8px 0; border-right: 1.2px solid #222; }

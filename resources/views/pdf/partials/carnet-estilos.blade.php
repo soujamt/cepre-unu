@@ -12,12 +12,13 @@
         .cn-proceso { font-size: 12.5px; font-weight: bold; color: #f4ea3a; }
         .cn-cuerpo { position: relative; }
         .cn-marca { position: absolute; left: 105px; top: 12px; width: 92px; opacity: 0.09; }
-        .cn-carnet table.cn-datos { width: auto; margin: 8px 0 0 12px; }
+        .cn-carnet table.cn-datos { width: 100%; }
         .cn-datos td { padding: 1.1px 0; font-size: 10.5px; }
         .cn-datos .cn-et { width: 80px; }
-        .cn-foto { width: 82px; height: 104px; text-align: center; color: #999; font-size: 8px; border: 1px solid #bbb; }
-        .cn-foto.cn-con-foto { border: 0; }
-        .cn-foto img { width: 82px; height: 104px; }
+        .cn-datos .cn-dos { width: 8px; }
+        .cn-foto { width: 78px; height: 104px; text-align: center; color: #999; font-size: 8px; border: 1px solid #bbb; }
+        .cn-foto.cn-con-foto { border-color: #2e7d1e; }
+        .cn-foto img { width: 78px; height: 104px; }
         .cn-pie-foto { text-align: center; font-size: 8px; line-height: 1.25; margin-top: 3px; }
         .cn-firma { height: 100px; text-align: center; }
         .cn-firma img { max-height: 100px; max-width: 165px; }
