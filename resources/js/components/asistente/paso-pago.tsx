@@ -110,8 +110,9 @@ export function PasoPago({ asistente, control, alSalir }: { asistente: DatosAsis
         );
     }
 
-    const { montoMinimo, montoMarcado, sinPago, porConvenio, reglasSinCosto, convenios, documentoRequerido } = asistente.pago;
+    const { montoMinimo, montoTotal, montoMarcado, sinPago, porConvenio, reglasSinCosto, convenios, documentoRequerido } = asistente.pago;
     const alcanza = montoMinimo !== null && montoMarcado >= montoMinimo;
+    const quedaNoApto = alcanza && montoTotal !== null && montoMarcado < montoTotal;
     const tipo: Tipo = porConvenio ? 'convenio' : sinPago ? 'sin_costo' : 'pago';
     const convenioElegido = convenios.find((convenio) => convenio.valor === String(pago.id_convenio)) ?? null;
 
@@ -380,7 +381,9 @@ export function PasoPago({ asistente, control, alSalir }: { asistente: DatosAsis
                             {montoMinimo !== null && (
                                 <Aviso tono={alcanza ? 'exito' : 'aviso'} titulo={`Marcado ${soles(montoMarcado)} de un mínimo de ${soles(montoMinimo)}`}>
                                     {alcanza
-                                        ? 'El pago alcanza para inscribir.'
+                                        ? quedaNoApto
+                                            ? `El pago alcanza para inscribir, pero la inscripción quedará NO APTO hasta completar ${soles(montoTotal)}.`
+                                            : 'El pago alcanza para inscribir.'
                                         : `Falta ${soles(montoMinimo - montoMarcado)}. ${asistente.modoPublico ? 'Marque otro pago suyo o acérquese al CEPRE-UNU.' : 'Marque otro pago del postulante o registre el pago en Pagos.'}`}
                                 </Aviso>
                             )}

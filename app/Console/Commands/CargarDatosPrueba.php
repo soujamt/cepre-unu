@@ -203,6 +203,8 @@ class CargarDatosPrueba extends Command
             $escenarios[$indice] = ['tipo' => 'activa', 'concepto' => 'INS_UNA', 'pagos' => [[500, 'TXT']], 'foto' => $indice <= 12];
         }
 
+        // Pagan la primera cuota y quedan NO APTO hasta pagar la segunda; la de 17 y 18 ya
+        // está como pago libre, para practicar el registro del pago que las deja APTO.
         foreach (range(17, 22) as $indice) {
             $escenarios[$indice] = [
                 'tipo' => 'activa',

@@ -5,6 +5,7 @@ use App\Enums\EstadoImportacionBancoDetalle;
 use App\Enums\EstadoInscripcion;
 use App\Enums\EstadoObligacionPago;
 use App\Enums\EstadoValidacionPago;
+use App\Enums\UsoConceptoPago;
 use App\Models\Carrera;
 use App\Models\ConceptoPago;
 use App\Models\EstadoCivil;
@@ -258,7 +259,7 @@ test('can search available imported payments by documento operacion y fecha', fu
     expect($resultados->sole()->id_ibd)->toBe($contexto['detalle']->id_ibd);
 });
 
-test('associating an imported payment updates balances and activates the inscripcion', function () {
+test('associating an imported payment updates balances and the inscripcion stays NO APTO while it owes part of the total', function () {
     $usuario = Usuario::factory()->create();
     $this->actingAs($usuario);
 
@@ -287,7 +288,7 @@ test('associating an imported payment updates balances and activates the inscrip
     expect((float) $contexto['obligacion']->monto_pagado_iop)->toBe(300.00);
     expect((float) $contexto['obligacion']->saldo_iop)->toBe(250.00);
     expect($contexto['obligacion']->estado_iop)->toBe(EstadoObligacionPago::Parcial);
-    expect($contexto['inscripcion']->fresh()->estado_ins)->toBe(EstadoInscripcion::Activo);
+    expect($contexto['inscripcion']->fresh()->estado_ins)->toBe(EstadoInscripcion::Pendiente);
 
     $this->assertDatabaseHas('tbl_inscripcion_pago', [
         'id_ipa' => $pago->id_ipa,
@@ -343,7 +344,7 @@ test('a payment below the minimum is registered but the inscripcion stays pendin
         ->and($contexto['inscripcion']->fresh()->estado_ins)->toBe(EstadoInscripcion::Pendiente);
 });
 
-test('several payments of the same dni add up to the minimum and activate the inscripcion', function () {
+test('payments of the same dni that reach the first installment keep the inscripcion NO APTO until they cover the total', function () {
     $this->actingAs(Usuario::factory()->create());
 
     $contexto = crearContextoInscripcionPago([
@@ -352,15 +353,48 @@ test('several payments of the same dni add up to the minimum and activate the in
         'monto_minimo_primera_cuota' => 275.00,
         'permite_cuotas' => true,
     ]);
-    $segundoPago = crearDetalleAdicionalPago($contexto, 125.00, '41700');
+    $manager = app(InscripcionPagoManager::class);
 
-    app(InscripcionPagoManager::class)->asociarDetalles($contexto['obligacion'], [$contexto['detalle'], $segundoPago]);
+    $manager->asociarDetalles($contexto['obligacion'], [$contexto['detalle'], crearDetalleAdicionalPago($contexto, 125.00, '41700')]);
 
     $obligacion = $contexto['obligacion']->fresh();
 
     expect((float) $obligacion->monto_pagado_iop)->toBe(275.0)
         ->and($obligacion->estado_iop)->toBe(EstadoObligacionPago::Parcial)
+        ->and($contexto['inscripcion']->fresh()->estado_ins)->toBe(EstadoInscripcion::Pendiente);
+
+    $manager->asociarDetalleAObligacion($obligacion, crearDetalleAdicionalPago($contexto, 275.00, '41701'));
+
+    expect($obligacion->fresh()->estado_iop)->toBe(EstadoObligacionPago::Pagado)
         ->and($contexto['inscripcion']->fresh()->estado_ins)->toBe(EstadoInscripcion::Activo);
+});
+
+test('the 1.8.2 migration leaves NO APTO the active inscripciones that owe part of their inscripcion payment', function () {
+    $contexto = crearContextoInscripcionPago(['monto_pagado_obligacion' => 275.00, 'saldo_obligacion' => 275.00]);
+    $inscripcion = $contexto['inscripcion'];
+    $concepto = $contexto['obligacion']->reglaPago->conceptoPago;
+    $migracion = require database_path('migrations/2026_12_11_110117_dejar_no_apto_las_inscripciones_con_saldo.php');
+
+    $concepto->update(['uso_cpg' => UsoConceptoPago::CambioCarrera->value]);
+    $inscripcion->update(['estado_ins' => EstadoInscripcion::Activo->value]);
+    $migracion->up();
+
+    expect($inscripcion->fresh()->estado_ins)->toBe(EstadoInscripcion::Activo);
+
+    $concepto->update(['uso_cpg' => UsoConceptoPago::Inscripcion->value]);
+    $migracion->up();
+
+    expect($inscripcion->fresh()->estado_ins)->toBe(EstadoInscripcion::Pendiente);
+
+    $obligacion = $contexto['obligacion'];
+    $obligacion->monto_pagado_iop = 550.00;
+    $obligacion->saldo_iop = 0;
+    $obligacion->estado_iop = EstadoObligacionPago::Pagado;
+    $obligacion->save();
+    $inscripcion->refresh()->update(['estado_ins' => EstadoInscripcion::Activo->value]);
+    $migracion->up();
+
+    expect($inscripcion->fresh()->estado_ins)->toBe(EstadoInscripcion::Activo);
 });
 
 test('paying more than the total is accepted for a single payment rule', function () {

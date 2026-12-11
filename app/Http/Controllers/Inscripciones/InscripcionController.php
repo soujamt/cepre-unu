@@ -175,8 +175,9 @@ class InscripcionController extends Controller
 
         $registro = $this->inscripcion($inscripcion);
 
-        if ($registro->estado_ins !== EstadoInscripcion::Activo && ! $registro->enRevision()) {
-            return $this->volverCon('Solo se pueden anular inscripciones activas o en revisión.', 'error');
+        // También la NO APTO: por ejemplo, el alumno se retira sin completar el pago.
+        if ($registro->estado_ins === EstadoInscripcion::Anulado) {
+            return $this->volverCon('La inscripción ya está anulada.', 'error');
         }
 
         $registro->update([

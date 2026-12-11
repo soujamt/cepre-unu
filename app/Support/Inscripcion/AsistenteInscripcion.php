@@ -346,6 +346,7 @@ abstract class AsistenteInscripcion
                 'documentoEnTramite' => $this->documentoEnTramite(),
                 'archivo' => $this->tieneDocumentoBeneficio() ? ($this->documentoBeneficio['nombre'] ?? null) : null,
                 'montoMinimo' => $regla === null ? null : (float) $this->montoMinimoRegla($regla),
+                'montoTotal' => $regla === null ? null : round((float) $regla->monto_total_rpa, 2),
                 'montoMarcado' => (float) $this->montoPagosSeleccionados(),
                 'encontrados' => $this->detallesPagoEncontrados()->map(fn (ImportacionBancoDetalle $detalle): array => [
                     'id' => $detalle->id_ibd,

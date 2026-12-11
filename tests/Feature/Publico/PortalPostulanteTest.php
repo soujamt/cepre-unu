@@ -404,7 +404,7 @@ function personalQueRevisa(array $claves): Usuario
     return $usuario;
 }
 
-test('staff approves an online inscripcion and it becomes active when the payment reaches the minimum', function () {
+test('staff approves an online inscripcion and it stays NO APTO while the payment does not cover the total', function () {
     $persona = personaDelPortal('46027897');
     pagoLibreDelPortal('46027897', 300, '41676');
     completarPortalHastaRegistrar(validarPagoEnPortal('46027897', '41676'), $persona);
@@ -421,7 +421,7 @@ test('staff approves an online inscripcion and it becomes active when the paymen
 
     $inscripcion->refresh();
 
-    expect($inscripcion->estado_ins)->toBe(EstadoInscripcion::Activo)
+    expect($inscripcion->estado_ins)->toBe(EstadoInscripcion::Pendiente)
         ->and($inscripcion->enRevision())->toBeFalse()
         ->and($inscripcion->id_usuario_revisor)->toBe($usuario->id_usu);
 });

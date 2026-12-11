@@ -401,22 +401,6 @@ class InscripcionPagoManager
         }
     }
 
-    /**
-     * Monto que debe estar pagado para activar la inscripción: el mínimo de la
-     * primera cuota si la regla permite cuotas, o el total si no.
-     */
-    public function montoMinimoParaActivar(InscripcionObligacionPago $obligacion): float
-    {
-        $reglaPago = $obligacion->reglaPago;
-        $montoTotal = round((float) $obligacion->monto_total_iop, 2);
-
-        if ($reglaPago !== null && $reglaPago->permite_cuotas_rpa && ! $reglaPago->requiere_pago_completo_rpa) {
-            return min(round((float) $reglaPago->monto_minimo_primera_cuota_rpa, 2), $montoTotal);
-        }
-
-        return $montoTotal;
-    }
-
     private function saldoPendienteActual(InscripcionObligacionPago $obligacion): float
     {
         $montoPagadoActual = (float) $obligacion->pagos()
@@ -428,7 +412,7 @@ class InscripcionPagoManager
 
     /**
      * Aprueba una inscripción hecha en el portal: deja de estar en revisión y
-     * se activa si lo pagado ya alcanza el mínimo.
+     * se activa si ya pagó el total.
      */
     public function aprobarRevision(Inscripcion $inscripcion, ?int $idUsuario): void
     {
@@ -452,8 +436,9 @@ class InscripcionPagoManager
     }
 
     /**
-     * La inscripción pendiente se activa cuando lo pagado alcanza el mínimo,
-     * salvo que esté en revisión.
+     * La inscripción pendiente se activa (APTO) cuando su pago queda sin saldo: el pago
+     * completo, o una modalidad sin costo, como Parentesco UNU. Con cuotas, la primera
+     * alcanza para inscribir, pero sigue NO APTO hasta pagar el total. En revisión no se activa.
      */
     private function activarInscripcionPendiente(InscripcionObligacionPago $obligacion): void
     {
@@ -470,7 +455,7 @@ class InscripcionPagoManager
             return;
         }
 
-        if (round((float) $obligacion->monto_pagado_iop, 2) < $this->montoMinimoParaActivar($obligacion)) {
+        if (round((float) $obligacion->saldo_iop, 2) > 0) {
             return;
         }
 

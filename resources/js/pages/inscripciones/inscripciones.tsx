@@ -532,7 +532,7 @@ export default function Inscripciones({ inscripciones, filtros, resumen, totalEn
                                             icono: Ban,
                                             alSeleccionar: () => setAnulando(inscripcion),
                                             peligro: true,
-                                            visible: (inscripcion.estado === 'ACTIVO' || inscripcion.enRevision) && puede('inscripcion_estado'),
+                                            visible: inscripcion.estado !== 'ANULADO' && puede('inscripcion_estado'),
                                         },
                                     ]}
                                 />

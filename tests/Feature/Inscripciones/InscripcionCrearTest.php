@@ -1433,7 +1433,7 @@ function completarInscripcionDePrueba(AsistentePrueba $componente, Persona $pers
         ->call('guardarPasoPostulacion');
 }
 
-test('the inscripcion starts by validating a payment and ends active with the payment registered', function () {
+test('the inscripcion starts by validating a payment and ends NO APTO while the first installment does not cover the total', function () {
     $usuario = Usuario::factory()->create();
     otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
     sembrarConfiguracionAcademicaParaInscripcion();
@@ -1458,14 +1458,16 @@ test('the inscripcion starts by validating a payment and ends active with the pa
         ->assertSet('pasoActual', 2)
         ->assertSet('personaForm.numero_documento', '46027897');
 
-    completarInscripcionDePrueba($componente, $persona)
+    $componente = completarInscripcionDePrueba($componente, $persona)
         ->assertHasNoErrors()
         ->assertRedirect(route('inscripciones.index'));
 
     $inscripcion = Inscripcion::query()->sole();
     $obligacion = InscripcionObligacionPago::query()->where('id_inscripcion', $inscripcion->id_ins)->sole();
 
-    expect($inscripcion->estado_ins)->toBe(EstadoInscripcion::Activo)
+    $componente->assertDispatched('toast', message: "Inscripcion {$inscripcion->codigo_ins} registrada con pago parcial. Queda NO APTO hasta completar el pago.", type: 'success');
+
+    expect($inscripcion->estado_ins)->toBe(EstadoInscripcion::Pendiente)
         ->and($obligacion->id_regla_pago)->toBe($reglaPago->id_rpa)
         ->and((float) $obligacion->monto_pagado_iop)->toBe(300.0)
         ->and($obligacion->estado_iop)->toBe(EstadoObligacionPago::Parcial)
@@ -1483,7 +1485,7 @@ test('a payment rule without an end date registers the inscripcion at the end of
     $persona = crearPersonaParaPostulacion('46027899');
     $reglaPago = ReglaPago::query()->whereHas('conceptoPago', fn ($query) => $query->where('codigo_cpg', 'INS_CUO'))->firstOrFail();
     $reglaPago->update(['vigente_hasta_rpa' => null]);
-    $detalle = crearPagoLibrePrueba('46027899', 300, '41677');
+    $detalle = crearPagoLibrePrueba('46027899', 550, '41677');
 
     $this->actingAs($usuario);
 
@@ -1509,7 +1511,7 @@ test('a payment rule without an end date registers the inscripcion at the end of
     Carbon\Carbon::setTestNow();
 });
 
-test('payments of the same dni are added to reach the minimum', function () {
+test('payments of the same dni are added to reach the minimum to register', function () {
     $usuario = Usuario::factory()->create();
     otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
     sembrarConfiguracionAcademicaParaInscripcion();
@@ -1540,7 +1542,7 @@ test('payments of the same dni are added to reach the minimum', function () {
     $obligacion = InscripcionObligacionPago::query()->sole();
 
     expect((float) $obligacion->monto_pagado_iop)->toBe(275.0)
-        ->and(Inscripcion::query()->sole()->estado_ins)->toBe(EstadoInscripcion::Activo)
+        ->and(Inscripcion::query()->sole()->estado_ins)->toBe(EstadoInscripcion::Pendiente)
         ->and($primero->fresh()->estado_ibd)->toBe(EstadoImportacionBancoDetalle::Asociado)
         ->and($segundo->fresh()->estado_ibd)->toBe(EstadoImportacionBancoDetalle::Asociado);
 

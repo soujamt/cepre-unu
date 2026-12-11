@@ -482,6 +482,22 @@ test('anular inscripcion libera el aula asignada', function () {
         ->and($contextoActivo['inscripcion']->fresh()->id_proceso_aula)->toBeNull();
 });
 
+test('una inscripcion NO APTO tambien se anula, pero no una ya anulada', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosInscripcion($usuario, ['inscripcion_indice', 'inscripcion_estado']);
+
+    $contexto = crearContextoListadoInscripcion(92, 'PENDIENTE');
+    $anular = fn () => $this->actingAs($usuario)
+        ->post(route('inscripciones.anular', encode($contexto['inscripcion']->id_ins)), ['motivo' => 'Se retira sin completar el pago de la segunda cuota.']);
+
+    $anular()->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'success', 'message' => 'Inscripción anulada correctamente.']);
+
+    expect($contexto['inscripcion']->fresh()->estado_ins->value)->toBe('ANULADO')
+        ->and($contexto['inscripcion']->fresh()->id_proceso_aula)->toBeNull();
+
+    $anular()->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'error', 'message' => 'La inscripción ya está anulada.']);
+});
+
 test('no se puede asignar aula a una inscripcion anulada', function () {
     $usuario = Usuario::factory()->create();
     otorgarPermisosInscripcion($usuario, ['inscripcion_indice', 'inscripcion_editar']);
