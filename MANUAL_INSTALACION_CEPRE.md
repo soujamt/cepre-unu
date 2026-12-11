@@ -733,16 +733,18 @@ La versión 1.8 da a cada sede o filial sus aulas, sus turnos y su número de re
 - La lista de estudiantes por aula y por turno se descarga en Excel (antes en PDF).
 - Al leer el QR del carnet, la verificación muestra la modalidad de pago y el monto pagado.
 
-### 6.16.15. Actualizar a la versión 1.8.1: DNI de los pagos y permisos (diciembre 2026)
+### 6.16.15. Actualizar a la versión 1.8.1: colegios, DNI de los pagos y permisos (diciembre 2026)
 
-La 1.8.1 permite corregir el DNI de un pago del TXT cuando el alumno pagó con un DNI equivocado o con el de un familiar (ver el manual de usuario, 15.6), corrige un error de los permisos y protege los permisos del sistema. También agrega el comando `cepre:revisar-permisos` para revisarlos y repararlos (paso 4).
+La 1.8.1 actualiza la lista de distritos con la oficial del RENIEC, reemplaza el catálogo de colegios por el de códigos modulares que entregó el CEPRE, permite corregir el DNI de un pago del TXT cuando el alumno pagó con un DNI equivocado o con el de un familiar (ver el manual de usuario, 15.6), corrige un error de los permisos y protege los permisos del sistema. También agrega el comando `cepre:revisar-permisos` para revisarlos y repararlos (paso 4).
 
 En las versiones anteriores, editar un permiso en `Seguridad › Permisos` le cambiaba la clave según el nombre: `PAGOS` pasaba de `pago` a `pagos`. El sistema da los accesos por la clave, así que los roles con ese permiso dejaban de ver el módulo. Solo el ADMINISTRADOR lo seguía viendo, porque tiene acceso total. La 1.8.1 ya no cambia la clave al editar y repara los permisos afectados.
 
-1. Actualizar como en 6.16.14, pasos 1 a 4: `git stash`, `git pull origin main`, `git stash pop`, `actualizar-sistema.bat` e `iniciar-red-local.bat`. La actualización aplica dos migraciones:
+1. Actualizar como en 6.16.14, pasos 1 a 4: `git stash`, `git pull origin main`, `git stash pop`, `actualizar-sistema.bat` e `iniciar-red-local.bat`. La actualización aplica cuatro migraciones:
+   - la lista de distritos se actualiza con la de `database/seeders/data/ubigeos.json`, que es la oficial del RENIEC: sale de sus datos abiertos de población identificada con DNI, a septiembre de 2026. Se agregan 18 distritos que faltaban y se corrigen 6 nombres. Boquerón estaba con el código de Huipoca (250207): pasa a 250206, y quien lo eligió pasa con él. Los códigos antiguos, de cuando algunas provincias no existían, se eliminan, salvo los que ya usa alguna persona, colegio o sede, que quedan deshabilitados. Corre antes que la de colegios, que usa los distritos nuevos;
+   - el catálogo de colegios se reemplaza por el de `database/seeders/data/colegios.json` (26 725 colegios). El catálogo anterior usaba los ubigeos del INEI, pero la tabla de ubigeos del sistema es del RENIEC: muchos colegios aparecían en otro distrito y faltaban los de varios distritos. Cada colegio conserva su código (el código modular), así que las inscripciones que ya lo usan muestran los datos nuevos. Los que no están en el archivo se eliminan, salvo los que ya usa alguna inscripción, que quedan deshabilitados. `tbl_colegio` recibe también el nivel (`nivel_col`). Tarda unos segundos;
    - `tbl_importacion_banco_detalle` recibe `numero_documento_banco_ibd`, donde se guarda el DNI con que llegó el pago del banco cuando se corrige;
    - los permisos del sistema que perdieron su clave la recuperan. Se corrigen las mismas filas, así que los roles conservan las acciones que ya tenían marcadas.
-2. El menú lateral debe decir `v1.8.1`.
+2. El menú lateral debe decir `v1.8.1`. En `Mantenedores › Colegios` deben aparecer 26 725 colegios habilitados, cada uno con su nivel debajo del nombre. Al buscar el código `0666388` debe aparecer ELIAS AGUIRRE en `UCAYALI / PADRE ABAD / HUIPOCA`.
 3. En `Seguridad › Permisos`, debajo del nombre de cada permiso, la clave debe ser la original: `pago`, `inscripcion`, `reporte_inscripcion`, etc., y no `pagos` o `inscripciones`. Los permisos que usa el sistema llevan la marca `Del sistema`: desde esta versión no se pueden deshabilitar ni eliminar, y no se les pueden quitar sus acciones.
 4. Revisar los permisos del sistema. En una consola, dentro de la carpeta del proyecto:
 

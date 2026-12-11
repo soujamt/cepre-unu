@@ -11,7 +11,7 @@
 
 > **Cambios en la versión 1.3:** se renovó la interfaz. Las pantallas cambian sin recargar la página, los formularios se abren en un panel lateral a la derecha, las acciones delicadas (eliminar, anular, cambiar de estado) piden confirmación en un diálogo y los mensajes aparecen abajo a la derecha. El menú lateral agrupa los módulos en secciones que se pueden plegar, y el tema claro u oscuro se elige con el botón de la barra superior. Los módulos, permisos y procedimientos no cambian.
 
-> **Cambios en la versión 1.8.1:** se puede corregir el DNI de un pago del TXT que sigue libre, cuando el alumno pagó con un DNI equivocado o con el de un familiar, sin cambiar los demás datos del banco (ver 15.6); editar un permiso en `Seguridad > Permisos` ya no le cambia la clave, que es con la que el sistema da los accesos; y los permisos del sistema ya no se pueden deshabilitar, eliminar ni perder sus acciones (ver 11.3.2).
+> **Cambios en la versión 1.8.1:** el catálogo de colegios se reemplazó por el de códigos modulares del CEPRE, con el distrito correcto y el nivel de cada colegio (ver 12.7); la lista de distritos ahora es la oficial del RENIEC, con los que faltaban, como Huipoca y Alto Trujillo (ver 16.4); se puede corregir el DNI de un pago del TXT que sigue libre, cuando el alumno pagó con un DNI equivocado o con el de un familiar, sin cambiar los demás datos del banco (ver 15.6); editar un permiso en `Seguridad > Permisos` ya no le cambia la clave, que es con la que el sistema da los accesos; y los permisos del sistema ya no se pueden deshabilitar, eliminar ni perder sus acciones (ver 11.3.2).
 
 > **Cambios en la versión 1.8:** cada aula pertenece a una sede o filial (las que ya existían pasaron a la sede central) y cada sede ofrece solo los turnos donde tiene aulas en el proceso; el aula se asigna entre las de la sede del alumno; el N° de registro lleva el número de la sede y un correlativo propio de cada sede (las inscripciones ya registradas conservan su número); la página de verificación del carnet muestra la modalidad de pago y el monto pagado; la lista de estudiantes de un aula o de un turno se descarga en Excel; se registran los convenios con municipalidades (ver 13.7), cuyos alumnos se inscriben con la opción `Por convenio` del paso 1, sin pago y solo en la modalidad ordinario; `Reportes de inscripciones` descarga la `Lista de estudiantes` en Excel; un archivo TXT del banco subido por error se elimina con todos sus pagos si ninguno se usó en una inscripción, y los pagos libres se eliminan uno por uno (ver 15.5); y el aviso de novedades muestra los cambios de uno en uno, con capturas numeradas (ver 9.4).
 
@@ -525,13 +525,15 @@ Gestionar el catálogo de colegios que se usa en el paso de información general
 #### 12.7.2. Procedimiento
 
 1. ingresar a `Mantenedores > Colegios`;
-2. buscar por nombre, código modular o ubicación;
+2. buscar por nombre, código modular, nivel o dirección;
 3. registrar o corregir el colegio si es necesario:
    - código y código modular;
-   - nombre;
+   - nombre y nivel (por ejemplo, Secundaria o Secundaria de Adultos);
    - tipo de colegio;
    - ubigeo y dirección;
 4. guardar.
+
+El catálogo viene del archivo de códigos modulares que entregó el CEPRE (versión 1.8.1). Tiene los colegios de todo el país con su nivel y su distrito. Algunos colegios no tienen tipo (nacional o particular) porque el archivo no lo trae: en la inscripción aparecen con cualquiera de los dos tipos, y se puede completar aquí. El código y el código modular no se pueden repetir; el nombre sí, porque hay colegios distintos con el mismo nombre.
 
 #### 12.7.3. Resultado esperado
 
@@ -1024,7 +1026,7 @@ Registrar o recuperar los datos del postulante.
    - tipo y número de documento (si el número tiene 8 dígitos, el tipo DNI se elige solo);
    - apellidos y nombres (con las opciones `Solo un apellido` y `Tiene apellido de casado(a)`);
    - fecha de nacimiento, sexo y estado civil;
-   - país de nacimiento, nacionalidad, ubigeo de nacimiento y de domicilio (al abrir el buscador se ofrecen los distritos de Ucayali; se puede escribir el distrito, la provincia o el código), y dirección;
+   - país de nacimiento, nacionalidad, ubigeo de nacimiento y de domicilio (al abrir el buscador se ofrecen los distritos de Ucayali; se puede escribir el distrito, la provincia o el código; la lista es la oficial del RENIEC, con los mismos códigos del DNI), y dirección;
    - celular, teléfono y correo electrónico;
    - nombre completo y celular del apoderado (ambos celulares con 9 dígitos y empezando en 9);
    - identidad étnica (opcional) y lengua materna: `CASTELLANO`, `NATIVA` (se elige la lengua nativa) o `EXTRANJERA` (se elige la lengua extranjera); por ejemplo, un postulante mestizo cuya lengua materna es el castellano marca `MESTIZO` y `CASTELLANO`;
@@ -1048,7 +1050,7 @@ Registrar el colegio y el año de egreso, del que depende la modalidad.
 
 1. registrar el año de egreso de secundaria;
 2. seleccionar el país y el tipo de colegio;
-3. buscar y seleccionar el colegio (si es del extranjero, escribir su nombre);
+3. buscar y seleccionar el colegio por nombre o código modular (si es del extranjero, escribir su nombre). Debajo de cada resultado aparece su nivel: hay colegios con el mismo nombre en varios niveles, como la secundaria y la de adultos;
 4. registrar las veces que postuló a la UNU y a otras universidades;
 5. añadir una observación si corresponde;
 6. seleccionar `Guardar y continuar`.

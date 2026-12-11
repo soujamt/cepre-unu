@@ -27,7 +27,7 @@ class ColegioController extends CatalogoController
             ->withCount('inscripciones')
             ->when($filtros['tipo'] !== '', fn (Builder $query) => $query->where('id_tipo_colegio', (int) $filtros['tipo']));
 
-        $colegios = $this->aplicarFiltros($consulta, $filtros, ['id_col', 'codigo_modular_col', 'nombre_col', 'direccion_col'], 'estado_col')
+        $colegios = $this->aplicarFiltros($consulta, $filtros, ['id_col', 'codigo_modular_col', 'nombre_col', 'nivel_col', 'direccion_col'], 'estado_col')
             ->orderBy('nombre_col')
             ->paginate(self::POR_PAGINA)
             ->withQueryString()
@@ -35,6 +35,7 @@ class ColegioController extends CatalogoController
                 'id' => $colegio->id_col,
                 'codigoModular' => $colegio->codigo_modular_col,
                 'nombre' => $colegio->nombre_col,
+                'nivel' => $colegio->nivel_col,
                 'idTipo' => $colegio->id_tipo_colegio,
                 'tipo' => $colegio->tipoColegio?->nombre_tco,
                 'ubigeo' => $colegio->ubigeo === null ? null : [
@@ -92,7 +93,7 @@ class ColegioController extends CatalogoController
     }
 
     /**
-     * @return array{codigo_modular_col: ?string, nombre_col: string, id_tipo_colegio: ?int, id_ubigeo: ?string, direccion_col: ?string}
+     * @return array{codigo_modular_col: ?string, nombre_col: string, nivel_col: ?string, id_tipo_colegio: ?int, id_ubigeo: ?string, direccion_col: ?string}
      */
     private function datos(ColegioRequest $request): array
     {
@@ -101,6 +102,7 @@ class ColegioController extends CatalogoController
         return [
             'codigo_modular_col' => $request->validated('codigo_modular'),
             'nombre_col' => $request->validated('nombre'),
+            'nivel_col' => $request->validated('nivel'),
             'id_tipo_colegio' => $idTipo === null ? null : (int) $idTipo,
             'id_ubigeo' => $request->validated('id_ubigeo'),
             'direccion_col' => $request->validated('direccion'),

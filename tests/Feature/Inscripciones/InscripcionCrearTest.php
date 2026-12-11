@@ -793,6 +793,42 @@ test('general information validates future graduation year and required postulat
         ->assertSet('pasoActual', 3);
 });
 
+test('a colegio without type can be chosen with the type the postulante says, but not a colegio of the other type', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
+
+    $catalogos = crearCatalogosPasoPersonal();
+    $catalogos['colegio']->update(['id_tipo_colegio' => null]);
+    $particular = TipoColegio::query()->create(['codigo_tco' => 'PRI', 'nombre_tco' => 'PRIVADO', 'estado_tco' => 'HABILITADO']);
+    $colegioParticular = Colegio::query()->create([
+        'id_col' => '1234567',
+        'codigo_modular_col' => '1234567',
+        'nombre_col' => 'COLEGIO PARTICULAR',
+        'id_tipo_colegio' => $particular->id_tco,
+        'estado_col' => 'HABILITADO',
+    ]);
+
+    $this->actingAs($usuario);
+
+    $asistente = AsistentePrueba::personal(test())
+        ->set('inscripcionId', 1)
+        ->set('pasoActual', 3)
+        ->set('generalForm.anio_graduacion', '2025')
+        ->set('generalForm.id_pais_colegio', (string) $catalogos['pais']->id_pai)
+        ->set('generalForm.id_tipo_colegio', (string) $catalogos['tipoColegio']->id_tco)
+        ->set('generalForm.id_colegio', $catalogos['colegio']->id_col)
+        ->set('generalForm.veces_postula_unu', '0')
+        ->set('generalForm.veces_postula_otras', '0')
+        ->call('guardarPasoGeneral')
+        ->assertHasNoErrors(['generalForm.id_colegio']);
+
+    $asistente
+        ->set('pasoActual', 3)
+        ->set('generalForm.id_colegio', $colegioParticular->id_col)
+        ->call('guardarPasoGeneral')
+        ->assertHasErrors(['generalForm.id_colegio']);
+});
+
 test('cannot jump to postulacion step when general information is invalid', function () {
     $usuario = Usuario::factory()->create();
     otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);

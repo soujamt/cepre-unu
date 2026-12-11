@@ -31,9 +31,32 @@ return [
         [
             'version' => '1.8.1',
             'fecha' => '2026-12-10',
-            'titulo' => 'DNI de los pagos y permisos',
-            'resumen' => 'Ahora se puede corregir el DNI de un pago del banco cuando el alumno pagó con un DNI equivocado o con el de un familiar. Además, los permisos del sistema quedan protegidos: editarlos ya no quita el acceso a los roles que los tienen.',
+            'titulo' => 'Colegios, distritos, DNI de los pagos y permisos',
+            'resumen' => 'El catálogo de colegios se reemplazó por el de códigos modulares del CEPRE y la lista de distritos ahora es la oficial del RENIEC. Ahora se puede corregir el DNI de un pago del banco cuando el alumno pagó con un DNI equivocado o con el de un familiar. Además, los permisos del sistema quedan protegidos: editarlos ya no quita el acceso a los roles que los tienen.',
             'cambios' => [
+                [
+                    'titulo' => 'Nuevo catálogo de colegios',
+                    'modulo' => 'Mantenedores',
+                    'descripcion' => 'El catálogo de colegios se reemplazó por el de códigos modulares que entregó el CEPRE: ahora tiene 26 725 colegios de todo el país, cada uno en su distrito correcto y con su nivel (Secundaria, Secundaria de Adultos, Básica Alternativa…). Antes muchos colegios aparecían en otro distrito, por ejemplo los de Padre Abad en Atalaya, y faltaban los de varios distritos.',
+                    'pasos' => [
+                        'En el paso de información general, busque el colegio por su nombre o su código modular. Debajo de cada resultado aparece su nivel: elija el que corresponde, porque hay colegios con el mismo nombre en varios niveles.',
+                        'Los colegios que no estaban antes no tienen tipo: aparecen tanto con "Colegio nacional" como con "Colegio particular", y la inscripción guarda el tipo que usted eligió.',
+                        'Si un colegio tiene un dato equivocado, corríjalo en Mantenedores › Colegios.',
+                    ],
+                    'ruta' => 'mantenedor-colegios.index',
+                    'permiso' => 'colegio_indice',
+                ],
+                [
+                    'titulo' => 'Lista de distritos del RENIEC',
+                    'modulo' => 'Nueva inscripción',
+                    'descripcion' => 'La lista de distritos (ubigeos) ahora es la oficial del RENIEC, la misma del DNI. Se agregaron 18 distritos que faltaban, como Huipoca y Alto Trujillo, y se corrigieron los nombres equivocados. Boquerón tenía el código de Huipoca: ahora tiene el suyo, y quien lo eligió pasa con él. Ya no se ofrecen los códigos antiguos, de cuando algunas provincias no existían, como Masisea en Loreto.',
+                    'pasos' => [
+                        'En el paso de datos personales, busque el distrito de nacimiento y el de domicilio por su nombre, su provincia o su código.',
+                        'Huipoca y Boquerón, en Padre Abad, ya aparecen cada uno con su propio código.',
+                    ],
+                    'ruta' => 'inscripciones.crear',
+                    'permiso' => 'inscripcion_crear',
+                ],
                 [
                     'titulo' => 'Corregir el DNI de un pago del banco',
                     'modulo' => 'Pagos',

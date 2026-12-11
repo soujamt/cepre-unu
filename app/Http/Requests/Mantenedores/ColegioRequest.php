@@ -37,7 +37,8 @@ class ColegioRequest extends CatalogoRequest
 
         $reglas = [
             'codigo_modular' => ['nullable', 'string', 'max:255', Rule::unique('tbl_colegio', 'codigo_modular_col')->ignore($colegio?->id_col, 'id_col')],
-            'nombre' => ['required', 'string', 'max:255', Rule::unique('tbl_colegio', 'nombre_col')->ignore($colegio?->id_col, 'id_col')],
+            'nombre' => ['required', 'string', 'max:255'],
+            'nivel' => ['nullable', 'string', 'max:255'],
             'id_tipo_colegio' => ['nullable', 'integer', 'exists:tbl_tipo_colegio,id_tco'],
             'id_ubigeo' => ['nullable', 'string', 'size:6', 'exists:tbl_ubigeo,id_ubi'],
             'direccion' => ['nullable', 'string', 'max:255'],
@@ -62,7 +63,6 @@ class ColegioRequest extends CatalogoRequest
             'codigo_modular.unique' => 'Ya existe un colegio con ese código modular.',
             'nombre.required' => 'El nombre es obligatorio.',
             'nombre.max' => 'El nombre no debe superar los 255 caracteres.',
-            'nombre.unique' => 'Ya existe un colegio con ese nombre.',
             'id_tipo_colegio.integer' => 'Seleccione un tipo de colegio válido.',
             'id_tipo_colegio.exists' => 'Seleccione un tipo de colegio válido.',
             'id_ubigeo.size' => 'Seleccione un ubigeo válido.',
