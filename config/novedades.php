@@ -29,6 +29,54 @@
 return [
     'versiones' => [
         [
+            'version' => '1.8.2',
+            'fecha' => '2026-12-11',
+            'titulo' => 'APTO con el pago completo, carnet y ficha',
+            'resumen' => 'La inscripción queda APTO solo cuando el pago está completo: con la primera cuota queda NO APTO hasta pagar el resto. En el carnet, el nombre largo de una carrera ya no llega hasta la foto, y la foto del carnet y la de la ficha llevan un marco.',
+            'cambios' => [
+                [
+                    'titulo' => 'APTO solo con el pago completo',
+                    'modulo' => 'Inscripciones',
+                    'descripcion' => 'Con la primera cuota el alumno se inscribe, pero queda NO APTO hasta completar el pago. Al registrar el pago que completa el total, por ejemplo los S/ 550 en dos cuotas, pasa solo a APTO. El pago único y las modalidades de Parentesco UNU, beca y media beca, que se pagan completas al inscribirse, quedan APTO como antes. Las inscripciones que estaban APTO con la segunda cuota pendiente pasaron a NO APTO. Mientras sea NO APTO, el alumno no tiene carnet, el QR de un carnet ya impreso figura como NO VÁLIDO y el portal no le muestra el enlace del aula virtual.',
+                    'pasos' => [
+                        'En Inscripciones, filtre por estado NO APTO para ver quién debe parte del pago.',
+                        'Para registrar la cuota que falta, abra el menú de la inscripción y elija "Validar pago": al completar el total, la inscripción pasa a APTO.',
+                    ],
+                    'ruta' => 'inscripciones.index',
+                    'permiso' => 'inscripcion_indice',
+                ],
+                [
+                    'titulo' => 'También se anula una inscripción NO APTO',
+                    'modulo' => 'Inscripciones',
+                    'descripcion' => 'Antes, Anular solo aparecía en las inscripciones APTO o en revisión. Ahora aparece también en las NO APTO, por ejemplo cuando el alumno se retira sin completar el pago.',
+                    'pasos' => [
+                        'En Inscripciones, abra el menú de la inscripción y elija "Anular".',
+                        'Escriba el motivo y confirme: el cupo del aula se libera.',
+                    ],
+                    'ruta' => 'inscripciones.index',
+                    'permiso' => 'inscripcion_estado',
+                ],
+                [
+                    'titulo' => 'Los datos largos del carnet ya no chocan con la foto',
+                    'modulo' => 'Inscripciones',
+                    'descripcion' => 'Antes, cuando la carrera tenía un nombre largo, como CIENCIAS DE LA COMUNICACIÓN, el texto llegaba hasta la foto y la última letra quedaba debajo de ella. Ahora la carrera, la modalidad, los apellidos y los nombres largos pasan a la línea siguiente sin tocar la foto.',
+                    'pasos' => [
+                        'En Inscripciones, abra el menú de la inscripción y elija "Carnet (PDF)" o "Ficha (PDF)".',
+                        'Vuelva a imprimir los carnets en los que la carrera se veía cortada.',
+                    ],
+                    'ruta' => 'inscripciones.index',
+                    'permiso' => 'inscripcion_indice',
+                ],
+                [
+                    'titulo' => 'La foto lleva marco en el carnet y en la ficha',
+                    'modulo' => 'Inscripciones',
+                    'descripcion' => 'La foto de la ficha de matrícula lleva un marco negro, y la del carnet uno verde, del color del carnet. Además, la foto ya no sale un poco ensanchada: se imprime con la misma proporción con que se guardó.',
+                    'ruta' => 'inscripciones.index',
+                    'permiso' => 'inscripcion_indice',
+                ],
+            ],
+        ],
+        [
             'version' => '1.8.1',
             'fecha' => '2026-12-10',
             'titulo' => 'Colegios, distritos, DNI de los pagos y permisos',

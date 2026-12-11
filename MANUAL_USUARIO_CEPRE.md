@@ -2,7 +2,7 @@
 ## CENTRO PREUNIVERSITARIO - CEPRE UNU
 ### MANUAL DE USUARIO DEL SISTEMA DE INSCRIPCIONES
 
-**Versión:** 1.8.1  
+**Versión:** 1.8.2  
 **Documento:** Manual de usuario funcional  
 **Dirigido a:** SuperAdministrador y Gestor de Inscripciones CEPRE  
 **Fecha:** Diciembre 2026
@@ -10,6 +10,8 @@
 > **Cambios en la versión 1.2:** el pago se valida primero y el asistente pasa a tener 4 pasos; la modalidad se asigna sola según el año de egreso; cada proceso define su propia oferta (modalidades y carreras por sede); se agregaron los pagos manuales, el portal del postulante con revisión de las inscripciones en línea, las fotos, la ficha de matrícula, el carnet con QR y los códigos de Admisión. Se retiraron los expedientes, los convenios, los requisitos, los lugares de inscripción y las ofertas base. Los diagramas del flujo completo están en `FLUJO_PROCESOS_CEPRE.md`.
 
 > **Cambios en la versión 1.3:** se renovó la interfaz. Las pantallas cambian sin recargar la página, los formularios se abren en un panel lateral a la derecha, las acciones delicadas (eliminar, anular, cambiar de estado) piden confirmación en un diálogo y los mensajes aparecen abajo a la derecha. El menú lateral agrupa los módulos en secciones que se pueden plegar, y el tema claro u oscuro se elige con el botón de la barra superior. Los módulos, permisos y procedimientos no cambian.
+
+> **Cambios en la versión 1.8.2:** la inscripción queda `APTO` solo con el pago completo: con la primera cuota el alumno se inscribe, pero queda `NO APTO` hasta completar el pago, y al registrar el pago que completa el total pasa sola a `APTO` (las que estaban `APTO` con la segunda cuota pendiente pasaron a `NO APTO`). Mientras sea `NO APTO`, el alumno no tiene carnet, su QR figura `NO VÁLIDO` y el portal no le muestra el enlace del aula virtual; `Anular` aparece también en las `NO APTO`; en el carnet, la carrera, la modalidad, los apellidos y los nombres largos pasan a la línea siguiente en lugar de llegar hasta la foto; la foto del carnet lleva un marco verde y la de la ficha de matrícula uno negro, y ambas se imprimen con la proporción con que se guardaron.
 
 > **Cambios en la versión 1.8.1:** el catálogo de colegios se reemplazó por el de códigos modulares del CEPRE, con el distrito correcto y el nivel de cada colegio (ver 12.7); la lista de distritos ahora es la oficial del RENIEC, con los que faltaban, como Huipoca y Alto Trujillo (ver 16.4); se puede corregir el DNI de un pago del TXT que sigue libre, cuando el alumno pagó con un DNI equivocado o con el de un familiar, sin cambiar los demás datos del banco (ver 15.6); editar un permiso en `Seguridad > Permisos` ya no le cambia la clave, que es con la que el sistema da los accesos; los permisos del sistema ya no se pueden deshabilitar, eliminar ni perder sus acciones (ver 11.3.2); una regla de pago sin `Vigente hasta` ya no impide registrar la inscripción (ver 13.4); y la foto del postulante ya no se ve estirada en la revisión del asistente.
 
@@ -831,7 +833,7 @@ Después de importar un TXT, la acción `Asociar pendientes` del menú de la imp
 4. si el DNI del pago no es el del postulante (por ejemplo, pagó el padre con su DNI), el sistema lo advierte y pide el `Motivo` (mínimo 10 caracteres). Asociarlo solo si se comprobó con el voucher;
 5. seleccionar `Asociar pago`.
 
-El pago pasa a `REGISTRADO`, se descuenta del saldo y, si se alcanza el mínimo, la inscripción queda `APTO`. El motivo queda guardado en la validación del pago.
+El pago pasa a `REGISTRADO` y se descuenta del saldo; si con él se completa el total, la inscripción queda `APTO`. El motivo queda guardado en la validación del pago.
 
 ### 15.5. Eliminar pagos subidos por error
 
@@ -895,9 +897,9 @@ Consultar y gestionar las inscripciones registradas.
    - `Asignar aula`;
    - `Ficha (PDF)` (no aparece en las anuladas);
    - `Carnet (PDF)` (solo en las `APTO`);
-   - `Anular`, en las `APTO` o en revisión.
+   - `Anular` (no aparece en las anuladas).
 
-El estado de cada inscripción se muestra como `APTO` (pagó el mínimo y está habilitada), `NO APTO` (le falta pagar el mínimo) o `ANULADO`; las del portal o las que esperan un documento muestran además `En revisión`.
+El estado de cada inscripción se muestra como `APTO` (pagó el total y está habilitada), `NO APTO` (le falta completar el pago, por ejemplo la segunda cuota) o `ANULADO`; las del portal o las que esperan un documento muestran además `En revisión`.
 
 Cada fila muestra la foto del postulante; si no tiene foto, sus iniciales. Al pie de la tabla se elige cuántas filas ver por página y se cambia de página.
 
@@ -942,7 +944,7 @@ Encontrar los pagos libres del postulante y elegir la modalidad de pago. Si el p
 
 #### 16.3.3. Resultado esperado
 
-Si lo marcado alcanza el mínimo, el asistente pasa al paso 2. Los pagos quedan `REGISTRADOS` recién al terminar la inscripción.
+Si lo marcado alcanza el mínimo, el asistente pasa al paso 2. Los pagos quedan `REGISTRADOS` recién al terminar la inscripción. Si lo marcado no cubre el total (por ejemplo, solo la primera cuota), el aviso lo indica: la inscripción quedará `NO APTO` hasta completar el pago.
 
 Si el pago no aparece (aviso `No encontramos un pago libre con esos datos`):
 
@@ -1085,7 +1087,7 @@ La inscripción queda registrada con:
 - un N° de registro con el año, el periodo, el número de la sede y un correlativo propio de la sede: por ejemplo, `262010001` es del 2026-II, de la sede `01` y el primero de esa sede. Las inscripciones registradas antes de la versión 1.8 conservan su número;
 - un aula de su sede asignada automáticamente;
 - los pagos marcados en estado `REGISTRADO`;
-- estado `APTO`, si lo pagado alcanza el mínimo de la regla (si no, `NO APTO`).
+- estado `APTO` si lo pagado cubre el total de la regla; con solo la primera cuota, `NO APTO` hasta registrar el pago que lo completa.
 
 Al terminar, el sistema muestra el detalle de la inscripción, desde donde se pueden abrir la ficha y el carnet.
 
@@ -1143,7 +1145,7 @@ Aprobar las inscripciones que los postulantes registraron en el portal (ver secc
 
 #### 16.8.3. Resultado esperado
 
-Al aprobarla, la inscripción deja de estar en revisión y queda `APTO` si el pago alcanza el mínimo. Una inscripción por convenio en revisión espera los requisitos del convenio (el detalle muestra `Faltan los requisitos del convenio`): al aprobarla queda `APTO`. El postulante podrá descargar su carnet desde el portal.
+Al aprobarla, la inscripción deja de estar en revisión y queda `APTO` si ya pagó el total; si solo pagó la primera cuota, queda `NO APTO` hasta completar el pago. Una inscripción por convenio en revisión espera los requisitos del convenio (el detalle muestra `Faltan los requisitos del convenio`): al aprobarla queda `APTO`. Cuando la inscripción queda `APTO`, el postulante puede descargar su carnet desde el portal.
 
 Referencia de imagen:
 `[Figura GI-11: Inscripciones en revisión]`
@@ -1154,7 +1156,7 @@ Referencia de imagen:
 2. registrar el `Motivo de anulación` (mínimo 10 caracteres);
 3. seleccionar `Anular` para confirmar.
 
-Solo se anulan inscripciones `APTO` o en revisión. Al anular, el cupo del aula se libera y el carnet pasa a figurar como `NO VÁLIDO` en la verificación del QR.
+Se anulan inscripciones `APTO`, `NO APTO` (por ejemplo, si el alumno se retira sin completar el pago) o en revisión. Al anular, el cupo del aula se libera y el carnet pasa a figurar como `NO VÁLIDO` en la verificación del QR.
 
 ### 16.10. Asignar o cambiar el aula
 
@@ -1275,7 +1277,7 @@ Para cambiar de inscripción basta con elegir otra obligación en la lista de la
 
 ### 19.3. Resultado esperado
 
-El pago pasa a `REGISTRADO` y la obligación recalcula su saldo, pasando a `PARCIAL` o `PAGADO` según corresponda. Si la inscripción era `NO APTO` y ahora alcanza el mínimo, queda `APTO`.
+El pago pasa a `REGISTRADO` y la obligación recalcula su saldo, pasando a `PARCIAL` o `PAGADO` según corresponda. Si la inscripción era `NO APTO` y con este pago completa el total, queda `APTO`.
 
 Referencia de imagen:
 `[Figura GI-16: Validación de pagos]`
