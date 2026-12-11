@@ -302,6 +302,22 @@ test('the list shows the applicant photo or the initials when there is none', fu
         ->and($filas['INS-2']['iniciales'])->not->toBe('');
 });
 
+test('the list and the detail say which inscripciones have a carnet', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosInscripcion($usuario, ['inscripcion_indice']);
+
+    $apto = crearContextoListadoInscripcion(1, 'ACTIVO');
+    crearContextoListadoInscripcion(2, 'PENDIENTE');
+
+    $filas = collect($this->actingAs($usuario)->get(route('inscripciones.index', ['proceso' => 'todos']))->inertiaProps('inscripciones.data'))->keyBy('codigo');
+
+    expect($filas['INS-1']['conCarnet'])->toBeTrue()
+        ->and($filas['INS-2']['conCarnet'])->toBeFalse();
+
+    $this->get(route('inscripciones.detalle', encode($apto['inscripcion']->id_ins)))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('inscripcion.conCarnet', true));
+});
+
 test('inscripciones summary shows counts by state', function () {
     $usuario = Usuario::factory()->create();
     otorgarPermisosInscripcion($usuario, ['inscripcion_indice']);

@@ -47,7 +47,7 @@ class InscripcionController extends Controller
         $porProceso = fn (Builder $query) => $query->when($filtros['proceso'] !== '', fn (Builder $q) => $q->where('id_proceso', (int) $filtros['proceso']));
 
         $inscripciones = (clone $consulta)
-            ->with(['persona', 'proceso', 'carrera', 'sede', 'modalidadAdmision', 'turno', 'procesoAula.aula', 'obligacionesPago'])
+            ->with(['persona', 'proceso', 'carrera', 'sede', 'modalidadAdmision', 'turno', 'procesoAula.aula', 'obligacionesPago.reglaPago.conceptoPago'])
             ->orderByDesc('id_ins')
             ->paginate($filtros['porPagina'])
             ->withQueryString();
@@ -69,6 +69,7 @@ class InscripcionController extends Controller
             'estado' => $inscripcion->estado_ins->value,
             'enRevision' => $inscripcion->enRevision(),
             'pago' => $inscripcion->estadoPagoGeneral(),
+            'conCarnet' => $inscripcion->emiteCarnet(),
             'fecha' => $inscripcion->fecha_inscripcion_ins?->format('d/m/Y h:i a'),
         ]);
 
@@ -119,18 +120,19 @@ class InscripcionController extends Controller
     }
 
     /**
-     * Carnets de las inscripciones ACTIVAS del listado filtrado, uno por hoja.
+     * Carnets de las inscripciones del listado filtrado que tienen carnet (APTO o con una
+     * cuota pagada), uno por hoja.
      */
     public function carnets(Request $request, DocumentosInscripcion $documentos): StreamedResponse|RedirectResponse
     {
         $inscripciones = $this->consulta($this->filtros($request))
-            ->where('estado_ins', EstadoInscripcion::Activo->value)
+            ->conCarnet()
             ->with(DocumentosInscripcion::RELACIONES)
             ->orderBy('id_ins')
             ->get();
 
         if ($inscripciones->isEmpty()) {
-            Inertia::flash('toast', ['type' => 'warning', 'message' => 'No hay inscripciones ACTIVAS con los filtros actuales.']);
+            Inertia::flash('toast', ['type' => 'warning', 'message' => 'No hay inscripciones con carnet (APTO o con una cuota pagada) con los filtros actuales.']);
 
             return back();
         }

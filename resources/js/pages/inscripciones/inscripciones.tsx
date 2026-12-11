@@ -62,6 +62,8 @@ interface Inscripcion {
     estado: string;
     enRevision: boolean;
     pago: string;
+    /** APTO, o NO APTO con una cuota pagada: el QR dice si es APTO. */
+    conCarnet: boolean;
     fecha: string | null;
 }
 
@@ -525,7 +527,7 @@ export default function Inscripciones({ inscripciones, filtros, resumen, totalEn
                                             etiqueta: 'Carnet (PDF)',
                                             icono: IdCard,
                                             alSeleccionar: () => window.open(carnet.url(inscripcion.id), '_blank'),
-                                            visible: inscripcion.estado === 'ACTIVO',
+                                            visible: inscripcion.conCarnet,
                                         },
                                         {
                                             etiqueta: 'Anular',

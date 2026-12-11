@@ -6,6 +6,7 @@ use App\Enums\EstadoInscripcion;
 use App\Enums\EstadoObligacionPago;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
@@ -41,6 +42,44 @@ class Inscripcion extends LegacyModel
     public function enRevision(): bool
     {
         return (bool) $this->requiere_revision_ins && $this->estado_ins !== EstadoInscripcion::Anulado;
+    }
+
+    /**
+     * Tiene carnet la inscripción APTO y la NO APTO que ya pagó parte de su inscripción
+     * (debe una cuota): el QR del carnet dice si es APTO. No lo tiene la anulada, la que
+     * está en revisión ni la que aún no registra su pago.
+     */
+    public function emiteCarnet(): bool
+    {
+        if ($this->estado_ins === EstadoInscripcion::Activo) {
+            return true;
+        }
+
+        if ($this->estado_ins !== EstadoInscripcion::Pendiente || $this->enRevision()) {
+            return false;
+        }
+
+        $this->loadMissing('obligacionesPago.reglaPago.conceptoPago');
+
+        return $this->obligacionesPago->contains(fn (InscripcionObligacionPago $obligacion): bool => $obligacion->estado_iop !== EstadoObligacionPago::Anulado
+            && ($obligacion->reglaPago?->esDeInscripcion() ?? true)
+            && round((float) $obligacion->monto_pagado_iop, 2) > 0);
+    }
+
+    /**
+     * Inscripciones que tienen carnet; la misma regla que emiteCarnet().
+     */
+    public function scopeConCarnet(Builder $query): void
+    {
+        $query->where(fn (Builder $estado) => $estado
+            ->where('estado_ins', EstadoInscripcion::Activo->value)
+            ->orWhere(fn (Builder $conCuota) => $conCuota
+                ->where('estado_ins', EstadoInscripcion::Pendiente->value)
+                ->where('requiere_revision_ins', false)
+                ->whereHas('obligacionesPago', fn (Builder $obligacion) => $obligacion
+                    ->where('estado_iop', '!=', EstadoObligacionPago::Anulado->value)
+                    ->where('monto_pagado_iop', '>', 0)
+                    ->whereHas('reglaPago', fn (Builder $regla) => $regla->deInscripcion()))));
     }
 
     public function persona(): BelongsTo
