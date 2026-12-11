@@ -29,6 +29,31 @@
 return [
     'versiones' => [
         [
+            'version' => '1.8.3',
+            'fecha' => '2026-12-11',
+            'titulo' => 'Carnet para quien pagó la primera cuota',
+            'resumen' => 'El alumno NO APTO que ya pagó la primera cuota vuelve a tener carnet. Al leer el QR, el carnet dice que aún no es APTO y cuánto le falta pagar; cuando completa el pago, el mismo carnet sale válido, sin reimprimirlo.',
+            'cambios' => [
+                [
+                    'titulo' => 'Carnet para quien pagó la primera cuota',
+                    'modulo' => 'Inscripciones',
+                    'descripcion' => 'En la 1.8.2, el alumno NO APTO no tenía carnet. Ahora lo tiene si ya pagó la primera cuota: el botón Carnet vuelve a aparecer en el detalle de la inscripción y en su menú, el carnet sale en la segunda hoja de la ficha y en los carnets en lote, y el postulante lo descarga en el portal. No tienen carnet las inscripciones anuladas, las que están en revisión ni las que aún no registran su pago. El enlace del aula virtual sigue siendo solo para los APTO.',
+                    'pasos' => [
+                        'Al terminar una inscripción con la primera cuota, use el botón "Carnet" del detalle.',
+                        'Para una inscripción NO APTO anterior, abra su menú y elija "Carnet (PDF)".',
+                    ],
+                    'ruta' => 'inscripciones.index',
+                    'permiso' => 'inscripcion_indice',
+                ],
+                [
+                    'titulo' => 'El QR dice si el alumno ya es APTO',
+                    'modulo' => 'Inscripciones',
+                    'descripcion' => 'Al leer el QR del carnet de un alumno que debe parte del pago, la página dice NO APTO · PAGO INCOMPLETO, en amarillo, y cuánto le falta pagar. Cuando completa el pago, el mismo carnet sale CARNET VÁLIDO, en verde, sin reimprimirlo. El de una inscripción anulada sigue saliendo CARNET NO VÁLIDO, en rojo.',
+                    'permiso' => 'inscripcion_indice',
+                ],
+            ],
+        ],
+        [
             'version' => '1.8.2',
             'fecha' => '2026-12-11',
             'titulo' => 'APTO con el pago completo, carnet y ficha',

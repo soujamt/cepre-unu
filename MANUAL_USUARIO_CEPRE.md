@@ -2,7 +2,7 @@
 ## CENTRO PREUNIVERSITARIO - CEPRE UNU
 ### MANUAL DE USUARIO DEL SISTEMA DE INSCRIPCIONES
 
-**Versión:** 1.8.2  
+**Versión:** 1.8.3  
 **Documento:** Manual de usuario funcional  
 **Dirigido a:** SuperAdministrador y Gestor de Inscripciones CEPRE  
 **Fecha:** Diciembre 2026
@@ -10,6 +10,8 @@
 > **Cambios en la versión 1.2:** el pago se valida primero y el asistente pasa a tener 4 pasos; la modalidad se asigna sola según el año de egreso; cada proceso define su propia oferta (modalidades y carreras por sede); se agregaron los pagos manuales, el portal del postulante con revisión de las inscripciones en línea, las fotos, la ficha de matrícula, el carnet con QR y los códigos de Admisión. Se retiraron los expedientes, los convenios, los requisitos, los lugares de inscripción y las ofertas base. Los diagramas del flujo completo están en `FLUJO_PROCESOS_CEPRE.md`.
 
 > **Cambios en la versión 1.3:** se renovó la interfaz. Las pantallas cambian sin recargar la página, los formularios se abren en un panel lateral a la derecha, las acciones delicadas (eliminar, anular, cambiar de estado) piden confirmación en un diálogo y los mensajes aparecen abajo a la derecha. El menú lateral agrupa los módulos en secciones que se pueden plegar, y el tema claro u oscuro se elige con el botón de la barra superior. Los módulos, permisos y procedimientos no cambian.
+
+> **Cambios en la versión 1.8.3:** el alumno `NO APTO` que ya pagó la primera cuota vuelve a tener carnet: en el detalle, en el menú de la fila, en la segunda hoja de la ficha, en `Carnets` y en el portal. Al leer su QR, la verificación dice `NO APTO · PAGO INCOMPLETO` y cuánto le falta pagar; cuando completa el pago, el mismo carnet sale `VÁLIDO`, sin reimprimirlo. El enlace del aula virtual sigue siendo solo para los `APTO`.
 
 > **Cambios en la versión 1.8.2:** la inscripción queda `APTO` solo con el pago completo: con la primera cuota el alumno se inscribe, pero queda `NO APTO` hasta completar el pago, y al registrar el pago que completa el total pasa sola a `APTO` (las que estaban `APTO` con la segunda cuota pendiente pasaron a `NO APTO`). Mientras sea `NO APTO`, el alumno no tiene carnet, su QR figura `NO VÁLIDO` y el portal no le muestra el enlace del aula virtual; `Anular` aparece también en las `NO APTO`; en el carnet, la carrera, la modalidad, los apellidos y los nombres largos pasan a la línea siguiente en lugar de llegar hasta la foto; la foto del carnet lleva un marco verde y la de la ficha de matrícula uno negro, y ambas se imprimen con la proporción con que se guardaron.
 
@@ -896,7 +898,7 @@ Consultar y gestionar las inscripciones registradas.
    - `Editar postulación`, en las que no están anuladas (ver 16.11);
    - `Asignar aula`;
    - `Ficha (PDF)` (no aparece en las anuladas);
-   - `Carnet (PDF)` (solo en las `APTO`);
+   - `Carnet (PDF)` (en las `APTO` y en las `NO APTO` que ya pagaron la primera cuota);
    - `Anular` (no aparece en las anuladas).
 
 El estado de cada inscripción se muestra como `APTO` (pagó el total y está habilitada), `NO APTO` (le falta completar el pago, por ejemplo la segunda cuota) o `ANULADO`; las del portal o las que esperan un documento muestran además `En revisión`.
@@ -908,7 +910,7 @@ Desde el listado también se puede:
 - `Nueva inscripción`;
 - `Excel`, con los filtros aplicados;
 - `Drive`: actualiza al momento las hojas `DATA` y `PAGOS` del proceso en el Drive de CEPRE UNU virtual, que usa el buscador de estudiantes. El sistema también lo hace solo cada 10 minutos. Al pasar el mouse muestra la última sincronización. El botón aparece solo cuando soporte técnico la configuró (manual de instalación, 6.16.11);
-- `Carnets`: un PDF con el carnet de todas las inscripciones `APTO` que cumplen los filtros, uno por página.
+- `Carnets`: un PDF con el carnet de todas las inscripciones que cumplen los filtros y tienen carnet (`APTO`, o `NO APTO` con la primera cuota pagada), uno por página.
 
 #### 16.1.3. Resultado esperado
 
@@ -1089,7 +1091,7 @@ La inscripción queda registrada con:
 - los pagos marcados en estado `REGISTRADO`;
 - estado `APTO` si lo pagado cubre el total de la regla; con solo la primera cuota, `NO APTO` hasta registrar el pago que lo completa.
 
-Al terminar, el sistema muestra el detalle de la inscripción, desde donde se pueden abrir la ficha y el carnet.
+Al terminar, el sistema muestra el detalle de la inscripción, desde donde se pueden abrir la ficha y el carnet (también con solo la primera cuota pagada).
 
 Referencia de imagen:
 `[Figura GI-09: Paso 4 - Postulación]`
@@ -1234,7 +1236,7 @@ Es un PDF A4 con:
 
 En una inscripción por convenio, la información CEPRE-UNU muestra el N° de convenio y la información de pago dice `CONVENIO` y `PAGO A CARGO DE LA MUNICIPALIDAD (CONVENIO N° …)` en lugar de la tabla de pagos.
 
-Se abre con `Ficha (PDF)` desde el menú de la fila o con `Ficha` desde el detalle. No se genera para inscripciones anuladas. Si la inscripción es `APTO`, el carnet sale en la segunda hoja del mismo PDF, para imprimir ambos juntos. La tabla de pagos muestra solo los pagos de la inscripción; los de un cambio de carrera o de turno se ven en el detalle.
+Se abre con `Ficha (PDF)` desde el menú de la fila o con `Ficha` desde el detalle. No se genera para inscripciones anuladas. Si la inscripción tiene carnet (ver 18.2), sale en la segunda hoja del mismo PDF, para imprimir ambos juntos. La tabla de pagos muestra solo los pagos de la inscripción; los de un cambio de carrera o de turno se ven en el detalle.
 
 ### 18.2. Carnet
 
@@ -1243,14 +1245,15 @@ Es un PDF con:
 - en la mitad izquierda, el nombre del proceso en la cabecera (por ejemplo, `PROCESO 2027-III`), los datos del postulante (turno, modalidad, carrera, documento, apellidos y nombres), la foto y la sede (en un convenio, la municipalidad con la palabra `CONVENIO`);
 - en la mitad derecha, la firma y el sello, el nombre y cargo del director, el código QR y la nota.
 
-Se genera solo para inscripciones `APTO`, una por una (`Carnet (PDF)` en el menú de la fila o `Carnet` en el detalle) o en lote (`Carnets` en el listado).
+Se genera para las inscripciones `APTO` y para las `NO APTO` que ya pagaron la primera cuota, una por una (`Carnet (PDF)` en el menú de la fila o `Carnet` en el detalle) o en lote (`Carnets` en el listado). No se genera para las anuladas, las que están en revisión ni las que aún no registran su pago. Es el mismo carnet que servirá cuando el alumno sea `APTO`: el QR dice en cada momento si ya completó el pago.
 
 ### 18.3. Verificación del carnet
 
-El QR del carnet abre una página pública que muestra el nombre, el DNI parcialmente oculto, el proceso, la sede (o filial o convenio), la carrera, el turno, la `Modalidad de pago` (por ejemplo `CUOTA ÚNICA`, `PARENTESCO UNU` o `CONVENIO N° …`) y el `Monto pagado` (la suma de los pagos de la inscripción; en un convenio, `A cargo de la municipalidad`), y si el carnet es:
+El QR del carnet abre una página pública que muestra el nombre, el DNI parcialmente oculto, el proceso, la sede (o filial o convenio), la carrera, el turno, la `Modalidad de pago` (por ejemplo `CUOTA ÚNICA`, `PARENTESCO UNU` o `CONVENIO N° …`) y el `Monto pagado` (la suma de los pagos de la inscripción; en un convenio, `A cargo de la municipalidad`). Arriba, en un recuadro de color, dice:
 
-- `VÁLIDO`: la inscripción es `APTO`;
-- `NO VÁLIDO`: la inscripción está anulada o es `NO APTO`.
+- `CARNET VÁLIDO` (verde): la inscripción es `APTO`;
+- `NO APTO · PAGO INCOMPLETO` (amarillo): el alumno pagó la primera cuota pero le falta completar el pago, y la página dice cuánto le falta. Al completarlo, el mismo carnet sale `CARNET VÁLIDO`;
+- `CARNET NO VÁLIDO` (rojo): la inscripción está anulada o no tiene carnet, por ejemplo porque está en revisión.
 
 Referencias de imagen:
 `[Figura GI-13: Ficha de matrícula]`
@@ -1277,7 +1280,7 @@ Para cambiar de inscripción basta con elegir otra obligación en la lista de la
 
 ### 19.3. Resultado esperado
 
-El pago pasa a `REGISTRADO` y la obligación recalcula su saldo, pasando a `PARCIAL` o `PAGADO` según corresponda. Si la inscripción era `NO APTO` y con este pago completa el total, queda `APTO`.
+El pago pasa a `REGISTRADO` y la obligación recalcula su saldo, pasando a `PARCIAL` o `PAGADO` según corresponda. Si la inscripción era `NO APTO` y con este pago completa el total, queda `APTO`, y el QR de su carnet ya impreso pasa a decir `CARNET VÁLIDO`, sin reimprimirlo.
 
 Referencia de imagen:
 `[Figura GI-16: Validación de pagos]`
@@ -1342,7 +1345,7 @@ Diferencias con el asistente del personal:
 1. el postulante entra a `/postulante` y elige consultar;
 2. ingresa su DNI y el N° de operación de cualquiera de sus pagos;
 3. el sistema muestra el estado de la inscripción y su aula;
-4. puede usar `Descargar ficha` y, si la inscripción es `APTO`, `Descargar carnet` (la ficha también trae el carnet en la segunda hoja); si su aula es virtual, ve `Entrar a la clase virtual`.
+4. puede usar `Descargar ficha` y, si la inscripción tiene carnet (`APTO`, o `NO APTO` con la primera cuota pagada), `Descargar carnet` (la ficha también trae el carnet en la segunda hoja); si su aula es virtual, ve `Entrar a la clase virtual`.
 
 Si el postulante pagó pero no terminó de inscribirse, la consulta muestra el aviso `Aún no completa su inscripción` con el botón `Inscribirme`, que lo lleva a la inscripción en línea. Si no hay pago ni inscripción con esos datos, indica que no se encontró la inscripción.
 
