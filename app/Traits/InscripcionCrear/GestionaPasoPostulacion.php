@@ -497,8 +497,10 @@ trait GestionaPasoPostulacion
                     $inscripcion->save();
 
                     if (Str::startsWith((string) $inscripcion->codigo_ins, 'TMP-')) {
+                        $generador = app(GeneradorCodigoInscripcion::class);
                         $inscripcion->update([
-                            'codigo_ins' => app(GeneradorCodigoInscripcion::class)->generar($inscripcion),
+                            'codigo_ins' => $generador->generar($inscripcion),
+                            'numero_registro_drive_ins' => $generador->numeroRegistroDrive($inscripcion),
                         ]);
                     }
                 }

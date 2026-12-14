@@ -966,7 +966,8 @@ test('users can register postulacion and create an inscripcion draft', function 
         ->and($inscripcion?->veces_postula_unu_ins)->toBe(0)
         ->and($inscripcion?->veces_postula_otras_ins)->toBe(0)
         ->and($inscripcion?->codigo_ins)->not->toStartWith('TMP-')
-        ->and($inscripcion?->codigo_ins)->toBe('261010001');
+        ->and($inscripcion?->codigo_ins)->toBe('261010001')
+        ->and($inscripcion?->numero_registro_drive_ins)->toBe(1);
 
     Carbon\Carbon::setTestNow();
 });

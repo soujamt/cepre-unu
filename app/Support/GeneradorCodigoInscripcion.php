@@ -34,6 +34,21 @@ class GeneradorCodigoInscripcion
         return $prefijo.str_pad((string) $correlativo, 4, '0', STR_PAD_LEFT);
     }
 
+    /**
+     * N° de registro del Drive: el correlativo de la inscripción en su proceso (1, 2, 3...),
+     * que va en NRO_REG de la hoja DATA. Es el mayor ya usado en el proceso más uno (incluye
+     * las anuladas y las eliminadas), así ningún alumno cambia de número.
+     */
+    public function numeroRegistroDrive(Inscripcion $inscripcion): int
+    {
+        // Bloquea el proceso mientras calcula para que dos inscripciones no tomen el mismo número.
+        Proceso::query()->whereKey($inscripcion->id_proceso)->lockForUpdate()->first();
+
+        return (int) Inscripcion::withTrashed()
+            ->where('id_proceso', $inscripcion->id_proceso)
+            ->max('numero_registro_drive_ins') + 1;
+    }
+
     private function prefijo(Inscripcion $inscripcion): string
     {
         $proceso = Proceso::query()->find($inscripcion->id_proceso);

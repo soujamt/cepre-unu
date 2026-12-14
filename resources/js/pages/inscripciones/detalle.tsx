@@ -22,6 +22,8 @@ interface PropsDetalle {
     inscripcion: {
         id: string;
         codigo: string;
+        /** N° de registro del Drive: NRO_REG de la hoja DATA (1, 2, 3... en el proceso). */
+        numeroDrive: number | null;
         estado: string;
         enRevision: boolean;
         /** APTO, o NO APTO con una cuota pagada: el QR dice si es APTO. */
@@ -156,7 +158,8 @@ export default function Detalle({ inscripcion, persona, postulacion, obligacione
                     </div>
                     <h2 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-white">{inscripcion.postulante}</h2>
                     <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                        Proceso {inscripcion.proceso} · inscrito el {inscripcion.fecha}
+                        Proceso {inscripcion.proceso}
+                        {inscripcion.numeroDrive !== null && ` · N° registro Drive ${inscripcion.numeroDrive}`} · inscrito el {inscripcion.fecha}
                     </p>
                 </div>
                 <div className="flex flex-wrap gap-2">

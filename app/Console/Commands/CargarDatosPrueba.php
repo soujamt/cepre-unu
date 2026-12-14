@@ -419,7 +419,8 @@ class CargarDatosPrueba extends Command
             'observacion_ins' => null,
         ]);
 
-        $inscripcion->update(['codigo_ins' => app(GeneradorCodigoInscripcion::class)->generar($inscripcion)]);
+        $generador = app(GeneradorCodigoInscripcion::class);
+        $inscripcion->update(['codigo_ins' => $generador->generar($inscripcion), 'numero_registro_drive_ins' => $generador->numeroRegistroDrive($inscripcion)]);
         app(AsignadorAulaInscripcion::class)->asignarDisponible($inscripcion, $this->proceso->id_pro, $turno->id_tur);
 
         return $inscripcion;

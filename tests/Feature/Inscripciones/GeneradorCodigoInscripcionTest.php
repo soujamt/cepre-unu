@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\EstadoInscripcion;
 use App\Models\Inscripcion;
 use App\Models\Sede;
 use App\Support\GeneradorCodigoInscripcion;
@@ -65,4 +66,26 @@ test('the inscriptions registered before keep their number and do not affect the
 
     expect(numerarInscripcion($nueva->fresh()))->toBe('261010001')
         ->and($antigua->fresh()->codigo_ins)->toBe('2610007');
+});
+
+test('the drive number is the correlative of the proceso and never changes after an anulación or a deletion', function () {
+    [$primera, $segunda, $tercera, $cuarta] = Inscripcion::query()->orderBy('id_ins')->take(4)->get();
+    Inscripcion::query()->update(['numero_registro_drive_ins' => null]);
+    Inscripcion::query()->whereKey([$segunda->id_ins, $tercera->id_ins, $cuarta->id_ins])->update(['id_proceso' => $primera->id_proceso]);
+    $generador = app(GeneradorCodigoInscripcion::class);
+    $numerar = function (Inscripcion $inscripcion) use ($generador): int {
+        $numero = $generador->numeroRegistroDrive($inscripcion);
+        $inscripcion->update(['numero_registro_drive_ins' => $numero]);
+
+        return $numero;
+    };
+
+    expect($numerar($primera->fresh()))->toBe(1)
+        ->and($numerar($segunda->fresh()))->toBe(2);
+
+    $primera->fresh()->update(['estado_ins' => EstadoInscripcion::Anulado->value]);
+    $segunda->fresh()->delete();
+
+    expect($numerar($tercera->fresh()))->toBe(3)
+        ->and($primera->fresh()->numero_registro_drive_ins)->toBe(1);
 });
