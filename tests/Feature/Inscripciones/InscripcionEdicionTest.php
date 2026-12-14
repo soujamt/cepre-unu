@@ -316,6 +316,42 @@ test('correcting the año de egreso moves the inscripcion to the modalidad of th
         ]);
 });
 
+test('a career change forced by the new modalidad is not charged', function () {
+    $contexto = contextoEdicion();
+    $contexto['inscripcion']->update(['id_carrera' => $contexto['sistemas']->id_car]);
+    $id = encode($contexto['inscripcion']->id_ins);
+
+    $this->actingAs($contexto['usuario'])
+        ->put(route('inscripciones.postulacion', $id), cambioPostulacion($contexto, [
+            'anio_egreso' => 2026, 'modalidad' => $contexto['otraModalidad']->id_mad, 'carrera' => $contexto['enfermeria']->id_car,
+        ]))
+        ->assertRedirect(route('inscripciones.detalle', $id));
+
+    $inscripcion = $contexto['inscripcion']->fresh();
+
+    expect($inscripcion->id_carrera)->toBe($contexto['enfermeria']->id_car)
+        ->and($inscripcion->id_modalidad_admision)->toBe($contexto['otraModalidad']->id_mad)
+        ->and($inscripcion->obligacionesPago()->count())->toBe(0)
+        ->and($inscripcion->cambios()->sole()->cambios_ica)->toContain(
+            ['campo' => 'Carrera', 'antes' => 'SISTEMAS', 'despues' => 'ENFERMERÍA'],
+            ['campo' => 'Pago del cambio de carrera', 'antes' => null, 'despues' => 'Sin costo: la nueva modalidad no ofrece la carrera anterior'],
+        );
+});
+
+test('choosing another career that the new modalidad did not force is charged as usual', function () {
+    $contexto = contextoEdicion();
+    $medicina = Carrera::query()->where('nombre_car', 'MEDICINA')->value('id_car');
+
+    $this->actingAs($contexto['usuario'])
+        ->put(route('inscripciones.postulacion', encode($contexto['inscripcion']->id_ins)), cambioPostulacion($contexto, [
+            'anio_egreso' => 2026, 'modalidad' => $contexto['otraModalidad']->id_mad, 'sede' => $contexto['norte']->id_sed, 'carrera' => $medicina,
+        ]))
+        ->assertSessionHasErrors(['cambios' => 'El cambio de carrera no está habilitado en estas fechas: no hay una regla de pago vigente para ese concepto.']);
+
+    expect($contexto['inscripcion']->fresh()->id_modalidad_admision)->toBe($contexto['modalidad']->id_mad)
+        ->and($contexto['inscripcion']->cambios()->count())->toBe(0);
+});
+
 test('the año de egreso and the modalidad must be valid for the proceso', function () {
     $contexto = contextoEdicion();
     $sinProceso = ModalidadAdmision::query()->create(['codigo_mad' => 'SINPRO', 'nombre_mad' => 'MODALIDAD FUERA DEL PROCESO', 'condicion_egreso_mad' => 'EN_COLEGIO', 'estado_mad' => 'HABILITADO']);

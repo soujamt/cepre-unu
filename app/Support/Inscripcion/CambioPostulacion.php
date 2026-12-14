@@ -36,7 +36,9 @@ use RuntimeException;
  * si cambia el turno y deja el cambio con su motivo en el historial.
  *
  * El año de egreso y la modalidad se corrigen sin costo: la modalidad sugerida es la que
- * corresponde al año, como en el alta, y el personal puede elegir otra.
+ * corresponde al año, como en el alta, y el personal puede elegir otra. Si la nueva modalidad
+ * no ofrece la carrera actual en la sede actual, la nueva carrera tampoco se cobra: el cambio
+ * lo impone la corrección, no lo pide el postulante.
  *
  * El cambio de carrera y el de turno se cobran por separado: cada uno necesita la regla
  * de pago vigente de su concepto (sus fechas dicen cuándo se permite) y un pago libre del
@@ -311,8 +313,14 @@ class CambioPostulacion
                 throw new RuntimeException('No hay cambios: el año de egreso, la modalidad, la sede, la carrera y el turno son los mismos.');
             }
 
+            $carreraForzada = $inscripcion->id_carrera !== $carrera && $this->modalidadQuitaLaCarrera($inscripcion, $modalidad);
+
+            if ($carreraForzada) {
+                $cambios[] = ['campo' => 'Pago del cambio de carrera', 'antes' => null, 'despues' => 'Sin costo: la nueva modalidad no ofrece la carrera anterior'];
+            }
+
             $cobros = array_filter([
-                'carrera' => $inscripcion->id_carrera !== $carrera ? [UsoConceptoPago::CambioCarrera, $pagoCarrera] : null,
+                'carrera' => $inscripcion->id_carrera !== $carrera && ! $carreraForzada ? [UsoConceptoPago::CambioCarrera, $pagoCarrera] : null,
                 'turno' => $inscripcion->id_turno !== $turno ? [UsoConceptoPago::CambioTurno, $pagoTurno] : null,
             ]);
 
@@ -349,6 +357,16 @@ class CambioPostulacion
 
             return $inscripcion->cambios()->create(['cambios_ica' => $cambios, 'motivo_ica' => trim($motivo)]);
         });
+    }
+
+    /**
+     * Si la inscripción pasa a otra modalidad que no ofrece su carrera actual en su sede
+     * actual, el cambio de carrera es forzado y no se cobra.
+     */
+    public function modalidadQuitaLaCarrera(Inscripcion $inscripcion, int $modalidad): bool
+    {
+        return $modalidad !== (int) $inscripcion->id_modalidad_admision
+            && ! $this->carreraValida($inscripcion, $modalidad, (int) $inscripcion->id_sede, (int) $inscripcion->id_carrera);
     }
 
     /**
