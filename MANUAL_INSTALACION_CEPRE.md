@@ -608,18 +608,19 @@ Esta versión cambia el frontend completo (de Livewire a React) y agrega una mig
 5. Iniciar con `iniciar-red-local.bat` y, en los equipos de la red, recargar la página con `Ctrl + F5` la primera vez.
 6. Hacer una inscripción de prueba completa: pago, asistente, ficha y carnet.
 
-### 6.16.11. Sincronización con el Drive (hojas DATA y PAGOS)
+### 6.16.11. Sincronización con el Drive (hojas DATA y PAGOS y fotos)
 
 > La guía completa, paso a paso y con la solución de problemas, está en **`CONFIGURACION_DRIVE_CEPRE.md`**. Esta sección es el resumen.
 
-Como el sistema funciona solo en la red local, los alumnos consultan su aula desde el Drive de **CEPRE UNU virtual** con el buscador de estudiantes. El sistema mantiene al día dos hojas de Google por proceso, con la misma estructura de siempre, dentro de una **subcarpeta con el nombre del proceso** (por ejemplo `DATA/2027-II/`), que se crea sola:
+Como el sistema funciona solo en la red local, los alumnos consultan su aula desde el Drive de **CEPRE UNU virtual** con el buscador de estudiantes. El sistema mantiene al día, con la estructura de carpetas que ya usa el CEPRE dentro de `PROCESOS`:
 
-| Hoja | Pestaña | Contenido |
-|---|---|---|
-| `DATA CEPRE-UNU 2027-II` | `DATA` | Inscripciones no anuladas en el formato CEPRE (`NRO_REG`, `FECHA_Y_HORA`, columnas codificadas) y al final `AULA`, `TURNO` y `ESTADO` |
-| `PAGOS 2027-II` | `PAGOS` | Pagos usados en el proceso y pagos libres posteriores al proceso anterior |
+| Dónde | Contenido |
+|---|---|
+| `PROCESOS/2027-III/MATRÍCULA/DATA_2027-III/DATA CEPRE-UNU 2027-III`, pestaña `DATA` | Una fila por inscripción no anulada, reconocida por el DNI: datos del formato CEPRE, contacto de emergencia, modalidad, sede, proceso, carrera, turno, ubicación y aula, pago, estado y `FOTO`. Las columnas de la asistencia (`EST_ASIST`, `URL_ASIST`, `URL_QR`) se conservan y el script completa los enlaces de los alumnos nuevos |
+| `PROCESOS/2027-III/MATRÍCULA/PAGOS_2027-III/PAGOS 2027-III`, pestaña `PAGOS` | Pagos usados en el proceso y pagos libres posteriores al proceso anterior; `ESTADO` 0 libre o 1 registrado |
+| `PROCESOS/2027-III/MATRÍCULA/FOTOS_2027-III/{DNI}.jpg` | Las fotos de los alumnos, compartidas con enlace para el buscador |
 
-El nombre del periodo es el del proceso (por ejemplo `2027-II`). Si la hoja ya existe, se reescribe su pestaña y conserva su enlace. Si estaba suelta en la carpeta principal, se mueve a la subcarpeta del proceso sin cambiar su enlace. Si no existe, se crea.
+El nombre del periodo es el del proceso (por ejemplo `2027-III`). Las carpetas y hojas que ya existen se reutilizan y conservan su enlace; las que faltan se crean. Las carpetas de asistencia y convenios no se tocan.
 
 **Configuración (una sola vez):**
 
@@ -627,7 +628,7 @@ El nombre del periodo es el del proceso (por ejemplo `2027-II`). Si la hoja ya e
 2. Pegar el contenido de `resources/drive/SincronizarCepre.gs` (está en la carpeta del proyecto).
 3. En el script, completar:
    - `TOKEN`: una clave larga inventada para este fin (por ejemplo, 40 letras y números al azar);
-   - `CARPETA_ID`: el identificador de la carpeta principal (por ejemplo `DATA`). Es la parte de su dirección que va después de `/folders/`. Dentro de ella se crea una subcarpeta por proceso (`CARPETA_POR_PROCESO = true`).
+   - `CARPETA_ID`: el identificador de la carpeta `PROCESOS`. Es la parte de su dirección que va después de `/folders/`.
 4. `Implementar` → `Nueva implementación` → tipo **Aplicación web**. *Ejecutar como:* **Yo**. *Quién tiene acceso:* **Cualquier usuario**. Autorizar los permisos que pide Google.
 5. Copiar la **URL de la aplicación web** (termina en `/exec`). Al abrirla en el navegador debe mostrar `{"ok":true,...}`.
 6. En el `.env` de la PC servidor agregar:
@@ -637,14 +638,17 @@ El nombre del periodo es el del proceso (por ejemplo `2027-II`). Si la hoja ya e
    DRIVE_SYNC_TOKEN=la-misma-clave-del-script
    ```
 
-7. Probar en una consola dentro de la carpeta del proyecto:
+7. Con el sistema detenido, revisar en una consola dentro de la carpeta del proyecto qué cambiaría en el Drive (no escribe nada) y luego sincronizar:
 
    ```bat
    php artisan config:clear
-   php artisan cepre:sincronizar-drive
+   php artisan cepre:sincronizar-drive --vista-previa
+   php artisan cepre:sincronizar-drive --fotos=2000
    ```
 
-   Debe mostrar cuántas filas se enviaron a cada hoja. Con `--proceso=ID` se sincroniza otro proceso.
+   La vista previa lista las filas que se quitarían, las celdas que cambiarían en cada columna (y cuántas quedarían vacías) y las fotos por subir.
+
+   Debe mostrar cuántas filas se enviaron a cada hoja y cuántas fotos se subieron. Con `--proceso=ID` se sincroniza otro proceso. Sin `--fotos`, cada sincronización sube hasta 60 fotos (15 con el botón `Drive`).
 
 **Funcionamiento diario:**
 
@@ -654,8 +658,8 @@ El nombre del periodo es el del proceso (por ejemplo `2027-II`). Si la hoja ya e
 
 **Precauciones:**
 
-- La pestaña se reescribe completa en cada sincronización: no escriba a mano en `DATA` ni en `PAGOS`. Si necesita cálculos o notas, hágalos en otra pestaña del mismo archivo.
-- Si el buscador de estudiantes lee columnas por posición, revise que siga leyendo las correctas: `AULA`, `TURNO` y `ESTADO` están al final.
+- En `DATA`, las columnas del sistema se reescriben en cada sincronización: los datos de los alumnos se corrigen en el sistema. Las demás columnas se conservan en la fila de cada DNI. `PAGOS` se reescribe completa. Para cálculos o notas, use otra pestaña del mismo archivo.
+- Antes de la primera sincronización, haga una copia de la hoja `DATA` del proceso actual (ver `CONFIGURACION_DRIVE_CEPRE.md`, 5).
 - Si cambia el código del script, publíquelo con `Implementar` → `Gestionar implementaciones` → editar → **Nueva versión**, para que la URL no cambie.
 - Guarde el `TOKEN` como una contraseña: quien lo tenga puede escribir en esas hojas.
 
@@ -788,6 +792,17 @@ La 1.8.4 permite corregir el año de egreso en `Editar postulación`: el sistema
 2. El menú lateral debe decir `v1.8.4`.
 3. En `Inscripciones`, abrir `Editar postulación` de una inscripción: arriba deben aparecer `Año de egreso` y `Modalidad`. Al cambiar el año, la modalidad propuesta debe cambiar sola (no hace falta guardar para probarlo; seleccionar `Cancelar`).
 4. Leer con el celular el QR de un carnet: arriba debe salir la foto del estudiante y, al final, `Aula y turno` con su aula y el turno.
+
+### 6.16.19. Actualizar a la versión 1.8.5: ubicación de los pagos del TXT y Drive del CEPRE (diciembre 2026)
+
+La 1.8.5 registra la ubicación (la cuenta recaudadora) en los pagos que llegan en el TXT del banco, para que la ficha de matrícula la imprima, y permite cambiarla desde el sistema. Además, la sincronización con el Drive escribe en las carpetas que ya usa el CEPRE, conserva las columnas de la asistencia y sube las fotos. Trae una migración que completa con `RECAUDACIÓN BBVA N° 13248` los pagos del TXT que se importaron sin ubicación. No cambia los scripts de Windows.
+
+1. Actualizar como en 6.16.14, pasos 1 a 4: `git stash`, `git pull origin main`, `git stash pop`, `actualizar-sistema.bat` e `iniciar-red-local.bat`. `actualizar-sistema.bat` debe ejecutar la migración `completar_ubicacion_de_pagos_del_txt`.
+2. El menú lateral debe decir `v1.8.5`.
+3. En `Inscripciones > Pagos`, la columna `Ubicación` de los pagos del TXT debe decir `RECAUDACIÓN BBVA N° 13248`, y la ficha de matrícula de un alumno que pagó por el banco debe mostrarla en su tabla de pagos.
+4. En `Importaciones TXT`, `Ubicación del TXT` debe mostrar `RECAUDACIÓN BBVA N° 13248`. No hace falta guardar; seleccionar `Cancelar`.
+5. La migración `agregar_numero_de_registro_drive_a_inscripciones` numera las inscripciones de cada proceso (1, 2, 3… por orden de registro, sin las anuladas). Ese N° registro Drive se ve en el detalle de la inscripción.
+6. La 1.8.5 también adapta la sincronización con el Drive a las carpetas del CEPRE (`PROCESOS/{proceso}/MATRÍCULA/…`), sube las fotos y agrega la vista previa (`php artisan cepre:sincronizar-drive --vista-previa`). Para activarla, seguir `CONFIGURACION_DRIVE_CEPRE.md` desde el paso 1: el script de Google es nuevo y `CARPETA_ID` debe ser la carpeta `PROCESOS`.
 
 ## 7. Verificación de la instalación local
 

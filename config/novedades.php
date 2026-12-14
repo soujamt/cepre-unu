@@ -29,6 +29,56 @@
 return [
     'versiones' => [
         [
+            'version' => '1.8.5',
+            'fecha' => '2026-12-14',
+            'titulo' => 'La ficha muestra dónde se pagó y el Drive se llena solo',
+            'resumen' => 'Los pagos que llegan en el TXT del banco se registran con su ubicación, la cuenta recaudadora, y la ficha de matrícula la imprime; la ubicación se configura en el sistema. Y la sincronización con el Drive escribe en las carpetas que ya usa el CEPRE, conserva la asistencia y sube las fotos.',
+            'cambios' => [
+                [
+                    'titulo' => 'Ubicación de los pagos del TXT',
+                    'modulo' => 'Pagos',
+                    'descripcion' => 'Los pagos importados del TXT quedaban sin ubicación y la ficha de matrícula mostraba "-" en esa columna. Ahora se registran con RECAUDACIÓN BBVA N° 13248, y los que ya estaban importados se completaron con ella. La ubicación se cambia con el botón "Ubicación del TXT" de Importaciones TXT: los próximos TXT se registran con la nueva y los pagos ya importados conservan la suya. Los pagos manuales siguen usando la ubicación que se elige al registrarlos (Admisión, Posgrado u otra cuenta de la UNU). Cambiar la ubicación requiere el permiso para editar pagos.',
+                    'pasos' => [
+                        'En Inscripciones > Pagos, abra "Importaciones TXT" y pulse "Ubicación del TXT".',
+                        'Escriba la nueva ubicación y pulse "Guardar".',
+                        'Al importar el próximo TXT, la revisión indica con qué ubicación se registrarán sus pagos.',
+                    ],
+                    'ruta' => 'pagos.importaciones',
+                    'permiso' => 'pago_indice',
+                    'captura' => [
+                        'imagen' => 'novedades/1.8.5/ubicacion-txt.webp',
+                        'descripcion' => 'Diálogo "Ubicación de los pagos del TXT" con la cuenta recaudadora actual.',
+                        'marcas' => [
+                            ['paso' => 2, 'x' => 7.5, 'y' => 35.2],
+                            ['paso' => 2, 'x' => 72.3, 'y' => 85.1],
+                        ],
+                    ],
+                ],
+                [
+                    'titulo' => 'El Drive del CEPRE se llena solo',
+                    'modulo' => 'Inscripciones',
+                    'descripcion' => 'La sincronización con el Drive usa las carpetas del CEPRE: PROCESOS › {proceso} › MATRÍCULA, con DATA, FOTOS y PAGOS del proceso; si faltan, las crea. En la hoja DATA, cada alumno ocupa una fila reconocida por su DNI, con su N° registro Drive en NRO_REG, con las mismas columnas de siempre: el sistema escribe sus datos, su aula y su pago, y conserva las columnas de la asistencia (EST_ASIST, URL_ASIST y URL_QR). A los alumnos nuevos les completa el enlace de asistencia y el QR, con el mismo formato que los demás; en un proceso nuevo, el CEPRE escribe a mano el enlace del primer alumno. Las fotos se suben a FOTOS con el nombre del DNI y la columna FOTO enlaza a cada una. Los datos de los alumnos se corrigen en el sistema, no en la hoja. La sincronización se activa en la PC (ver CONFIGURACION_DRIVE_CEPRE.md).',
+                    'pasos' => [
+                        'En Inscripciones, pulse "Drive" para actualizar el Drive al momento; además se actualiza solo cada 10 minutos.',
+                        'Revise en el Drive la hoja DATA del proceso y la carpeta de fotos.',
+                    ],
+                    'ruta' => 'inscripciones.index',
+                    'permiso' => 'inscripcion_exportar_excel',
+                ],
+                [
+                    'titulo' => 'N° registro Drive',
+                    'modulo' => 'Inscripciones',
+                    'descripcion' => 'Cada inscripción recibe al registrarse su N° registro Drive: el correlativo 1, 2, 3… del proceso, el que va en NRO_REG de la hoja DATA. No cambia: si se anula una inscripción, los demás alumnos conservan su número. Las inscripciones que ya existían se numeraron por orden de registro, sin las anuladas. Se ve en el detalle de la inscripción, junto al proceso.',
+                    'pasos' => [
+                        'En Inscripciones, abra el detalle de una inscripción.',
+                        'Debajo del nombre del postulante aparece su N° registro Drive.',
+                    ],
+                    'ruta' => 'inscripciones.index',
+                    'permiso' => 'inscripcion_indice',
+                ],
+            ],
+        ],
+        [
             'version' => '1.8.4',
             'fecha' => '2026-12-14',
             'titulo' => 'Corregir el año de egreso y ver el aula en el QR',
