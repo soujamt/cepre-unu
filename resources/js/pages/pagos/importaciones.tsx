@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { Bin, DoubleCheck, Eye, FileArrowUp, Link, Receipt, Search, Wallet } from '@keyline-icons/react/fill';
+import { Bin, DoubleCheck, Eye, FileArrowUp, Link, MapPin, Receipt, Save, Search, Wallet } from '@keyline-icons/react/fill';
 import { useEffect, useRef, useState } from 'react';
 import { Aviso } from '@/components/aviso';
 import { CampoArea, CampoTexto } from '@/components/campo';
@@ -15,7 +15,7 @@ import { useConfirmacion } from '@/components/dialogo-confirmacion';
 import { usePermiso } from '@/hooks/use-permiso';
 import { inicio } from '@/routes';
 import { index as pagos, importaciones } from '@/routes/pagos';
-import { asociar, cancelar, confirmar, destroy, obligaciones as buscarObligaciones, previsualizar, validarPendientes } from '@/routes/pagos/importaciones';
+import { asociar, cancelar, confirmar, destroy, obligaciones as buscarObligaciones, previsualizar, ubicacion as guardarUbicacion, validarPendientes } from '@/routes/pagos/importaciones';
 import { cn } from '@/lib/utils';
 import type { FiltrosCatalogo, Paginado, Registro } from '@/types';
 
@@ -92,6 +92,7 @@ interface PropsImportaciones {
     filtros: FiltrosCatalogo;
     detalle: { id: number; archivo: string; fechaLote: string | null; pagos: PagoLote[] } | null;
     previsualizacion: Previsualizacion | null;
+    ubicacionTxt: string;
 }
 
 const soles = (monto: number | string): string => `S/ ${Number(monto).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -102,6 +103,62 @@ function Dato({ etiqueta, valor, alerta = false }: { etiqueta: string; valor: st
             <p className="text-xs text-zinc-500 dark:text-zinc-400">{etiqueta}</p>
             <p className={alerta ? 'text-sm font-medium text-red-600 tabular-nums dark:text-red-400' : 'text-sm font-medium text-zinc-900 tabular-nums dark:text-white'}>{valor}</p>
         </div>
+    );
+}
+
+/**
+ * Cambia la ubicación (la cuenta recaudadora) con la que se registran los pagos de los
+ * próximos TXT. Los pagos ya importados conservan la suya.
+ */
+function DialogoUbicacion({ abierto, ubicacion, alCerrar }: { abierto: boolean; ubicacion: string; alCerrar: () => void }) {
+    const formulario = useForm({ ubicacion });
+
+    useEffect(() => {
+        if (abierto) {
+            formulario.setData('ubicacion', ubicacion);
+            formulario.clearErrors();
+        }
+    }, [abierto, ubicacion]);
+
+    const guardar = (evento: React.FormEvent): void => {
+        evento.preventDefault();
+        formulario.put(guardarUbicacion.url(), { preserveScroll: true, onSuccess: alCerrar });
+    };
+
+    return (
+        <Dialog open={abierto} onOpenChange={(estado) => !estado && !formulario.processing && alCerrar()}>
+            <DialogContent className="sm:max-w-lg">
+                <form onSubmit={guardar} className="space-y-4">
+                    <DialogHeader>
+                        <DialogTitle>Ubicación de los pagos del TXT</DialogTitle>
+                        <DialogDescription>Es la cuenta donde el banco recauda los pagos. Se guarda en cada pago importado y se imprime en la ficha de matrícula.</DialogDescription>
+                    </DialogHeader>
+                    <CampoTexto
+                        etiqueta="Ubicación"
+                        value={formulario.data.ubicacion}
+                        onChange={(evento) => formulario.setData('ubicacion', evento.target.value)}
+                        error={formulario.errors.ubicacion}
+                        maxLength={120}
+                        iconoInicio={MapPin}
+                        ayuda="Por ejemplo: RECAUDACIÓN BBVA N° 13248. Los pagos manuales usan la ubicación que se elige al registrarlos."
+                        requerido
+                        autoFocus
+                    />
+                    <Aviso tono="info" titulo="Solo cambia los próximos TXT">
+                        Los pagos ya importados conservan la ubicación con la que se registraron.
+                    </Aviso>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={alCerrar} disabled={formulario.processing}>
+                            Cancelar
+                        </Button>
+                        <Button type="submit" disabled={formulario.processing || formulario.data.ubicacion.trim() === ''}>
+                            <Save className="size-4.5" />
+                            {formulario.processing ? 'Guardando…' : 'Guardar'}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     );
 }
 
@@ -224,12 +281,13 @@ function DialogoAsociar({ pago, alCerrar }: { pago: PagoLote | null; alCerrar: (
     );
 }
 
-export default function Importaciones({ importaciones: lista, filtros, detalle, previsualizacion }: PropsImportaciones) {
+export default function Importaciones({ importaciones: lista, filtros, detalle, previsualizacion, ubicacionTxt }: PropsImportaciones) {
     const puede = usePermiso();
     const confirmarAccion = useConfirmacion();
     const archivo = useRef<HTMLInputElement>(null);
     const [filtro, cambiarFiltro] = useFiltros<FiltrosCatalogo>(filtros);
     const [asociando, setAsociando] = useState<PagoLote | null>(null);
+    const [editandoUbicacion, setEditandoUbicacion] = useState(false);
     const libres = detalle?.pagos.filter((pago) => pago.libre).length ?? 0;
 
     const subir = (lista: FileList | null): void => {
@@ -287,6 +345,12 @@ export default function Importaciones({ importaciones: lista, filtros, detalle, 
                                     Ver pagos
                                 </Enlace>
                             </Button>
+                            {puede('pago_editar') && (
+                                <Button variant="outline" onClick={() => setEditandoUbicacion(true)} title={`Los pagos del TXT se registran con la ubicación ${ubicacionTxt}`}>
+                                    <MapPin className="size-4.5" />
+                                    Ubicación del TXT
+                                </Button>
+                            )}
                             {puede('pago_crear') && (
                                 <>
                                     <Button onClick={() => archivo.current?.click()}>
@@ -445,6 +509,7 @@ export default function Importaciones({ importaciones: lista, filtros, detalle, 
             )}
 
             <DialogoAsociar pago={asociando} alCerrar={() => setAsociando(null)} />
+            <DialogoUbicacion abierto={editandoUbicacion} ubicacion={ubicacionTxt} alCerrar={() => setEditandoUbicacion(false)} />
 
             <Dialog open={previsualizacion !== null} onOpenChange={(abierto) => !abierto && router.delete(cancelar.url(), { preserveScroll: true })}>
                 {previsualizacion && (
@@ -456,7 +521,7 @@ export default function Importaciones({ importaciones: lista, filtros, detalle, 
 
                         {previsualizacion.valido ? (
                             <Aviso tono="exito" titulo="El archivo cuadra con los totales reportados por el banco">
-                                Puede confirmar la importación.
+                                Puede confirmar la importación. Los pagos se registrarán con la ubicación <span className="font-medium">{ubicacionTxt}</span>.
                             </Aviso>
                         ) : (
                             <Aviso tono="peligro" titulo="El archivo tiene observaciones y no se importará">

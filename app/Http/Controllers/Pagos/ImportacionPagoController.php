@@ -8,6 +8,7 @@ use App\Http\Controllers\CatalogoController;
 use App\Models\ImportacionBanco;
 use App\Models\ImportacionBancoDetalle;
 use App\Models\InscripcionObligacionPago;
+use App\Models\Parametro;
 use App\Support\ImportacionBancoTxt;
 use App\Support\InscripcionPagoManager;
 use DomainException;
@@ -70,6 +71,7 @@ class ImportacionPagoController extends CatalogoController
             'importaciones' => $importaciones,
             'filtros' => $filtros,
             'detalle' => $this->detalle($request),
+            'ubicacionTxt' => ImportacionBancoTxt::ubicacion(),
             'previsualizacion' => $previsualizacion === null ? null : [
                 ...collect($previsualizacion)->except('detalles')->all(),
                 'muestra' => array_slice($previsualizacion['detalles'], 0, 8),
@@ -128,6 +130,26 @@ class ImportacionPagoController extends CatalogoController
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Archivo TXT importado correctamente.']);
 
         return redirect()->route('pagos.importaciones', ['importacion' => $importacion->id_iba]);
+    }
+
+    /**
+     * Cambia la ubicación que se registra en los pagos de los próximos TXT. Los pagos ya
+     * importados conservan la suya.
+     */
+    public function actualizarUbicacion(Request $request): RedirectResponse
+    {
+        $datos = $request->validate(
+            ['ubicacion' => ['required', 'string', 'max:120']],
+            [
+                'ubicacion.required' => 'Indique la ubicación de los pagos del TXT.',
+                'ubicacion.max' => 'La ubicación no debe superar los 120 caracteres.',
+            ],
+        );
+
+        $ubicacion = mb_strtoupper(trim(preg_replace('/\s+/u', ' ', $datos['ubicacion']) ?? ''), 'UTF-8');
+        Parametro::guardar(ImportacionBancoTxt::PARAMETRO_UBICACION, $ubicacion);
+
+        return $this->volverCon("Los próximos TXT se registrarán con la ubicación {$ubicacion}.");
     }
 
     public function cancelar(Request $request): RedirectResponse

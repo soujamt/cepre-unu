@@ -8,6 +8,7 @@ use App\Models\Permiso;
 use App\Models\PermisoAccion;
 use App\Models\Rol;
 use App\Models\Usuario;
+use App\Support\ImportacionBancoTxt;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
@@ -363,3 +364,87 @@ test('deleting a txt lote requires the permission to delete payments', function 
 
     expect($importacion->detalles()->count())->toBe(2);
 });
+
+test('txt payments are registered with the configured ubicacion and keep it when it changes', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosPago($usuario, ['pago_indice', 'pago_crear', 'pago_editar']);
+
+    $this->actingAs($usuario)
+        ->get(route('pagos.importaciones'))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('ubicacionTxt', ImportacionBancoTxt::UBICACION_POR_DEFECTO));
+
+    importarLoteDePrueba($usuario);
+
+    expect(ImportacionBancoDetalle::query()->pluck('ubicacion_ibd')->unique()->all())->toBe([ImportacionBancoTxt::UBICACION_POR_DEFECTO])
+        ->and(ImportacionBancoDetalle::query()->pluck('origen_ibd')->unique()->all())->toBe(['TXT']);
+
+    $this->actingAs($usuario)
+        ->put(route('pagos.importaciones.ubicacion'), ['ubicacion' => '  Recaudación   BBVA N° 99999 '])
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'success', 'message' => 'Los próximos TXT se registrarán con la ubicación RECAUDACIÓN BBVA N° 99999.']);
+
+    expect(ImportacionBancoTxt::ubicacion())->toBe('RECAUDACIÓN BBVA N° 99999');
+
+    $this->actingAs($usuario)
+        ->post(route('pagos.importaciones.previsualizar'), ['archivo' => UploadedFile::fake()->createWithContent('REC20000.TXT', crearTxtBancoNuevo())]);
+    $this->actingAs($usuario)
+        ->post(route('pagos.importaciones.confirmar'))
+        ->assertSessionHasNoErrors();
+
+    $nuevo = ImportacionBanco::query()->where('nombre_archivo_iba', 'REC20000.TXT')->firstOrFail();
+
+    expect($nuevo->detalles()->pluck('ubicacion_ibd')->all())->toBe(['RECAUDACIÓN BBVA N° 99999'])
+        ->and(ImportacionBancoDetalle::query()->where('id_importacion_banco', '!=', $nuevo->id_iba)->pluck('ubicacion_ibd')->unique()->all())
+        ->toBe([ImportacionBancoTxt::UBICACION_POR_DEFECTO]);
+});
+
+test('changing the txt ubicacion requires it and the permission to edit payments', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosPago($usuario, ['pago_indice', 'pago_editar']);
+
+    $this->actingAs($usuario)
+        ->put(route('pagos.importaciones.ubicacion'), ['ubicacion' => '   '])
+        ->assertSessionHasErrors(['ubicacion' => 'Indique la ubicación de los pagos del TXT.']);
+
+    $sinPermiso = Usuario::factory()->create();
+    otorgarPermisosPago($sinPermiso, ['pago_indice', 'pago_crear']);
+
+    $this->actingAs($sinPermiso)
+        ->put(route('pagos.importaciones.ubicacion'), ['ubicacion' => 'OTRA CUENTA'])
+        ->assertForbidden();
+
+    expect(ImportacionBancoTxt::ubicacion())->toBe(ImportacionBancoTxt::UBICACION_POR_DEFECTO);
+});
+
+test('the migration completes the ubicacion of txt payments that were imported without it', function () {
+    $usuario = Usuario::factory()->create();
+    otorgarPermisosPago($usuario, ['pago_indice', 'pago_crear']);
+    importarLoteDePrueba($usuario);
+    ImportacionBancoDetalle::query()->update(['ubicacion_ibd' => null]);
+    $manual = ImportacionBancoDetalle::query()->firstOrFail()->replicate()->fill([
+        'id_importacion_banco' => null,
+        'origen_ibd' => 'MANUAL',
+        'numero_operacion_ibd' => '55555',
+        'ubicacion_ibd' => 'ADMISIÓN',
+    ]);
+    $manual->save();
+
+    (require database_path('migrations/2026_12_14_130740_completar_ubicacion_de_pagos_del_txt.php'))->up();
+
+    expect(ImportacionBancoDetalle::query()->where('origen_ibd', 'TXT')->pluck('ubicacion_ibd')->unique()->all())->toBe(['RECAUDACIÓN BBVA N° 13248'])
+        ->and($manual->fresh()?->ubicacion_ibd)->toBe('ADMISIÓN');
+});
+
+/**
+ * TXT con un solo pago que no está en el TXT de prueba principal.
+ */
+function crearTxtBancoNuevo(): string
+{
+    return collect([
+        '0120154598244000PEN20260320001104410100008635',
+        '02                              00071234567                                     0000000000500000000000000500000000000000000007799050001202603200204WNET ',
+        '03000000001000000000050000000000000050000000000000000000',
+    ])
+        ->map(fn (string $line): string => str_pad($line, 152, ' '))
+        ->implode(PHP_EOL);
+}
