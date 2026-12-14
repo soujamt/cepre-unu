@@ -2,6 +2,7 @@
 
 namespace App\Support\Inscripcion;
 
+use App\Enums\CondicionEgresoModalidad;
 use App\Enums\EstadoCatalogo;
 use App\Enums\EstadoImportacionBancoDetalle;
 use App\Enums\EstadoInscripcion;
@@ -13,6 +14,7 @@ use App\Models\ImportacionBancoDetalle;
 use App\Models\Inscripcion;
 use App\Models\InscripcionCambio;
 use App\Models\InscripcionObligacionPago;
+use App\Models\ModalidadAdmision;
 use App\Models\ProcesoAula;
 use App\Models\ProcesoCarrera;
 use App\Models\ReglaPago;
@@ -20,16 +22,21 @@ use App\Models\Sede;
 use App\Models\Turno;
 use App\Support\AsignadorAulaInscripcion;
 use App\Support\InscripcionPagoManager;
+use App\Support\ResolvedorModalidadEgreso;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Cambio de sede, carrera o turno de una inscripción ya registrada. Valida contra
- * la oferta del proceso de la inscripción, reasigna el aula si cambia el turno y
- * deja el cambio con su motivo en el historial.
+ * Cambio de año de egreso, modalidad, sede, carrera o turno de una inscripción ya
+ * registrada. Valida contra la oferta del proceso de la inscripción, reasigna el aula
+ * si cambia el turno y deja el cambio con su motivo en el historial.
+ *
+ * El año de egreso y la modalidad se corrigen sin costo: la modalidad sugerida es la que
+ * corresponde al año, como en el alta, y el personal puede elegir otra.
  *
  * El cambio de carrera y el de turno se cobran por separado: cada uno necesita la regla
  * de pago vigente de su concepto (sus fechas dicen cuándo se permite) y un pago libre del
@@ -37,7 +44,11 @@ use RuntimeException;
  */
 class CambioPostulacion
 {
-    public function __construct(private AsignadorAulaInscripcion $asignador, private InscripcionPagoManager $pagos) {}
+    public function __construct(
+        private AsignadorAulaInscripcion $asignador,
+        private InscripcionPagoManager $pagos,
+        private ResolvedorModalidadEgreso $resolvedor,
+    ) {}
 
     /**
      * Regla de pago vigente hoy para un cambio, en el proceso y la modalidad de la inscripción.
@@ -116,20 +127,53 @@ class CambioPostulacion
     }
 
     /**
-     * Sedes con sus carreras habilitadas en el proceso para la modalidad de la inscripción;
-     * incluye la actual aunque ya no esté habilitada. El alumno de un convenio solo cambia
-     * dentro de su municipalidad, y los demás no pasan a una sede de convenio: para eso se
-     * anula la inscripción y se vuelve a inscribir.
+     * Modalidades que se pueden asignar, cada una con su oferta de sedes y carreras. La
+     * sugerida de cada condición de egreso es la que el alta asigna según el año.
+     *
+     * @return list<array{valor: string, nombre: string, condicion: ?string, sugerida: bool, sedes: list<array{valor: string, nombre: string, carreras: list<array{valor: string, nombre: string}>}>}>
+     */
+    public function modalidades(Inscripcion $inscripcion): array
+    {
+        $inscripcion->loadMissing('proceso');
+        $sugeridas = collect(CondicionEgresoModalidad::cases())
+            ->map(fn (CondicionEgresoModalidad $condicion): ?int => $inscripcion->proceso === null ? null : $this->resolvedor->deCondicion($inscripcion->proceso, $condicion)?->id_mad)
+            ->filter()
+            ->all();
+
+        return $this->modalidadesDisponibles($inscripcion)
+            ->map(fn (ModalidadAdmision $modalidad): array => [
+                'valor' => (string) $modalidad->id_mad,
+                'nombre' => (string) $modalidad->nombre_mad,
+                'condicion' => $modalidad->condicion_egreso_mad?->value,
+                'sugerida' => in_array($modalidad->id_mad, $sugeridas, true),
+                'sedes' => $this->sedes($inscripcion, $modalidad->id_mad),
+            ])
+            ->values()
+            ->all();
+    }
+
+    public function modalidadValida(Inscripcion $inscripcion, int $modalidad): bool
+    {
+        return $this->modalidadesDisponibles($inscripcion)->contains('id_mad', $modalidad);
+    }
+
+    /**
+     * Sedes con sus carreras habilitadas en el proceso para una modalidad (por defecto, la de
+     * la inscripción); en la modalidad actual incluye la sede y la carrera actuales aunque ya
+     * no estén habilitadas. El alumno de un convenio solo cambia dentro de su municipalidad, y
+     * los demás no pasan a una sede de convenio: para eso se anula la inscripción y se vuelve
+     * a inscribir.
      *
      * @return list<array{valor: string, nombre: string, carreras: list<array{valor: string, nombre: string}>}>
      */
-    public function sedes(Inscripcion $inscripcion): array
+    public function sedes(Inscripcion $inscripcion, ?int $modalidad = null): array
     {
+        $modalidad ??= $inscripcion->id_modalidad_admision;
         $porConvenio = $inscripcion->esPorConvenio();
         $ofertas = ProcesoCarrera::query()
             ->with(['sede', 'carrera'])
             ->where('id_proceso', $inscripcion->id_proceso)
-            ->where('id_modalidad_admision', $inscripcion->id_modalidad_admision)
+            ->where('id_modalidad_admision', $modalidad)
             ->where('estado_pca', EstadoCatalogo::Habilitado->value)
             ->whereHas('sede', fn (Builder $query) => $query
                 ->where('estado_sed', EstadoCatalogo::Habilitado->value)
@@ -149,7 +193,9 @@ class CambioPostulacion
 
         $actual = ['sede' => (string) $inscripcion->id_sede, 'carrera' => (string) $inscripcion->id_carrera];
 
-        if (! $ofertas->contains(fn (array $oferta): bool => $oferta['sede'] === $actual['sede'] && $oferta['carrera'] === $actual['carrera'])) {
+        $esModalidadActual = (int) $modalidad === (int) $inscripcion->id_modalidad_admision;
+
+        if ($esModalidadActual && ! $ofertas->contains(fn (array $oferta): bool => $oferta['sede'] === $actual['sede'] && $oferta['carrera'] === $actual['carrera'])) {
             $ofertas->push([
                 ...$actual,
                 'nombreSede' => (string) $inscripcion->sede?->nombre_sed,
@@ -212,14 +258,14 @@ class CambioPostulacion
         return $turnos->sortBy('nombre')->values()->all();
     }
 
-    public function sedeValida(Inscripcion $inscripcion, int $sede): bool
+    public function sedeValida(Inscripcion $inscripcion, int $modalidad, int $sede): bool
     {
-        return collect($this->sedes($inscripcion))->contains('valor', (string) $sede);
+        return collect($this->sedes($inscripcion, $modalidad))->contains('valor', (string) $sede);
     }
 
-    public function carreraValida(Inscripcion $inscripcion, int $sede, int $carrera): bool
+    public function carreraValida(Inscripcion $inscripcion, int $modalidad, int $sede, int $carrera): bool
     {
-        $opcion = collect($this->sedes($inscripcion))->firstWhere('valor', (string) $sede);
+        $opcion = collect($this->sedes($inscripcion, $modalidad))->firstWhere('valor', (string) $sede);
 
         return $opcion !== null && collect($opcion['carreras'])->contains('valor', (string) $carrera);
     }
@@ -234,23 +280,35 @@ class CambioPostulacion
      *
      * @throws RuntimeException si no hay cambios o el nuevo turno no tiene aulas con cupo
      */
-    public function aplicar(int $idInscripcion, int $sede, int $carrera, int $turno, string $motivo, ?int $pagoCarrera = null, ?int $pagoTurno = null): InscripcionCambio
-    {
-        return DB::transaction(function () use ($idInscripcion, $sede, $carrera, $turno, $motivo, $pagoCarrera, $pagoTurno): InscripcionCambio {
-            $inscripcion = Inscripcion::query()->with(['sede', 'carrera', 'turno', 'procesoAula.aula'])->lockForUpdate()->findOrFail($idInscripcion);
+    public function aplicar(
+        int $idInscripcion,
+        int $anioEgreso,
+        int $modalidad,
+        int $sede,
+        int $carrera,
+        int $turno,
+        string $motivo,
+        ?int $pagoCarrera = null,
+        ?int $pagoTurno = null,
+    ): InscripcionCambio {
+        return DB::transaction(function () use ($idInscripcion, $anioEgreso, $modalidad, $sede, $carrera, $turno, $motivo, $pagoCarrera, $pagoTurno): InscripcionCambio {
+            $inscripcion = Inscripcion::query()->with(['modalidadAdmision', 'sede', 'carrera', 'turno', 'procesoAula.aula'])->lockForUpdate()->findOrFail($idInscripcion);
+            $anioActual = $inscripcion->anio_graduacion_ins === null ? null : (int) $inscripcion->anio_graduacion_ins;
 
             if (! $this->esEditable($inscripcion)) {
                 throw new RuntimeException('Solo se pueden editar inscripciones que no estén anuladas.');
             }
 
             $cambios = array_values(array_filter([
+                $this->cambio('Año de egreso', $anioActual, $anioEgreso, $anioActual === null ? null : (string) $anioActual, fn (): string => (string) $anioEgreso),
+                $this->cambio('Modalidad', $inscripcion->id_modalidad_admision, $modalidad, $inscripcion->modalidadAdmision?->nombre_mad, fn () => ModalidadAdmision::query()->find($modalidad)?->nombre_mad),
                 $this->cambio('Sede', $inscripcion->id_sede, $sede, $inscripcion->sede?->nombre_sed, fn () => Sede::query()->find($sede)?->nombre_sed),
                 $this->cambio('Carrera', $inscripcion->id_carrera, $carrera, $inscripcion->carrera?->nombre_car, fn () => Carrera::query()->find($carrera)?->nombre_car),
                 $this->cambio('Turno', $inscripcion->id_turno, $turno, $inscripcion->turno?->nombre_tur, fn () => Turno::query()->find($turno)?->nombre_tur),
             ]));
 
             if ($cambios === []) {
-                throw new RuntimeException('No hay cambios: la sede, la carrera y el turno son los mismos.');
+                throw new RuntimeException('No hay cambios: el año de egreso, la modalidad, la sede, la carrera y el turno son los mismos.');
             }
 
             $cobros = array_filter([
@@ -269,7 +327,13 @@ class CambioPostulacion
             $aulaAnterior = $inscripcion->procesoAula?->aula?->nombre_aul;
             $cambiaAula = $inscripcion->id_turno !== $turno || $inscripcion->id_sede !== $sede;
 
-            $inscripcion->update(['id_sede' => $sede, 'id_carrera' => $carrera, 'id_turno' => $turno]);
+            $inscripcion->update([
+                'anio_graduacion_ins' => $anioEgreso,
+                'id_modalidad_admision' => $modalidad,
+                'id_sede' => $sede,
+                'id_carrera' => $carrera,
+                'id_turno' => $turno,
+            ]);
 
             if ($cambiaAula) {
                 $inscripcion->update(['id_proceso_aula' => null]);
@@ -285,6 +349,36 @@ class CambioPostulacion
 
             return $inscripcion->cambios()->create(['cambios_ica' => $cambios, 'motivo_ica' => trim($motivo)]);
         });
+    }
+
+    /**
+     * Modalidades habilitadas en el proceso con condición de egreso (al convenio solo le
+     * corresponde la de egresados), más la actual aunque ya no esté habilitada.
+     *
+     * @return EloquentCollection<int, ModalidadAdmision>
+     */
+    private function modalidadesDisponibles(Inscripcion $inscripcion): EloquentCollection
+    {
+        $inscripcion->loadMissing('modalidadAdmision');
+
+        $modalidades = ModalidadAdmision::query()
+            ->where('estado_mad', EstadoCatalogo::Habilitado->value)
+            ->when(
+                $inscripcion->esPorConvenio(),
+                fn (Builder $query) => $query->where('condicion_egreso_mad', CondicionEgresoModalidad::Egresado->value),
+                fn (Builder $query) => $query->whereNotNull('condicion_egreso_mad'),
+            )
+            ->whereHas('procesoModalidades', fn (Builder $query) => $query
+                ->where('id_proceso', $inscripcion->id_proceso)
+                ->where('estado_pmo', EstadoCatalogo::Habilitado->value))
+            ->orderBy('id_mad')
+            ->get();
+
+        if ($inscripcion->modalidadAdmision !== null && ! $modalidades->contains('id_mad', $inscripcion->id_modalidad_admision)) {
+            $modalidades->push($inscripcion->modalidadAdmision);
+        }
+
+        return $modalidades;
     }
 
     /**

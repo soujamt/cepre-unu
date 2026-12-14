@@ -27,9 +27,17 @@ class ResolvedorModalidadEgreso
      */
     public function resolver(Proceso $proceso, int $anioEgreso): ?ModalidadAdmision
     {
+        return $this->deCondicion($proceso, $this->condicion($proceso, $anioEgreso));
+    }
+
+    /**
+     * Modalidad habilitada en el proceso para una condición de egreso, o null si no hay.
+     */
+    public function deCondicion(Proceso $proceso, CondicionEgresoModalidad $condicion): ?ModalidadAdmision
+    {
         return ModalidadAdmision::query()
             ->where('estado_mad', EstadoCatalogo::Habilitado->value)
-            ->where('condicion_egreso_mad', $this->condicion($proceso, $anioEgreso)->value)
+            ->where('condicion_egreso_mad', $condicion->value)
             ->whereHas('procesoModalidades', fn ($query) => $query
                 ->where('id_proceso', $proceso->id_pro)
                 ->where('estado_pmo', EstadoCatalogo::Habilitado->value))

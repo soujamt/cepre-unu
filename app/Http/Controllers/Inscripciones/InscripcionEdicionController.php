@@ -12,9 +12,10 @@ use Inertia\Response;
 use RuntimeException;
 
 /**
- * Cambio de sede, carrera o turno de una inscripción registrada, confirmado con un
- * motivo que queda en el historial. El cambio de carrera y el de turno se cobran con
- * un pago libre del postulante, según la regla de pago vigente de cada uno.
+ * Cambio de año de egreso, modalidad, sede, carrera o turno de una inscripción registrada,
+ * confirmado con un motivo que queda en el historial. El cambio de carrera y el de turno se
+ * cobran con un pago libre del postulante, según la regla de pago vigente de cada uno; el año
+ * de egreso y la modalidad se corrigen sin costo.
  */
 class InscripcionEdicionController extends Controller
 {
@@ -42,11 +43,15 @@ class InscripcionEdicionController extends Controller
                 'proceso' => $registro->proceso?->nombre_pro,
                 'modalidad' => $registro->modalidadAdmision?->nombre_mad,
                 'aula' => $registro->procesoAula?->aula?->nombre_aul,
+                'anioEgreso' => (string) ($registro->anio_graduacion_ins ?? ''),
+                'idModalidad' => (string) ($registro->id_modalidad_admision ?? ''),
                 'sede' => (string) $registro->id_sede,
                 'carrera' => (string) $registro->id_carrera,
                 'turno' => (string) $registro->id_turno,
             ],
-            'sedes' => $cambio->sedes($registro),
+            'modalidades' => $cambio->modalidades($registro),
+            'anioMaximoOrdinario' => $registro->proceso?->anioEgresoMaximoOrdinario(),
+            'anioEgresoMaximo' => (int) now()->format('Y') + 2,
             'turnos' => $cambio->turnos($registro),
             'requisitos' => $cambio->requisitosDeCambio($registro),
             'pagosLibres' => $cambio->pagosLibres($registro),
@@ -59,13 +64,15 @@ class InscripcionEdicionController extends Controller
 
         try {
             $cambio->aplicar(
-                $request->inscripcion()->id_ins,
-                (int) $datos['sede'],
-                (int) $datos['carrera'],
-                (int) $datos['turno'],
-                $datos['motivo'],
-                isset($datos['pago_carrera']) ? (int) $datos['pago_carrera'] : null,
-                isset($datos['pago_turno']) ? (int) $datos['pago_turno'] : null,
+                idInscripcion: $request->inscripcion()->id_ins,
+                anioEgreso: (int) $datos['anio_egreso'],
+                modalidad: (int) $datos['modalidad'],
+                sede: (int) $datos['sede'],
+                carrera: (int) $datos['carrera'],
+                turno: (int) $datos['turno'],
+                motivo: $datos['motivo'],
+                pagoCarrera: isset($datos['pago_carrera']) ? (int) $datos['pago_carrera'] : null,
+                pagoTurno: isset($datos['pago_turno']) ? (int) $datos['pago_turno'] : null,
             );
         } catch (RuntimeException $error) {
             return back()->withErrors(['cambios' => $error->getMessage()]);
