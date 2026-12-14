@@ -2,69 +2,135 @@
 ## CENTRO PREUNIVERSITARIO - CEPRE UNU
 ### CONFIGURACIÓN DE LA SINCRONIZACIÓN CON EL DRIVE
 
-**Versión:** 1.0  
+**Versión:** 2.0 (sistema 1.8.5)  
 **Dirigido a:** responsable del sistema y de la cuenta de Google de CEPRE UNU virtual  
-**Fecha:** Noviembre 2026
+**Fecha:** Diciembre 2026
 
 ---
 
 ## 1. Para qué sirve
 
-El sistema funciona solo en la red local del CEPRE (la PC Windows). Los postulantes no pueden entrar desde su casa, así que consultan su aula en el **buscador de estudiantes**, que lee hojas de Google del Drive de **CEPRE UNU virtual**.
+El sistema funciona solo en la red local del CEPRE (la PC Windows). Los postulantes no pueden entrar desde su casa, así que consultan sus datos y su aula en el **buscador de estudiantes**, que lee la hoja DATA del Drive de **CEPRE UNU virtual**. Con esa misma hoja se generan los enlaces y el QR de la asistencia.
 
-Antes, esas hojas se llenaban exportando y pegando a mano. Ahora el sistema las mantiene al día solo:
+Antes, esa hoja se llenaba a mano. Ahora el sistema la mantiene al día solo, junto con la hoja de pagos y las fotos:
 
 - **cada 10 minutos**, mientras el sistema está encendido;
 - y **al momento**, con el botón **Drive** del listado de inscripciones.
+
+Es temporal: cuando el sistema tenga un servidor en internet, el Drive ya no hará falta.
 
 ## 2. Cómo funciona
 
 ```
 PC Windows (sistema CEPRE UNU, red local)
    │  cada 10 minutos o con el botón "Drive"
-   │  envía los datos del proceso + una clave secreta
+   │  envía los datos y las fotos del proceso + una clave secreta
    ▼
 Apps Script "Sincronización CEPRE" (en la cuenta de Google de CEPRE UNU virtual)
-   │  comprueba la clave y escribe las hojas
+   │  comprueba la clave y escribe en el Drive
    ▼
-Carpeta principal del Drive (por ejemplo DATA)
-   ├── 2026-II/
-   │   ├── DATA CEPRE-UNU 2026-II
-   │   └── PAGOS 2026-II
-   └── 2027-I/
-       ├── DATA CEPRE-UNU 2027-I      ← pestaña DATA
-       └── PAGOS 2027-I               ← pestaña PAGOS
+Mi unidad › PROCESOS                                ← CARPETA_ID
+   └── 2027-III/
+       └── MATRÍCULA/
+           ├── DATA_2027-III/
+           │   └── DATA CEPRE-UNU 2027-III          ← pestaña DATA
+           ├── FOTOS_2027-III/
+           │   └── 71234567.jpg, ...                ← una foto por DNI
+           ├── PAGOS_2027-III/
+           │   └── PAGOS 2027-III                   ← pestaña PAGOS
+           ├── ASISTENCIA ESTUDIANTE_2027-III/      ← la maneja el CEPRE
+           └── CONVENIOS_2027-III/                  ← la maneja el CEPRE
    ▲
-   │  lee las hojas
+   │  lee la hoja DATA
 Buscador de estudiantes (el script que ya usan)
 ```
 
 - El **Apps Script** es un pequeño programa que se pega una sola vez en la cuenta de Google. El sistema no puede escribir directamente en el Drive: el script recibe los datos y los escribe.
-- La **clave secreta** (`TOKEN`) la conocen solo el script y el sistema. Sin ella nadie puede escribir en las hojas.
-- **Cada proceso tiene su subcarpeta** con el nombre del proceso (`2026-I`, `2026-II`, `2027-III`…). Se crea sola la primera vez que se sincroniza ese proceso.
+- La **clave secreta** (`TOKEN`) la conocen solo el script y el sistema. Sin ella nadie puede escribir en el Drive.
+- Las carpetas y hojas que **ya existen se reutilizan**: mismo archivo y mismo enlace, así el buscador sigue funcionando. Las que faltan se crean solas, por ejemplo al empezar un proceso nuevo.
+- Las carpetas **ASISTENCIA** y **CONVENIOS** (y cualquier otra) no se tocan.
 
-### 2.1. Qué contiene cada hoja
+### 2.1. Hoja DATA
 
-| Hoja | Pestaña | Contenido |
-|---|---|---|
-| `DATA CEPRE-UNU {proceso}` | `DATA` | Inscripciones **no anuladas** del proceso, en orden de registro. Columnas: `NRO_REG` (código de inscripción), `FECHA_Y_HORA`, las columnas codificadas del formato CEPRE y, al final, `AULA`, `TURNO` y `ESTADO` |
-| `PAGOS {proceso}` | `PAGOS` | Pagos usados en inscripciones del proceso y pagos libres hechos después de que terminó el proceso anterior. Columnas: `NRO.`, `FECHA`, `DNI`, `REFERENCIA`, `IMPORTE`, `N° OPERACIÓN`, `UBICACIÓN`, `ESTADO`, `N° REG.`, `SEDE`, `OBSERVACIÓN` |
+El sistema escribe sus columnas **buscándolas por el nombre del encabezado**, en este orden:
 
-`NRO_REG` de la hoja DATA y `N° REG.` de la hoja PAGOS son el mismo número (el código de inscripción), así que se pueden cruzar.
+| Columnas | Contenido |
+|---|---|
+| `NRO_REG` | El **N° registro Drive** de la inscripción: el correlativo 1, 2, 3… del proceso, que el sistema asigna al registrarla y se ve en el detalle de la inscripción. No cambia: si se anula una inscripción, los demás conservan su número y en la hoja queda un salto. El código de inscripción del sistema está en la columna `N° REG.` de la hoja PAGOS |
+| `FECHA_Y_HORA` … `DIRECCION` | Datos del postulante con los códigos del formato CEPRE |
+| `CONTACTO_EMERGENCIA`, `CELULAR_EMERGENCIA` | El apoderado o contacto de emergencia |
+| `GRADUACION` … `LENGUA_EXTRANJERA` | Colegio, postulaciones anteriores y lenguas |
+| `MODALIDAD`, `SEDE`, `PROCESO`, `CARRERA PROFESIONAL`, `TURNO` | La postulación |
+| `UBICACIÓN`, `AULA` | El aula asignada y dónde queda (piso y local, o `VIRTUAL`) |
+| `MODALIDAD_DE_PAGO`, `PARENTESCO_UNU_O_N°_RESOLUCIÓN`, `IMPORTE TOTAL` | El pago, como en la ficha; los de convenio dicen `CONVENIO` |
+| `ESTADO`, `OBSERVACIÓN` | `APTO` o `NO APTO`, y la observación de la inscripción |
+| `FOTO` | Enlace a la foto del alumno en `FOTOS_{proceso}` |
 
-### 2.2. Qué proceso se sincroniza
+Además:
+
+- **Una fila por alumno**, reconocida por su **DNI** (`NUMERO_DOCUMENTO`), en orden de inscripción. Las inscripciones anuladas no van, y la fila de un DNI que ya no está en el sistema se quita.
+- Las columnas que el sistema **no llena** se conservan en la fila de cada alumno: `EST_ASIST` y cualquier otra que el CEPRE agregue.
+- Para los alumnos nuevos, el script completa:
+  - **`URL_ASIST`**: el enlace del formulario de asistencia con el DNI del alumno. Se arma igual que el de los alumnos que ya lo tienen: el enlace termina en el DNI, así que toma lo que va antes;
+  - **`URL_QR`**: el QR de ese enlace, con el mismo formato que los demás (`quickchart.io`).
+  Los enlaces que ya existen no se cambian. En un proceso nuevo, el primero se escribe a mano (ver 6.2).
+
+### 2.2. Hoja PAGOS
+
+| Columna | Contenido |
+|---|---|
+| `NRO.`, `FECHA`, `DNI`, `REFERENCIA`, `IMPORTE`, `N° OPERACIÓN` | Datos del pago |
+| `UBICACIÓN` | Dónde se pagó: `RECAUDACIÓN BBVA N° 13248` para el TXT, o la que se eligió en el pago manual |
+| `ESTADO` | `0` libre, `1` registrado en una inscripción |
+| `N° REG.`, `SEDE` | Inscripción y sede donde se usó el pago; `-` si está libre |
+| `OBSERVACIÓN` | Observación del pago |
+
+Incluye los pagos usados en inscripciones del proceso y los pagos libres hechos después de que terminó el proceso anterior. La pestaña se reescribe completa.
+
+### 2.3. Fotos
+
+- Cada foto del sistema se sube a `FOTOS_{proceso}` con el nombre `{DNI}.jpg` y se comparte con enlace (solo lectura), para que el buscador la muestre.
+- Solo se suben las que faltan o las que cambiaron en el sistema. Las fotos que el CEPRE subió a mano se respetan y no se reemplazan.
+- Se suben hasta **60 fotos** por sincronización automática y **15** con el botón **Drive**; las demás, en las siguientes. Para subirlas todas de una vez (por ejemplo, la primera vez), ver 5.6.
+
+### 2.4. Qué proceso se sincroniza
 
 - **Automático (cada 10 minutos):** el proceso **vigente**, es decir, el que está abierto según sus fechas. Si no hay ninguno abierto, el más reciente que tenga inscripciones.
 - **Botón Drive:** el proceso elegido en el filtro del listado de inscripciones.
 - **Consola:** `php artisan cepre:sincronizar-drive --proceso=ID` sincroniza el proceso con ese ID.
 
+### 2.5. Qué pasa con lo que ya está en el Drive
+
+La sincronización no borra la hoja ni empieza de cero: actualiza la fila de cada alumno, que encuentra por su DNI. Pero no es un "completar lo que falta":
+
+- **En las columnas del sistema manda el sistema.** Cada sincronización las reescribe con lo que tiene el sistema, aunque en el Drive digan otra cosa. Si un dato se escribió solo en el Drive (por ejemplo, un celular que no está en el sistema), esa celda queda vacía.
+- **Las demás columnas se conservan** en la fila de cada alumno: `EST_ASIST`, `URL_ASIST`, `URL_QR` y las que agregue el CEPRE. `FOTO` solo cambia si la foto `{DNI}.jpg` está en `FOTOS_{proceso}`.
+- **Se quitan las filas** cuyo DNI no está en el sistema o está anulado, las que repiten un DNI y las que no tienen DNI.
+- **Las filas quedan en el orden de inscripción del sistema**, y `NRO_REG` pasa a ser el N° registro Drive de cada alumno.
+- **La hoja PAGOS se reescribe completa.**
+
+Para saber de antemano qué cambiaría, use la **vista previa** (no escribe nada en el Drive):
+
+```bat
+php artisan cepre:sincronizar-drive --vista-previa
+```
+
+Muestra, para cada hoja:
+- cuántas filas tiene ahora y cuántas tendría;
+- los alumnos que se agregarían y las filas que se quitarían, con su DNI y su nombre;
+- si cambiaría el orden de las filas y qué columnas se agregarían al final;
+- una tabla con las celdas que cambiarían en cada columna y cuántas **quedarían vacías**;
+- las fotos que se subirían.
+
+Una fecha o un número que en el Drive tiene otro formato pero el mismo valor no cuenta como cambio. Si la vista previa muestra algo que no se espera (por ejemplo, celdas que quedarían vacías), corrija primero el dato en el sistema y vuelva a revisar.
+
 ---
 
 ## 3. Requisitos
 
-- La PC Windows con el sistema **actualizado** a la versión que incluye la sincronización (`git pull origin main` y `actualizar-sistema.bat`).
+- La PC Windows con el sistema **actualizado** a la versión 1.8.5 o posterior (`git pull origin main` y `actualizar-sistema.bat`).
 - **Internet** en la PC Windows.
-- Acceso a la **cuenta de Google de CEPRE UNU virtual**, dueña de la carpeta donde van las hojas.
+- Acceso a la **cuenta de Google de CEPRE UNU virtual**, dueña de la carpeta **PROCESOS**.
 
 ---
 
@@ -81,19 +147,15 @@ Se puede hacer desde cualquier computadora.
    ```js
    const TOKEN = 'CAMBIE-ESTA-CLAVE';
    const CARPETA_ID = '';
-   const CARPETA_POR_PROCESO = true;
    ```
 
    - **`TOKEN`**: inventar una clave larga, de 30 a 40 letras y números al azar, sin espacios. Ejemplo de forma (no use este): `Cepre2026xK9mPq4Lw7Zt2Rb8Ns5Vh3Jd6`. **Anotarla**, porque se usa en el paso 2.
-   - **`CARPETA_ID`**: el identificador de la carpeta principal (por ejemplo, la carpeta `DATA`). Para obtenerlo, abrir la carpeta en el Drive y mirar la dirección del navegador:
+   - **`CARPETA_ID`**: el identificador de la carpeta **PROCESOS** (la que contiene `2027-III`, `2028-I`…). Para obtenerlo, abrir la carpeta en el Drive y mirar la dirección del navegador:
 
      ```
      https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz
                                             └──────── CARPETA_ID ────────┘
      ```
-
-     Si se deja vacío, las subcarpetas se crean en *Mi unidad*.
-   - **`CARPETA_POR_PROCESO`**: dejarlo en `true` para tener una subcarpeta por proceso. Con `false`, las hojas quedan sueltas en la carpeta principal.
 
 6. Seleccionar **Guardar** (ícono de disquete o `Ctrl + S`).
 7. Seleccionar **Implementar** → **Nueva implementación**.
@@ -123,9 +185,11 @@ Se puede hacer desde cualquier computadora.
 
 ## 5. Paso 2: configurar la PC Windows (una sola vez)
 
-1. Abrir la carpeta del sistema en la PC Windows.
-2. Abrir el archivo **`.env`** con el Bloc de notas. Si no se ve, activar en el Explorador *Vista → Mostrar → Elementos ocultos*.
-3. Agregar al final estas dos líneas, con los valores del paso 1:
+1. **Antes de la primera sincronización**, hacer una copia de la hoja DATA actual: en el Drive, clic derecho sobre `DATA CEPRE-UNU {proceso}` → **Hacer una copia**. Si algo no queda como se esperaba, se puede comparar o recuperar desde ahí (también desde *Archivo → Historial de versiones*).
+2. **Detener el sistema** (`Ctrl + C` en la ventana de `iniciar-red-local`). Si queda abierto, la sincronización automática podría escribir en el Drive antes de revisar la vista previa.
+3. Abrir la carpeta del sistema en la PC Windows.
+4. Abrir el archivo **`.env`** con el Bloc de notas. Si no se ve, activar en el Explorador *Vista → Mostrar → Elementos ocultos*.
+5. Agregar al final estas dos líneas, con los valores del paso 1:
 
    ```env
    DRIVE_SYNC_URL=https://script.google.com/macros/s/AKfycbx....../exec
@@ -135,37 +199,53 @@ Se puede hacer desde cualquier computadora.
    - Sin espacios antes ni después del `=`.
    - La clave debe ser **exactamente igual** a la del script, con mayúsculas y minúsculas.
 
-4. Guardar el archivo.
-5. Abrir una consola (`cmd`) en la carpeta del sistema y ejecutar:
+6. Guardar el archivo.
+7. Abrir una consola (`cmd`) en la carpeta del sistema y revisar la **vista previa** (ver 2.5):
 
    ```bat
    php artisan config:clear
-   php artisan cepre:sincronizar-drive
+   php artisan cepre:sincronizar-drive --vista-previa
    ```
 
-   Si todo está bien, responde algo así:
+   Revisar sobre todo las filas que se quitarían y la columna *Quedarían vacías*. Si algo no está bien, corregirlo en el sistema y repetir la vista previa.
+8. Cuando la vista previa esté bien, sincronizar:
+
+   ```bat
+   php artisan cepre:sincronizar-drive --fotos=2000
+   ```
+
+   `--fotos=2000` sube de una vez todas las fotos que falten (puede tardar unos minutos). Si todo está bien, responde algo así:
 
    ```
-   DATA CEPRE-UNU 2027-I: 46 filas.
-   PAGOS 2027-I: 120 filas.
+   DATA CEPRE-UNU 2027-III: 46 filas.
+   PAGOS 2027-III: 120 filas.
+   Fotos: 20 subidas.
    ```
 
-6. Revisar en el Drive que se creó la subcarpeta del proceso con las dos hojas y sus datos.
-7. Si `iniciar-red-local` estaba abierto, cerrarlo con `Ctrl + C` y volver a abrirlo para que tome la configuración.
+9. Revisar en el Drive:
+   - la hoja `DATA CEPRE-UNU {proceso}`: una fila por alumno, con su N° registro Drive en `NRO_REG`, su aula y, al final, `FOTO`, `EST_ASIST`, `URL_ASIST` y `URL_QR`;
+   - la carpeta `FOTOS_{proceso}`, con las fotos;
+   - la hoja `PAGOS {proceso}`;
+   - que el buscador de estudiantes siga mostrando bien los datos de un DNI.
+10. Volver a iniciar el sistema con `iniciar-red-local.bat`. Desde ahí se sincroniza solo cada 10 minutos.
 
 ---
 
-## 6. Paso 3: conectar el buscador de estudiantes
+## 6. Paso 3: el buscador de estudiantes y la asistencia
 
-El buscador de estudiantes debe leer la hoja **`DATA CEPRE-UNU {proceso}`** de la subcarpeta del proceso:
+### 6.1. Buscador
 
-- el **aula** está en la columna `AULA`, al final de la hoja (también vienen `TURNO` y `ESTADO`);
-- el **DNI** está en `NUMERO_DOCUMENTO`;
-- si el buscador lee las columnas por posición (A, B, C…), revisar que apunte a las correctas.
+El buscador debe leer la hoja **`DATA CEPRE-UNU {proceso}`** de `DATA_{proceso}`. La hoja del proceso actual es la misma de siempre, así que no hay que cambiar nada. Si el buscador lee las columnas por posición (A, B, C…), revisar que apunte a las correctas: el sistema no cambia el orden de las columnas de una hoja que ya existe.
 
-Si la hoja del proceso actual ya existía suelta en la carpeta principal con el mismo nombre (`DATA CEPRE-UNU 2027-I`), el script la **mueve** a la subcarpeta del proceso **sin cambiar su enlace**. El buscador que ya la usaba sigue funcionando.
+En cada **proceso nuevo** se crea una hoja nueva (`DATA CEPRE-UNU 2028-I`). Hay que actualizar el buscador para que lea la hoja del proceso nuevo.
 
-En cada **proceso nuevo** se crea una hoja nueva (`DATA CEPRE-UNU 2027-II`). Hay que actualizar el buscador para que lea la hoja del proceso nuevo.
+### 6.2. Asistencia en un proceso nuevo
+
+`URL_ASIST` se arma copiando el enlace de los alumnos que ya lo tienen. En un proceso nuevo, con su propio formulario de asistencia, la hoja empieza vacía y no hay de dónde copiarlo: `URL_ASIST` y `URL_QR` quedan **vacías**.
+
+1. Crear el formulario de asistencia del proceso nuevo.
+2. En la hoja `DATA CEPRE-UNU {proceso}`, escribir a mano el `URL_ASIST` de un alumno: el enlace prellenado del formulario nuevo, que termina con su DNI.
+3. En la siguiente sincronización (a los 10 minutos o con el botón **Drive**), el sistema completa `URL_ASIST` y `URL_QR` de todos los demás alumnos, y el QR del que se escribió a mano.
 
 ---
 
@@ -180,9 +260,11 @@ En cada **proceso nuevo** se crea una hoja nueva (`DATA CEPRE-UNU 2027-II`). Hay
 
 ### 7.1. Reglas para el Drive
 
-- **No escribir a mano en las pestañas `DATA` y `PAGOS`**: se borran y se reescriben completas en cada sincronización. Para notas, fórmulas o resúmenes, usar **otra pestaña** del mismo archivo.
-- **No cambiar el nombre** de las hojas ni de las subcarpetas. Si se cambian, el script crea otras nuevas.
-- Las columnas van en formato texto para no perder los ceros a la izquierda del DNI y del ubigeo. `IMPORTE` va como número.
+- **Los datos de los alumnos se corrigen en el sistema, no en la hoja.** En cada sincronización, las columnas del sistema (de `NRO_REG` a `OBSERVACIÓN`, y `FOTO` cuando el alumno tiene foto) se reescriben con lo que dice el sistema.
+- Las columnas que no son del sistema (`EST_ASIST`, `URL_ASIST`, `URL_QR` y las que se agreguen) se conservan en la fila de cada DNI. Si tienen fórmulas, quedan guardadas como valores.
+- La hoja **PAGOS** se reescribe completa: no escribir a mano en ella. Para notas o resúmenes, usar **otra pestaña** del mismo archivo.
+- **No cambiar el nombre** de las hojas, de las pestañas `DATA` y `PAGOS`, de las carpetas `MATRÍCULA`, `DATA_…`, `FOTOS_…`, `PAGOS_…` ni de los encabezados de las columnas. Si se cambian, el script crea otras nuevas.
+- Para una foto distinta de la del sistema, subirla a `FOTOS_{proceso}` con el nombre `{DNI}.jpg`: el sistema la respeta.
 
 ---
 
@@ -198,7 +280,7 @@ En cada **proceso nuevo** se crea una hoja nueva (`DATA CEPRE-UNU 2027-II`). Hay
 
 Si llega una versión nueva de `resources/drive/SincronizarCepre.gs`:
 
-1. pegar el código nuevo en el editor del script, conservando los valores de `TOKEN`, `CARPETA_ID` y `CARPETA_POR_PROCESO`;
+1. pegar el código nuevo en el editor del script, conservando los valores de `TOKEN` y `CARPETA_ID`;
 2. **Implementar** → **Gestionar implementaciones** → lápiz (editar) → *Versión*: **Nueva versión** → **Implementar**.
 
 Así la URL `/exec` **no cambia** y no hay que tocar el `.env`. Si en lugar de eso se usa *Nueva implementación*, se genera **otra URL** y hay que actualizar `DRIVE_SYNC_URL`.
@@ -218,16 +300,20 @@ Borrar o dejar vacías `DRIVE_SYNC_URL` y `DRIVE_SYNC_TOKEN` en el `.env` y ejec
 | *El Drive no respondió como se esperaba. Revise que el script esté publicado…* | El script no tiene acceso *Cualquier usuario*, o la URL no es la de la aplicación web | Revisar el punto 8 del paso 1; abrir la URL en el navegador debe mostrar `{"ok":true,...}` |
 | *El Drive rechazó la sincronización: clave incorrecta…* | `TOKEN` y `DRIVE_SYNC_TOKEN` no coinciden | Copiar la misma clave en los dos lados y ejecutar `php artisan config:clear` |
 | *El Drive rechazó la sincronización: hay otra sincronización en curso* | Coincidió el botón con la tarea automática | Esperar un minuto y volver a intentar |
+| *El Drive rechazó la sincronización: acción desconocida…* | El script del Drive es de una versión anterior | Pegar el script nuevo y publicar una nueva versión (8.2) |
 | *El Drive rechazó la sincronización: …* con otro detalle | Error al escribir (por ejemplo, `CARPETA_ID` incorrecto o sin permiso sobre la carpeta) | Revisar `CARPETA_ID` y que la carpeta sea de la cuenta que ejecuta el script |
 | El botón **Drive** no aparece | Falta la configuración o el usuario no tiene permiso de exportar | Revisar el paso 2 y el rol del usuario |
 | Las hojas no se actualizan solas | La ventana `schedule:work` está cerrada | Reiniciar con `iniciar-red-local.bat` |
-| Aparecen hojas duplicadas | Se cambió el nombre de una hoja o subcarpeta | Devolverle el nombre original o borrar la duplicada |
+| Aparece una carpeta o una hoja nueva en lugar de la de siempre | Se cambió el nombre de una carpeta, de una hoja o de `CARPETA_ID` | Devolverle el nombre original y borrar la duplicada |
+| `URL_ASIST` y `URL_QR` quedan vacías en los alumnos nuevos | La hoja no tiene ningún alumno con `URL_ASIST` (proceso nuevo) | Ver 6.2 |
+| La columna `FOTO` tiene el enlace pero el buscador no muestra la foto | La foto no está compartida con enlace (la cuenta no lo permite) | En `FOTOS_{proceso}`, compartir la carpeta: *Cualquier persona con el enlace* → *Lector* |
 
 ---
 
 ## 10. Seguridad
 
-- Guardar el `TOKEN` como una contraseña: quien lo tenga puede escribir en esas hojas.
+- Guardar el `TOKEN` como una contraseña: quien lo tenga puede escribir en esas carpetas.
 - El `.env` de la PC Windows contiene la clave: no compartirlo ni subirlo a internet.
-- La aplicación web solo escribe hojas y no devuelve datos de los postulantes. Al abrir la URL en el navegador solo muestra `{"ok":true,...}`.
+- La aplicación web solo escribe y no devuelve datos de los postulantes. Al abrir la URL en el navegador solo muestra `{"ok":true,...}`.
+- Las fotos quedan visibles para quien tenga su enlace, igual que las que el CEPRE ya compartía para el buscador.
 - El script se ejecuta con la cuenta de CEPRE UNU virtual. Si se cambia la cuenta dueña de la carpeta, hay que crear el script de nuevo con la cuenta nueva.

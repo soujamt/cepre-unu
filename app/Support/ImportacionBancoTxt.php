@@ -6,6 +6,7 @@ use App\Enums\EstadoImportacionBanco;
 use App\Enums\EstadoImportacionBancoDetalle;
 use App\Models\ImportacionBanco;
 use App\Models\ImportacionBancoDetalle;
+use App\Models\Parametro;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -14,7 +15,23 @@ use Illuminate\Support\Facades\DB;
  */
 class ImportacionBancoTxt
 {
+    /** Parámetro con la ubicación que se registra en los pagos que llegan por el TXT. */
+    public const PARAMETRO_UBICACION = 'pagos_ubicacion_txt';
+
+    /** Cuenta recaudadora del CEPRE mientras no se configure otra. */
+    public const UBICACION_POR_DEFECTO = 'RECAUDACIÓN BBVA N° 13248';
+
     public function __construct(private BancoTxtParser $parser) {}
+
+    /**
+     * Ubicación de los pagos del TXT (la cuenta recaudadora). Se configura en el sistema
+     * para que, si cambia la cuenta, los pagos nuevos se registren con la nueva sin tocar
+     * los ya importados.
+     */
+    public static function ubicacion(): string
+    {
+        return Parametro::valor(self::PARAMETRO_UBICACION) ?: self::UBICACION_POR_DEFECTO;
+    }
 
     /**
      * Lee el TXT y arma la revisión. Si el archivo ya se importó devuelve esa importación.
@@ -85,9 +102,12 @@ class ImportacionBancoTxt
                 'observacion_iba' => null,
             ]);
 
+            $ubicacion = self::ubicacion();
+
             foreach ($previsualizacion['detalles'] as $detalle) {
                 ImportacionBancoDetalle::query()->create([
                     'id_importacion_banco' => $importacion->id_iba,
+                    'origen_ibd' => 'TXT',
                     'numero_documento_ibd' => $detalle['numero_documento_normalizado'] ?? $detalle['numero_documento'],
                     'nombre_depositante_ibd' => $detalle['nombre_depositante'],
                     'numero_operacion_raw_ibd' => $detalle['numero_operacion_normalizado'] ?? $detalle['numero_operacion'],
@@ -97,6 +117,7 @@ class ImportacionBancoTxt
                     'codigo_oficina_ibd' => $detalle['codigo_oficina'],
                     'fecha_pago_ibd' => $detalle['fecha_pago'],
                     'monto_ibd' => $detalle['monto'],
+                    'ubicacion_ibd' => $ubicacion,
                     'texto_linea_ibd' => $detalle['texto_linea'],
                     'estado_ibd' => EstadoImportacionBancoDetalle::Pendiente->value,
                 ]);

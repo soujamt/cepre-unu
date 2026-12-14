@@ -11,6 +11,8 @@
 
 > **Cambios en la versión 1.3:** se renovó la interfaz. Las pantallas cambian sin recargar la página, los formularios se abren en un panel lateral a la derecha, las acciones delicadas (eliminar, anular, cambiar de estado) piden confirmación en un diálogo y los mensajes aparecen abajo a la derecha. El menú lateral agrupa los módulos en secciones que se pueden plegar, y el tema claro u oscuro se elige con el botón de la barra superior. Los módulos, permisos y procedimientos no cambian.
 
+> **Cambios en la versión 1.8.5:** los pagos del TXT del banco se registran con su ubicación (`RECAUDACIÓN BBVA N° 13248`) y la ficha de matrícula la imprime; los que ya estaban importados se completaron. La ubicación se cambia con `Ubicación del TXT` en `Importaciones TXT` y solo afecta a los próximos TXT (ver 15.2). La sincronización con el Drive escribe en las carpetas del CEPRE (`PROCESOS/{proceso}/MATRÍCULA`), conserva las columnas de la asistencia y sube las fotos. Cada inscripción tiene su `N° registro Drive` (1, 2, 3… en el proceso), que se ve en el detalle (ver 16.7).
+
 > **Cambios en la versión 1.8.4:** `Editar postulación` corrige también el año de egreso y la modalidad: al escribir el año, el sistema propone la modalidad que corresponde, sin cobrar el cambio; si la nueva modalidad no ofrece la carrera actual en su sede, la nueva carrera tampoco se cobra (ver 16.11). La página del QR del carnet muestra la foto del estudiante y, al final, su aula con el turno (ver 18.3).
 
 > **Cambios en la versión 1.8.3:** el alumno `NO APTO` que ya pagó la primera cuota vuelve a tener carnet: en el detalle, en el menú de la fila, en la segunda hoja de la ficha, en `Carnets` y en el portal. Al leer su QR, la verificación dice `NO APTO · PAGO INCOMPLETO` y cuánto le falta pagar; cuando completa el pago, el mismo carnet sale `VÁLIDO`, sin reimprimirlo. El enlace del aula virtual sigue siendo solo para los `APTO`. Además, el carnet mide 18,62 × 6,2 cm (antes 19,7 × 5,45 cm), para que entre en la mica.
@@ -808,6 +810,13 @@ El sistema valida que:
 
 La lista de importaciones se busca por archivo y se filtra por estado (`Pendiente`, `Procesado`, `Observado`). En el menú de cada importación, `Ver pagos del lote` muestra sus pagos.
 
+Los pagos del TXT se registran con la ubicación configurada, la cuenta donde el banco recauda los pagos (por defecto `RECAUDACIÓN BBVA N° 13248`). La ubicación se guarda en cada pago y se imprime en la tabla de pagos de la ficha de matrícula. La `Revisión del TXT bancario` indica con qué ubicación se registrarán los pagos. Para cambiarla, por ejemplo si cambia la cuenta recaudadora:
+
+1. en `Importaciones TXT`, seleccionar `Ubicación del TXT` (requiere el permiso para editar pagos);
+2. escribir la nueva ubicación y seleccionar `Guardar`.
+
+Solo cambian los próximos TXT: los pagos ya importados conservan su ubicación. Los pagos manuales usan la ubicación que se elige al registrarlos (ver 15.3).
+
 ### 15.3. Registrar un pago manual
 
 Se usa para pagos que no llegan en el TXT: los hechos en la caja de Admisión, en Posgrado o en otra cuenta de la UNU. El importe debe ser mayor a 0: los exonerados (Parentesco UNU) no registran un pago, se inscriben con la opción `Sin costo` del asistente (ver 16.3.4).
@@ -911,7 +920,7 @@ Desde el listado también se puede:
 
 - `Nueva inscripción`;
 - `Excel`, con los filtros aplicados;
-- `Drive`: actualiza al momento las hojas `DATA` y `PAGOS` del proceso en el Drive de CEPRE UNU virtual, que usa el buscador de estudiantes. El sistema también lo hace solo cada 10 minutos. Al pasar el mouse muestra la última sincronización. El botón aparece solo cuando soporte técnico la configuró (manual de instalación, 6.16.11);
+- `Drive`: actualiza al momento las hojas `DATA` y `PAGOS` y las fotos del proceso en el Drive de CEPRE UNU virtual, que usa el buscador de estudiantes. El sistema también lo hace solo cada 10 minutos. Los datos de los alumnos se corrigen en el sistema: en la hoja `DATA` se reescriben en cada sincronización, mientras que las columnas de la asistencia se conservan. Al pasar el mouse muestra la última sincronización. El botón aparece solo cuando soporte técnico la configuró (manual de instalación, 6.16.11);
 - `Carnets`: un PDF con el carnet de todas las inscripciones que cumplen los filtros y tienen carnet (`APTO`, o `NO APTO` con la primera cuota pagada), uno por página.
 
 #### 16.1.3. Resultado esperado
@@ -1116,7 +1125,7 @@ Revisar en una sola pantalla toda la información del postulante.
 
 1. en el listado, seleccionar `Ver detalle` (o hacer clic en el código de la inscripción);
 2. revisar:
-   - código, estado, origen, proceso y fecha;
+   - código, estado, origen, proceso, `N° registro Drive` y fecha. El `N° registro Drive` es el correlativo 1, 2, 3… de la inscripción en su proceso, el que va en `NRO_REG` de la hoja `DATA` del Drive; lo asigna el sistema al registrarla y no cambia aunque se anulen otras;
    - `Datos del postulante` y `Postulación`, con el aula asignada y, si el aula es virtual, el `Enlace de la clase`;
    - `Pago`: lo pagado frente al total, las obligaciones y sus pagos;
    - si la modalidad pide un documento, su N° y `Ver constancia` o `Ver resolución`, que abre el documento escaneado en otra pestaña. Si falta, aparece `Falta … escaneada`;
@@ -1312,7 +1321,7 @@ Analizar las inscripciones del proceso con indicadores y gráficos, y exportarla
 7. seleccionar `Lista de estudiantes` para descargar, con los mismos filtros, una lista para imprimir: una hoja por sede, filial o convenio, ordenada por apellidos, con N°, N° de registro, DNI, apellidos y nombres, carrera, turno, aula y estado. Con un convenio y el estado `APTO` sale la lista oficial que se entrega a la municipalidad;
 8. verificar el archivo generado.
 
-La exportación con el formato CEPRE incluye los códigos de Admisión cuando están registrados (ver 13.6). Sus dos primeras columnas son `NRO_REG` (el código de inscripción, el mismo `N° REG.` de la exportación de pagos) y `FECHA_Y_HORA`, y las filas salen en orden de registro. Así se puede pegar directamente en la hoja `DATA CEPRE-UNU` del Drive, igual que la exportación de pagos en la hoja `PAGOS`. Al final agrega las columnas `AULA`, `TURNO` y `ESTADO` (`APTO`, `NO APTO` o `ANULADO`); con el filtro de estado se obtiene, por ejemplo, la lista de solo aptos o solo no aptos.
+La exportación con el formato CEPRE incluye los códigos de Admisión cuando están registrados (ver 13.6). Sus dos primeras columnas son `NRO_REG` (el código de inscripción, el mismo `N° REG.` de la exportación de pagos) y `FECHA_Y_HORA`, y las filas salen en orden de registro. Ya no hace falta pegarla en el Drive: las hojas `DATA CEPRE-UNU` y `PAGOS` las actualiza el botón `Drive` del listado de inscripciones, y el sistema lo hace solo cada 10 minutos. Al final agrega las columnas `AULA`, `TURNO` y `ESTADO` (`APTO`, `NO APTO` o `ANULADO`); con el filtro de estado se obtiene, por ejemplo, la lista de solo aptos o solo no aptos.
 
 ### 20.3. Resultado esperado
 

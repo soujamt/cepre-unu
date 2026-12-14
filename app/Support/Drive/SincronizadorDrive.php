@@ -6,28 +6,68 @@ use App\Enums\EstadoImportacionBancoDetalle;
 use App\Enums\EstadoInscripcion;
 use App\Exports\InscripcionesFormatoCepreExport;
 use App\Exports\PagosExport;
+use App\Models\FotoPostulante;
 use App\Models\ImportacionBancoDetalle;
 use App\Models\Inscripcion;
 use App\Models\Parametro;
 use App\Models\Proceso;
+use App\Models\ProcesoConvenio;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 /**
- * Envía al Drive de CEPRE UNU virtual las hojas "DATA CEPRE-UNU {periodo}" y
- * "PAGOS {periodo}" del proceso, con la misma estructura que usan allí. Las recibe
- * un Apps Script publicado como aplicación web (resources/drive/SincronizarCepre.gs),
- * que reescribe cada pestaña para que el buscador de estudiantes lea datos al día.
+ * Mantiene al día el Drive de CEPRE UNU virtual, con la estructura que usan allí:
+ *
+ *   PROCESOS/{proceso}/MATRÍCULA/DATA_{proceso}/DATA CEPRE-UNU {proceso}   pestaña DATA
+ *   PROCESOS/{proceso}/MATRÍCULA/PAGOS_{proceso}/PAGOS {proceso}           pestaña PAGOS
+ *   PROCESOS/{proceso}/MATRÍCULA/FOTOS_{proceso}/{DNI}.jpg
+ *
+ * Lo recibe un Apps Script publicado como aplicación web (resources/drive/SincronizarCepre.gs).
+ * El sistema solo escribe sus columnas: las de la asistencia (EST_ASIST, URL_ASIST y URL_QR)
+ * se conservan para cada DNI y el script completa los enlaces de los alumnos nuevos.
  */
 class SincronizadorDrive
 {
     /** Parámetro con la fecha y hora de la última sincronización correcta. */
     public const PARAMETRO_ULTIMA = 'drive_ultima_sincronizacion';
 
+    /** Carpeta del proceso donde van las hojas y las fotos. */
+    public const CARPETA_MATRICULA = 'MATRÍCULA';
+
+    /** Columna de la hoja DATA con el enlace a la foto del Drive. */
+    public const COLUMNA_FOTO = 'FOTO';
+
+    /** Columnas de la asistencia: el sistema no las llena, se conservan para cada DNI. */
+    public const COLUMNAS_ASISTENCIA = ['EST_ASIST', 'URL_ASIST', 'URL_QR'];
+
+    /** Fotos que se suben como máximo en cada sincronización; las demás, en las siguientes. */
+    public const MAXIMO_FOTOS = 60;
+
+    /** Fotos que sube como máximo el botón Drive, para que la página no espere demasiado. */
+    public const MAXIMO_FOTOS_BOTON = 15;
+
+    /** Fotos por envío, para no mandar al script pedidos muy pesados. */
+    private const FOTOS_POR_ENVIO = 15;
+
     private const TEXTO = '@';
+
+    /** Columnas de la hoja DATA, en el orden de la hoja del Drive. */
+    private const COLUMNAS_DATA = [
+        'NRO_REG', 'FECHA_Y_HORA', 'CODIGO_TIPO_DOCUMENTO', 'NUMERO_DOCUMENTO', 'CODIGO_SOLO_UN_APELLIDO',
+        'PRIMER_APELLIDO', 'SEGUNDO_APELLIDO', 'NOMBRES', 'ESTADO_CIVIL', 'APELLIDO_CASADA', 'SEXO',
+        'CODIGO_NACIMIENTO_PAIS', 'CODIGO_NACIONALIDAD', 'CODIGO_NACIMIENTO_UBIGEO', 'FECHA_NACIMIENTO',
+        'CONDICION_DISCAPACIDAD', 'TIPO_DISCAPACIDAD', 'CELULAR', 'TELEFONO', 'CORREO_ELECTRONICO',
+        'CODIGO_UBIGEO_DIRECCION', 'DIRECCION', 'CONTACTO_EMERGENCIA', 'CELULAR_EMERGENCIA', 'GRADUACION',
+        'CODIGO_PAIS_COLEGIO', 'CODIGO_COLEGIO', 'NOMBRE_COLEGIO', 'TIPO_COLEGIO', 'VECES_POST_UNU',
+        'VECES_POST_OTROS', 'LENGUA_MATERNA', 'IDENTIDAD_ETNICA', 'LENGUA_NATIVA', 'LENGUA_EXTRANJERA',
+        'MODALIDAD', 'SEDE', 'PROCESO', 'CARRERA PROFESIONAL', 'TURNO', 'UBICACIÓN', 'AULA',
+        'MODALIDAD_DE_PAGO', 'PARENTESCO_UNU_O_N°_RESOLUCIÓN', 'IMPORTE TOTAL', 'ESTADO', 'OBSERVACIÓN',
+    ];
 
     public function configurado(): bool
     {
@@ -42,61 +82,103 @@ class SincronizadorDrive
     }
 
     /**
-     * Envía las hojas del proceso (por defecto el vigente) y devuelve cuántas filas tiene cada una.
+     * Sube las fotos que faltan (hasta $maximoFotos) y envía las hojas del proceso (por
+     * defecto el vigente).
      *
-     * @return array{proceso: string, hojas: list<array{archivo: string, filas: int}>}
+     * @return array{proceso: string, hojas: list<array{archivo: string, filas: int}>, fotos: array{subidas: int, pendientes: int}}
      *
      * @throws RuntimeException si falta configurar, no hay conexión o el Drive rechaza el envío
      */
-    public function sincronizar(?Proceso $proceso = null): array
+    public function sincronizar(?Proceso $proceso = null, int $maximoFotos = self::MAXIMO_FOTOS): array
     {
-        if (! $this->configurado()) {
-            throw new RuntimeException('La sincronización con el Drive no está configurada. Complete DRIVE_SYNC_URL y DRIVE_SYNC_TOKEN en el archivo .env.');
-        }
+        $proceso = $this->procesoASincronizar($proceso);
+        $inscripciones = $this->inscripciones($proceso);
+        $fotos = $this->subirFotos($proceso, $inscripciones, $maximoFotos);
+        $hojas = [$this->hojaInscritos($proceso, $inscripciones), $this->hojaPagos($proceso)];
 
-        $proceso ??= Proceso::actual() ?? throw new RuntimeException('No hay un proceso para sincronizar.');
-        $hojas = $this->hojas($proceso);
-
-        try {
-            $respuesta = Http::timeout(120)->acceptJson()->post((string) config('services.drive.url'), [
-                'token' => (string) config('services.drive.token'),
-                'proceso' => $this->periodo($proceso),
-                'hojas' => $hojas,
-            ]);
-        } catch (ConnectionException) {
-            throw new RuntimeException('No se pudo conectar con el Drive. Revise la conexión a internet de esta PC.');
-        }
-
-        $datos = $respuesta->json();
-
-        if (! $respuesta->successful() || ! is_array($datos)) {
-            throw new RuntimeException('El Drive no respondió como se esperaba. Revise que el script esté publicado como aplicación web con acceso para "Cualquier usuario".');
-        }
-
-        if (($datos['ok'] ?? false) !== true) {
-            throw new RuntimeException('El Drive rechazó la sincronización: '.($datos['error'] ?? 'error desconocido').'.');
-        }
+        $this->enviar(['accion' => 'hojas', 'proceso' => $this->periodo($proceso), 'hojas' => $hojas]);
 
         Parametro::guardar(self::PARAMETRO_ULTIMA, now()->toIso8601String());
 
         return [
             'proceso' => $this->periodo($proceso),
             'hojas' => array_map(fn (array $hoja): array => ['archivo' => $hoja['archivo'], 'filas' => count($hoja['filas'])], $hojas),
+            'fotos' => $fotos,
         ];
     }
 
     /**
-     * Hojas que se envían: archivo, pestaña, encabezados, formato de cada columna y filas.
+     * Lo que haría la sincronización, sin escribir nada en el Drive: las fotos que se subirían
+     * y, por hoja, las filas nuevas, las que se quitarían, las celdas que cambiarían en cada
+     * columna (y cuántas quedarían vacías) y las columnas que se agregarían.
      *
-     * @return list<array{archivo: string, pestana: string, encabezados: list<string>, formatos: list<string>, filas: list<list<string|int|float>>}>
+     * @return array{proceso: string, fotos: list<string>, hojas: list<array{archivo: string, existe: bool, filasAntes: int, filasDespues: int, nuevas: list<array{clave: string, nombre: string}>, quitadas: list<array{clave: string, nombre: string}>, columnas: list<array{columna: string, cambian: int, seVacian: int}>, columnasNuevas: list<string>, ordenCambia: bool, comparaFilas: bool}>}
+     *
+     * @throws RuntimeException si falta configurar, no hay conexión o el Drive rechaza el pedido
      */
-    public function hojas(Proceso $proceso): array
+    public function vistaPrevia(?Proceso $proceso = null): array
     {
-        return [$this->hojaInscritos($proceso), $this->hojaPagos($proceso)];
+        $proceso = $this->procesoASincronizar($proceso);
+        $inscripciones = $this->inscripciones($proceso);
+
+        $respuesta = $this->enviar([
+            'accion' => 'vista-previa',
+            'proceso' => $this->periodo($proceso),
+            'fotos' => [
+                'ruta' => $this->ruta($proceso, 'FOTOS'),
+                'fotos' => $this->fotosDelProceso($inscripciones)
+                    ->map(fn (array $foto, string $nombre): array => ['nombre' => $nombre, 'huella' => $foto['huella']])
+                    ->values()
+                    ->all(),
+            ],
+            'hojas' => [$this->hojaInscritos($proceso, $inscripciones), $this->hojaPagos($proceso)],
+        ]);
+
+        $personas = fn (mixed $filas): array => collect(is_array($filas) ? $filas : [])
+            ->map(fn (mixed $fila): array => ['clave' => (string) data_get($fila, 'clave', ''), 'nombre' => (string) data_get($fila, 'nombre', '')])
+            ->values()
+            ->all();
+
+        return [
+            'proceso' => $this->periodo($proceso),
+            'fotos' => collect($respuesta['fotos'] ?? [])->filter(fn (mixed $nombre): bool => is_string($nombre))->values()->all(),
+            'hojas' => collect($respuesta['hojas'] ?? [])
+                ->map(fn (mixed $hoja): array => [
+                    'archivo' => (string) data_get($hoja, 'archivo', ''),
+                    'existe' => (bool) data_get($hoja, 'existe', false),
+                    'filasAntes' => (int) data_get($hoja, 'filasAntes', 0),
+                    'filasDespues' => (int) data_get($hoja, 'filasDespues', 0),
+                    'nuevas' => $personas(data_get($hoja, 'nuevas')),
+                    'quitadas' => $personas(data_get($hoja, 'quitadas')),
+                    'columnas' => collect(data_get($hoja, 'columnas', []))
+                        ->map(fn (mixed $columna): array => [
+                            'columna' => (string) data_get($columna, 'columna', ''),
+                            'cambian' => (int) data_get($columna, 'cambian', 0),
+                            'seVacian' => (int) data_get($columna, 'seVacian', 0),
+                        ])
+                        ->values()
+                        ->all(),
+                    'columnasNuevas' => collect(data_get($hoja, 'columnasNuevas', []))->map(fn (mixed $columna): string => (string) $columna)->values()->all(),
+                    'ordenCambia' => (bool) data_get($hoja, 'ordenCambia', false),
+                    'comparaFilas' => (bool) data_get($hoja, 'comparaFilas', false),
+                ])
+                ->values()
+                ->all(),
+        ];
     }
 
     /**
-     * Nombre del periodo en las hojas del Drive: el del proceso (por ejemplo 2027-II).
+     * Hojas que se envían: archivo, carpeta, pestaña, encabezados, formato de cada columna y filas.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function hojas(Proceso $proceso): array
+    {
+        return [$this->hojaInscritos($proceso, $this->inscripciones($proceso)), $this->hojaPagos($proceso)];
+    }
+
+    /**
+     * Nombre del periodo en el Drive: el del proceso (por ejemplo 2027-III).
      */
     public function periodo(Proceso $proceso): string
     {
@@ -104,44 +186,218 @@ class SincronizadorDrive
     }
 
     /**
-     * Inscripciones no anuladas en el formato de la hoja DATA, con aula, turno y estado al final
-     * para el buscador de estudiantes.
+     * Carpetas desde PROCESOS hasta la de DATA, FOTOS o PAGOS del proceso.
      *
-     * @return array{archivo: string, pestana: string, encabezados: list<string>, formatos: list<string>, filas: list<list<string|int|float>>}
+     * @return list<string>
      */
-    private function hojaInscritos(Proceso $proceso): array
+    public function ruta(Proceso $proceso, string $carpeta): array
     {
-        $inscripciones = Inscripcion::query()
-            ->with([...InscripcionesFormatoCepreExport::RELACIONES, 'turno', 'procesoAula.aula'])
+        $periodo = $this->periodo($proceso);
+
+        return [$periodo, self::CARPETA_MATRICULA, "{$carpeta}_{$periodo}"];
+    }
+
+    /**
+     * El proceso indicado o, si no se indica, el vigente.
+     *
+     * @throws RuntimeException si falta configurar el Drive o no hay proceso
+     */
+    private function procesoASincronizar(?Proceso $proceso): Proceso
+    {
+        if (! $this->configurado()) {
+            throw new RuntimeException('La sincronización con el Drive no está configurada. Complete DRIVE_SYNC_URL y DRIVE_SYNC_TOKEN en el archivo .env.');
+        }
+
+        return $proceso ?? Proceso::actual() ?? throw new RuntimeException('No hay un proceso para sincronizar.');
+    }
+
+    /**
+     * Envía un pedido al script y devuelve su respuesta.
+     *
+     * @param  array<string, mixed>  $datos
+     * @return array<string, mixed>
+     */
+    private function enviar(array $datos): array
+    {
+        try {
+            $respuesta = Http::timeout(120)->acceptJson()->post((string) config('services.drive.url'), [
+                'token' => (string) config('services.drive.token'),
+                ...$datos,
+            ]);
+        } catch (ConnectionException) {
+            throw new RuntimeException('No se pudo conectar con el Drive. Revise la conexión a internet de esta PC.');
+        }
+
+        $contenido = $respuesta->json();
+
+        if (! $respuesta->successful() || ! is_array($contenido)) {
+            throw new RuntimeException('El Drive no respondió como se esperaba. Revise que el script esté publicado como aplicación web con acceso para "Cualquier usuario".');
+        }
+
+        if (($contenido['ok'] ?? false) !== true) {
+            throw new RuntimeException('El Drive rechazó la sincronización: '.($contenido['error'] ?? 'error desconocido').'.');
+        }
+
+        return $contenido;
+    }
+
+    /**
+     * Inscripciones no anuladas del proceso, en orden de registro.
+     *
+     * @return Collection<int, Inscripcion>
+     */
+    private function inscripciones(Proceso $proceso): Collection
+    {
+        return Inscripcion::query()
+            ->with([...InscripcionesFormatoCepreExport::RELACIONES, 'proceso', 'turno', 'procesoAula.aula', 'obligacionesPago.reglaPago.conceptoPago'])
             ->where('id_proceso', $proceso->id_pro)
             ->where('estado_ins', '!=', EstadoInscripcion::Anulado->value)
             ->orderBy('id_ins')
             ->get()
             ->values();
+    }
+
+    /**
+     * Sube a FOTOS_{proceso} las fotos que el Drive no tiene o que cambiaron (se comparan
+     * por su huella). Sube como máximo $maximo; las demás quedan para la siguiente vez.
+     *
+     * @param  Collection<int, Inscripcion>  $inscripciones
+     * @return array{subidas: int, pendientes: int}
+     */
+    private function subirFotos(Proceso $proceso, Collection $inscripciones, int $maximo): array
+    {
+        $disco = Storage::disk(FotoPostulante::DISCO);
+        $fotos = $this->fotosDelProceso($inscripciones);
+
+        if ($fotos->isEmpty()) {
+            return ['subidas' => 0, 'pendientes' => 0];
+        }
+
+        $ruta = $this->ruta($proceso, 'FOTOS');
+        $faltan = collect($this->enviar([
+            'accion' => 'fotos-faltantes',
+            'ruta' => $ruta,
+            'fotos' => $fotos->map(fn (array $foto, string $nombre): array => ['nombre' => $nombre, 'huella' => $foto['huella']])->values()->all(),
+        ])['faltan'] ?? [])->filter(fn (mixed $nombre): bool => is_string($nombre) && $fotos->has($nombre))->values();
+
+        $porSubir = $faltan->take(max(0, $maximo));
+
+        foreach ($porSubir->chunk(self::FOTOS_POR_ENVIO) as $grupo) {
+            $this->enviar([
+                'accion' => 'fotos',
+                'ruta' => $ruta,
+                'fotos' => $grupo->map(fn (string $nombre): array => [
+                    'nombre' => $nombre,
+                    'huella' => $fotos[$nombre]['huella'],
+                    'tipo' => 'image/jpeg',
+                    'contenido' => base64_encode((string) $disco->get($fotos[$nombre]['archivo'])),
+                ])->values()->all(),
+            ]);
+        }
+
+        return ['subidas' => $porSubir->count(), 'pendientes' => $faltan->count() - $porSubir->count()];
+    }
+
+    /**
+     * Fotos de los alumnos que el sistema tiene, con el nombre que llevan en el Drive
+     * ({DNI}.jpg) y su huella (md5), para saber si cambiaron.
+     *
+     * @param  Collection<int, Inscripcion>  $inscripciones
+     * @return Collection<string, array{archivo: string, huella: string}>
+     */
+    private function fotosDelProceso(Collection $inscripciones): Collection
+    {
+        $disco = Storage::disk(FotoPostulante::DISCO);
+        $documentos = $inscripciones->map(fn (Inscripcion $inscripcion): ?string => $inscripcion->persona?->numero_documento_per)->filter()->unique();
+
+        return FotoPostulante::query()
+            ->whereIn('numero_documento_fot', $documentos->all())
+            ->get()
+            ->filter(fn (FotoPostulante $foto): bool => $disco->exists($foto->archivo_fot))
+            ->mapWithKeys(fn (FotoPostulante $foto): array => [
+                $foto->numero_documento_fot.'.jpg' => ['archivo' => $foto->archivo_fot, 'huella' => md5((string) $disco->get($foto->archivo_fot))],
+            ]);
+    }
+
+    /**
+     * Hoja DATA con las columnas del Drive. La fila de cada alumno se reconoce por su DNI:
+     * así el script le conserva la asistencia y le pone el enlace de su foto. NRO_REG es su
+     * N° de registro del Drive (1, 2, 3... en el proceso), que no cambia si se anulan otras.
+     *
+     * @param  Collection<int, Inscripcion>  $inscripciones
+     * @return array<string, mixed>
+     */
+    private function hojaInscritos(Proceso $proceso, Collection $inscripciones): array
+    {
         $exportacion = new InscripcionesFormatoCepreExport($inscripciones);
-        $encabezados = [...$exportacion->headings(), 'AULA', 'TURNO', 'ESTADO'];
+        $encabezadosExportacion = $exportacion->headings();
+        $convenios = ProcesoConvenio::query()->where('id_proceso', $proceso->id_pro)->get()->keyBy('id_sede');
 
         return [
             'archivo' => 'DATA CEPRE-UNU '.$this->periodo($proceso),
+            'ruta' => $this->ruta($proceso, 'DATA'),
             'pestana' => 'DATA',
-            'encabezados' => $encabezados,
-            'formatos' => array_fill(0, count($encabezados), self::TEXTO),
+            'clave' => 'NUMERO_DOCUMENTO',
+            'nombre' => ['PRIMER_APELLIDO', 'SEGUNDO_APELLIDO', 'NOMBRES'],
+            'encabezados' => self::COLUMNAS_DATA,
+            'formatos' => array_map(fn (string $columna): string => match ($columna) {
+                'NRO_REG' => '0',
+                'IMPORTE TOTAL' => '',
+                default => self::TEXTO,
+            }, self::COLUMNAS_DATA),
+            'conservar' => [self::COLUMNA_FOTO, ...self::COLUMNAS_ASISTENCIA],
+            'foto' => ['columna' => self::COLUMNA_FOTO, 'ruta' => $this->ruta($proceso, 'FOTOS')],
+            'enlaces' => ['asistencia' => 'URL_ASIST', 'qr' => 'URL_QR'],
             'filas' => $exportacion->collection()
-                ->map(fn (array $fila, int $indice): array => $this->limpiar([
-                    ...$fila,
-                    $inscripciones[$indice]->procesoAula?->aula?->nombre_aul,
-                    $inscripciones[$indice]->turno?->nombre_tur,
-                    $inscripciones[$indice]->estado_ins->getNombre(),
-                ]))
+                ->map(function (array $fila, int $indice) use ($inscripciones, $encabezadosExportacion, $convenios): array {
+                    $inscripcion = $inscripciones[$indice];
+                    $datos = [
+                        ...array_combine($encabezadosExportacion, $fila),
+                        ...$this->datosDeLaHoja($inscripcion, $inscripcion->esPorConvenio() ? $convenios->get($inscripcion->id_sede) : null),
+                        'NRO_REG' => $inscripcion->numero_registro_drive_ins,
+                    ];
+
+                    return $this->limpiar(array_map(fn (string $columna): mixed => $datos[$columna] ?? null, self::COLUMNAS_DATA));
+                })
                 ->all(),
         ];
     }
 
     /**
-     * Pagos del periodo: los usados en inscripciones del proceso y los libres pagados
-     * después de que terminó el proceso anterior.
+     * Columnas de la hoja DATA que no están en el formato de Admisión.
      *
-     * @return array{archivo: string, pestana: string, encabezados: list<string>, formatos: list<string>, filas: list<list<string|int|float>>}
+     * @return array<string, mixed>
+     */
+    private function datosDeLaHoja(Inscripcion $inscripcion, ?ProcesoConvenio $convenio): array
+    {
+        $persona = $inscripcion->persona;
+        $aula = $inscripcion->procesoAula?->aula;
+        $obligacion = $inscripcion->obligacionInscripcion();
+
+        return [
+            'CONTACTO_EMERGENCIA' => $persona?->nombre_apoderado_per,
+            'CELULAR_EMERGENCIA' => $persona?->celular_apoderado_per,
+            'MODALIDAD' => $inscripcion->modalidadAdmision?->nombre_mad,
+            'SEDE' => $inscripcion->sede?->nombre_sed,
+            'PROCESO' => $inscripcion->proceso?->nombre_pro,
+            'CARRERA PROFESIONAL' => $inscripcion->carrera?->nombre_car,
+            'TURNO' => $inscripcion->turno?->nombre_tur,
+            'UBICACIÓN' => $aula?->ubicacion() ?: null,
+            'AULA' => $aula?->nombre_aul,
+            'MODALIDAD_DE_PAGO' => $convenio !== null ? 'CONVENIO' : $obligacion?->reglaPago?->conceptoPago?->nombre_cpg,
+            'PARENTESCO_UNU_O_N°_RESOLUCIÓN' => $convenio !== null ? "CONVENIO N° {$convenio->numero_convenio_pcv}" : $obligacion?->numero_documento_beneficio_iop,
+            'IMPORTE TOTAL' => $convenio !== null ? 0 : ($obligacion === null ? null : (float) $obligacion->monto_total_iop),
+            'ESTADO' => $inscripcion->estado_ins->getNombre(),
+            'OBSERVACIÓN' => $inscripcion->observacion_ins ?: $inscripcion->persona?->observacion_per,
+        ];
+    }
+
+    /**
+     * Pagos del periodo: los usados en inscripciones del proceso y los libres pagados
+     * después de que terminó el proceso anterior. ESTADO va como en el Drive: 0 libre y
+     * 1 registrado; N° REG. y SEDE van con "-" cuando el pago está libre.
+     *
+     * @return array<string, mixed>
      */
     private function hojaPagos(Proceso $proceso): array
     {
@@ -159,20 +415,34 @@ class SincronizadorDrive
                     ->when($finAnterior !== null, fn (Builder $fecha) => $fecha->whereDate('fecha_pago_ibd', '>', Carbon::parse($finAnterior)->toDateString()))))
             ->orderBy('fecha_pago_ibd')
             ->orderBy('id_ibd')
-            ->get();
+            ->get()
+            ->values();
         $exportacion = new PagosExport($pagos);
         $encabezados = $exportacion->headings();
+        $estado = array_search('ESTADO', $encabezados, true);
+        $registro = array_search('N° REG.', $encabezados, true);
+        $sede = array_search('SEDE', $encabezados, true);
 
         return [
             'archivo' => 'PAGOS '.$this->periodo($proceso),
+            'ruta' => $this->ruta($proceso, 'PAGOS'),
             'pestana' => 'PAGOS',
+            'clave' => null,
             'encabezados' => $encabezados,
             'formatos' => array_map(fn (string $encabezado): string => match ($encabezado) {
-                'NRO.' => '0',
-                'IMPORTE' => '0.00',
+                'NRO.', 'ESTADO' => '0',
+                'IMPORTE' => '',
                 default => self::TEXTO,
             }, $encabezados),
-            'filas' => $exportacion->collection()->map(fn (array $fila): array => $this->limpiar($fila))->all(),
+            'filas' => $exportacion->collection()
+                ->map(function (array $fila, int $indice) use ($pagos, $estado, $registro, $sede): array {
+                    $fila[$estado] = $pagos[$indice]->estaLibre() ? 0 : 1;
+                    $fila[$registro] = blank($fila[$registro]) ? '-' : $fila[$registro];
+                    $fila[$sede] = blank($fila[$sede]) ? '-' : $fila[$sede];
+
+                    return $this->limpiar($fila);
+                })
+                ->all(),
         ];
     }
 

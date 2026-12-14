@@ -6,6 +6,7 @@ use App\Models\Aula;
 use App\Models\Carrera;
 use App\Models\ConceptoPago;
 use App\Models\EstadoCivil;
+use App\Models\FotoPostulante;
 use App\Models\ImportacionBancoDetalle;
 use App\Models\Inscripcion;
 use App\Models\InscripcionObligacionPago;
@@ -31,6 +32,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Support\SessionKey;
 use Inertia\Testing\AssertableInertia;
@@ -101,12 +103,13 @@ function contextoDrive(): array
         'id_estado_civil' => EstadoCivil::query()->firstOrCreate(['codigo_eci' => 'SOL'], ['nombre_eci' => 'SOLTERO(A)', 'estado_eci' => 'HABILITADO'])->id_eci,
         'id_pais_nacimiento' => Pais::query()->firstOrCreate(['codigo_pai' => 'PE'], ['nombre_pai' => 'PERU', 'estado_pai' => 'HABILITADO'])->id_pai,
         'id_nacionalidad' => Nacionalidad::query()->firstOrCreate(['codigo_nac' => 'PER'], ['nombre_nac' => 'PERUANA', 'estado_nac' => 'HABILITADO'])->id_nac,
-        'id_ubigeo_nacimiento' => $ubigeo->id_ubi, 'id_ubigeo_domicilio' => $ubigeo->id_ubi, 'correo_electronico_per' => 'ana@mail.com', 'estado_per' => 'HABILITADO',
+        'id_ubigeo_nacimiento' => $ubigeo->id_ubi, 'id_ubigeo_domicilio' => $ubigeo->id_ubi, 'correo_electronico_per' => 'ana@mail.com',
+        'nombre_apoderado_per' => 'RIOS PEREZ JUAN', 'celular_apoderado_per' => '987654321', 'estado_per' => 'HABILITADO',
     ]);
 
     $base = ['id_persona' => $persona->id_per, 'id_proceso' => $proceso->id_pro, 'id_sede' => $sede->id_sed, 'id_modalidad_admision' => $modalidad->id_mad, 'id_carrera' => $carrera->id_car, 'id_turno' => $turno->id_tur];
-    $inscripcion = Inscripcion::query()->create([...$base, 'codigo_ins' => '2720001', 'id_proceso_aula' => $procesoAula->id_pau, 'fecha_inscripcion_ins' => '2026-10-05 09:15:30', 'estado_ins' => 'ACTIVO']);
-    Inscripcion::query()->create([...$base, 'codigo_ins' => '2720002', 'fecha_inscripcion_ins' => '2026-10-06 10:00:00', 'estado_ins' => 'ANULADO']);
+    $inscripcion = Inscripcion::query()->create([...$base, 'codigo_ins' => '2720001', 'numero_registro_drive_ins' => 1, 'id_proceso_aula' => $procesoAula->id_pau, 'fecha_inscripcion_ins' => '2026-10-05 09:15:30', 'estado_ins' => 'ACTIVO']);
+    Inscripcion::query()->create([...$base, 'codigo_ins' => '2720002', 'numero_registro_drive_ins' => 2, 'fecha_inscripcion_ins' => '2026-10-06 10:00:00', 'estado_ins' => 'ANULADO']);
 
     $concepto = ConceptoPago::query()->create(['codigo_cpg' => 'PRUEBA', 'nombre_cpg' => 'CONCEPTO DE PRUEBA', 'permite_cuotas_cpg' => true, 'estado_cpg' => 'HABILITADO']);
     $regla = ReglaPago::query()->create([
@@ -153,31 +156,81 @@ test('the sync sends the DATA and PAGOS sheets of the proceso with the drive str
 
     Http::assertSent(fn (Request $request): bool => $request->url() === URL_DRIVE && $request['token'] === 'clave-secreta' && $request['proceso'] === '2027-II');
 
-    [$data, $pagos] = enviadoAlDrive()['hojas'];
+    $enviado = enviadoAlDrive();
+    [$data, $pagos] = $enviado['hojas'];
     $encabezados = $data['encabezados'];
     $fila = array_combine($encabezados, $data['filas'][0]);
+    $filaPago = fn (int $indice): array => array_combine($pagos['encabezados'], $pagos['filas'][$indice]);
 
-    expect($data['archivo'])->toBe('DATA CEPRE-UNU 2027-II')
+    expect($enviado['accion'])->toBe('hojas')
+        ->and($data['archivo'])->toBe('DATA CEPRE-UNU 2027-II')
+        ->and($data['ruta'])->toBe(['2027-II', 'MATRÍCULA', 'DATA_2027-II'])
         ->and($data['pestana'])->toBe('DATA')
+        ->and($data['clave'])->toBe('NUMERO_DOCUMENTO')
+        ->and($data['conservar'])->toBe(['FOTO', 'EST_ASIST', 'URL_ASIST', 'URL_QR'])
+        ->and($data['foto'])->toBe(['columna' => 'FOTO', 'ruta' => ['2027-II', 'MATRÍCULA', 'FOTOS_2027-II']])
+        ->and($data['enlaces'])->toBe(['asistencia' => 'URL_ASIST', 'qr' => 'URL_QR'])
         ->and(array_slice($encabezados, 0, 3))->toBe(['NRO_REG', 'FECHA_Y_HORA', 'CODIGO_TIPO_DOCUMENTO'])
-        ->and(array_slice($encabezados, -3))->toBe(['AULA', 'TURNO', 'ESTADO'])
-        ->and($data['formatos'])->each->toBe('@')
+        ->and(array_slice($encabezados, 21, 4))->toBe(['DIRECCION', 'CONTACTO_EMERGENCIA', 'CELULAR_EMERGENCIA', 'GRADUACION'])
+        ->and(array_slice($encabezados, 34))->toBe(['LENGUA_EXTRANJERA', 'MODALIDAD', 'SEDE', 'PROCESO', 'CARRERA PROFESIONAL', 'TURNO', 'UBICACIÓN', 'AULA', 'MODALIDAD_DE_PAGO', 'PARENTESCO_UNU_O_N°_RESOLUCIÓN', 'IMPORTE TOTAL', 'ESTADO', 'OBSERVACIÓN'])
+        ->and($data['formatos'][array_search('IMPORTE TOTAL', $encabezados, true)])->toBe('')
+        ->and($data['formatos'][array_search('NUMERO_DOCUMENTO', $encabezados, true)])->toBe('@')
         ->and($data['filas'])->toHaveCount(1)
-        ->and($fila['NRO_REG'])->toBe('2720001')
+        ->and($fila['NRO_REG'])->toBe(1)
+        ->and($data['formatos'][0])->toBe('0')
         ->and($fila['FECHA_Y_HORA'])->toBe('05/10/2026 09:15:30')
         ->and($fila['NUMERO_DOCUMENTO'])->toBe('04500001')
         ->and($fila['APELLIDO_CASADA'])->toBe('')
-        ->and($fila['AULA'])->toBe('A-101')
+        ->and($fila['CONTACTO_EMERGENCIA'])->toBe('RIOS PEREZ JUAN')
+        ->and($fila['CELULAR_EMERGENCIA'])->toBe('987654321')
+        ->and($fila['MODALIDAD'])->toBe('MODALIDAD DE PRUEBA')
+        ->and($fila['SEDE'])->toBe('CENTRAL')
+        ->and($fila['PROCESO'])->toBe('2027-II')
+        ->and($fila['CARRERA PROFESIONAL'])->toBe('SISTEMAS')
         ->and($fila['TURNO'])->toBe('MAÑANA PRUEBA')
+        ->and($fila['UBICACIÓN'])->toBe('PISO 1 · UNU')
+        ->and($fila['AULA'])->toBe('A-101')
+        ->and($fila['MODALIDAD_DE_PAGO'])->toBe('CONCEPTO DE PRUEBA')
+        ->and($fila['IMPORTE TOTAL'])->toEqual(550)
         ->and($fila['ESTADO'])->toBe('APTO')
         ->and($pagos['archivo'])->toBe('PAGOS 2027-II')
+        ->and($pagos['ruta'])->toBe(['2027-II', 'MATRÍCULA', 'PAGOS_2027-II'])
         ->and($pagos['pestana'])->toBe('PAGOS')
+        ->and($pagos['clave'])->toBeNull()
         ->and($pagos['encabezados'])->toBe(['NRO.', 'FECHA', 'DNI', 'REFERENCIA', 'IMPORTE', 'N° OPERACIÓN', 'UBICACIÓN', 'ESTADO', 'N° REG.', 'SEDE', 'OBSERVACIÓN'])
         ->and($pagos['formatos'][0])->toBe('0')
-        ->and($pagos['formatos'][4])->toBe('0.00')
+        ->and($pagos['formatos'][4])->toBe('')
         ->and(array_column($pagos['filas'], 5))->toBe(['40001', '40002'])
-        ->and($pagos['filas'][0][8])->toBe('2720001')
+        ->and($filaPago(0))->toMatchArray(['ESTADO' => 1, 'N° REG.' => '2720001', 'SEDE' => 'CENTRAL'])
+        ->and($filaPago(1))->toMatchArray(['ESTADO' => 0, 'N° REG.' => '-', 'SEDE' => '-'])
         ->and(Parametro::valor(SincronizadorDrive::PARAMETRO_ULTIMA))->not->toBeNull();
+});
+
+test('NRO_REG is the drive number of each student, which keeps its place when another is anulled', function () {
+    $contexto = contextoDrive();
+    $persona = $contexto['inscripcion']->persona->replicate()->fill(['numero_documento_per' => '04500003']);
+    $persona->save();
+    $contexto['inscripcion']->replicate(['token_verificacion_ins'])->fill(['id_persona' => $persona->id_per, 'codigo_ins' => '2720003', 'numero_registro_drive_ins' => 3, 'fecha_inscripcion_ins' => '2026-10-07 08:00:00'])->save();
+    respuestaDriveCorrecta();
+
+    $this->artisan('cepre:sincronizar-drive', ['--proceso' => $contexto['proceso']->id_pro])->assertSuccessful();
+
+    $data = enviadoAlDrive()['hojas'][0];
+
+    expect(array_column($data['filas'], 0))->toBe([1, 3])
+        ->and(array_column($data['filas'], 3))->toBe(['04500001', '04500003']);
+});
+
+test('the migration numbers the inscriptions of each proceso in order, without the anulled ones', function () {
+    $contexto = contextoDrive();
+    $otra = $contexto['inscripcion']->replicate(['token_verificacion_ins'])->fill(['codigo_ins' => '2720003', 'numero_registro_drive_ins' => null, 'fecha_inscripcion_ins' => '2026-10-07 08:00:00']);
+    $otra->save();
+    $migracion = require database_path('migrations/2026_12_14_134953_agregar_numero_de_registro_drive_a_inscripciones.php');
+    $migracion->down();
+    $migracion->up();
+
+    expect(Inscripcion::query()->orderBy('id_ins')->pluck('numero_registro_drive_ins', 'codigo_ins')->all())
+        ->toBe(['2720001' => 1, '2720002' => null, '2720003' => 2]);
 });
 
 test('the sync is not attempted when the drive is not configured', function () {
@@ -233,4 +286,106 @@ test('the drive button syncs the filtered proceso and reports the result', funct
         ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'success', 'message' => 'Drive actualizado: DATA CEPRE-UNU 2027-II (1 filas) y PAGOS 2027-II (2 filas).']);
 
     expect(enviadoAlDrive()['proceso'])->toBe('2027-II');
+});
+
+test('the sync uploads the photos the drive lacks before sending the sheets', function () {
+    $contexto = contextoDrive();
+    Storage::fake(FotoPostulante::DISCO);
+    Storage::disk(FotoPostulante::DISCO)->put('fotos/04500001.jpg', 'contenido-de-la-foto');
+    FotoPostulante::query()->create(['numero_documento_fot' => '04500001', 'archivo_fot' => 'fotos/04500001.jpg']);
+    Http::fake([URL_DRIVE => fn (Request $request) => Http::response(match ($request['accion']) {
+        'fotos-faltantes' => ['ok' => true, 'faltan' => ['04500001.jpg', 'AJENA.jpg']],
+        'fotos' => ['ok' => true, 'subidas' => 1],
+        default => ['ok' => true, 'hojas' => []],
+    })]);
+
+    $this->artisan('cepre:sincronizar-drive', ['--proceso' => $contexto['proceso']->id_pro])
+        ->expectsOutput('Fotos: 1 subidas.')
+        ->assertSuccessful();
+
+    $pedidos = collect(Http::recorded())->map(fn (array $par): array => $par[0]->data());
+
+    expect($pedidos->pluck('accion')->all())->toBe(['fotos-faltantes', 'fotos', 'hojas'])
+        ->and($pedidos[0]['ruta'])->toBe(['2027-II', 'MATRÍCULA', 'FOTOS_2027-II'])
+        ->and($pedidos[0]['fotos'])->toBe([['nombre' => '04500001.jpg', 'huella' => md5('contenido-de-la-foto')]])
+        ->and($pedidos[1]['fotos'])->toBe([[
+            'nombre' => '04500001.jpg',
+            'huella' => md5('contenido-de-la-foto'),
+            'tipo' => 'image/jpeg',
+            'contenido' => base64_encode('contenido-de-la-foto'),
+        ]]);
+});
+
+test('the sync does not upload photos the drive already has', function () {
+    $contexto = contextoDrive();
+    Storage::fake(FotoPostulante::DISCO);
+    Storage::disk(FotoPostulante::DISCO)->put('fotos/04500001.jpg', 'contenido-de-la-foto');
+    FotoPostulante::query()->create(['numero_documento_fot' => '04500001', 'archivo_fot' => 'fotos/04500001.jpg']);
+    Http::fake([URL_DRIVE => fn (Request $request) => Http::response(
+        $request['accion'] === 'fotos-faltantes' ? ['ok' => true, 'faltan' => []] : ['ok' => true, 'hojas' => []],
+    )]);
+
+    $this->artisan('cepre:sincronizar-drive', ['--proceso' => $contexto['proceso']->id_pro])->assertSuccessful();
+
+    expect(collect(Http::recorded())->map(fn (array $par): string => $par[0]['accion'])->all())->toBe(['fotos-faltantes', 'hojas']);
+});
+
+test('photos over the limit are left for the next sync', function () {
+    $contexto = contextoDrive();
+    Storage::fake(FotoPostulante::DISCO);
+    Storage::disk(FotoPostulante::DISCO)->put('fotos/04500001.jpg', 'contenido-de-la-foto');
+    FotoPostulante::query()->create(['numero_documento_fot' => '04500001', 'archivo_fot' => 'fotos/04500001.jpg']);
+    Http::fake([URL_DRIVE => fn (Request $request) => Http::response(
+        $request['accion'] === 'fotos-faltantes' ? ['ok' => true, 'faltan' => ['04500001.jpg']] : ['ok' => true, 'hojas' => []],
+    )]);
+
+    $this->artisan('cepre:sincronizar-drive', ['--proceso' => $contexto['proceso']->id_pro, '--fotos' => '0'])
+        ->expectsOutput('Quedan 1 fotos por subir en la siguiente sincronización.')
+        ->assertSuccessful();
+
+    expect(collect(Http::recorded())->map(fn (array $par): string => $par[0]['accion'])->all())->toBe(['fotos-faltantes', 'hojas']);
+});
+
+test('the preview shows what the sync would change without writing on the drive', function () {
+    $contexto = contextoDrive();
+    Storage::fake(FotoPostulante::DISCO);
+    Storage::disk(FotoPostulante::DISCO)->put('fotos/04500001.jpg', 'contenido-de-la-foto');
+    FotoPostulante::query()->create(['numero_documento_fot' => '04500001', 'archivo_fot' => 'fotos/04500001.jpg']);
+    Http::fake([URL_DRIVE => Http::response([
+        'ok' => true,
+        'proceso' => '2027-II',
+        'fotos' => ['04500001.jpg'],
+        'hojas' => [
+            [
+                'archivo' => 'DATA CEPRE-UNU 2027-II', 'existe' => true, 'filasAntes' => 2, 'filasDespues' => 1, 'comparaFilas' => true, 'ordenCambia' => false,
+                'nuevas' => [], 'quitadas' => [['clave' => '09999999', 'nombre' => 'FILA DE PRUEBA']],
+                'columnas' => [['columna' => 'NRO_REG', 'cambian' => 1, 'seVacian' => 0], ['columna' => 'CELULAR', 'cambian' => 1, 'seVacian' => 1]],
+                'columnasNuevas' => ['FOTO'],
+            ],
+            ['archivo' => 'PAGOS 2027-II', 'existe' => false, 'filasAntes' => 0, 'filasDespues' => 2, 'comparaFilas' => false],
+        ],
+    ])]);
+
+    $this->artisan('cepre:sincronizar-drive', ['--proceso' => $contexto['proceso']->id_pro, '--vista-previa' => true])
+        ->expectsOutput('Vista previa del proceso 2027-II: no se escribió nada en el Drive.')
+        ->expectsOutput('  Filas: 2 ahora, 1 después.')
+        ->expectsOutput('  Se quitarían 1 filas (DNI que no está en el sistema, anulado, repetido o vacío):')
+        ->expectsOutput('    09999999  FILA DE PRUEBA')
+        ->expectsOutput('  Columnas que se agregarían al final: FOTO.')
+        ->expectsTable(['Columna', 'Cambian', 'Quedarían vacías'], [['NRO_REG', 1, 0], ['CELULAR', 1, '1']])
+        ->expectsOutput('  No existe todavía: se crearía con 2 filas.')
+        ->expectsOutput('Fotos por subir: 1 (cada sincronización sube hasta 60; con --fotos=N se suben más).')
+        ->assertSuccessful();
+
+    $pedido = enviadoAlDrive();
+
+    expect($pedido['accion'])->toBe('vista-previa')
+        ->and($pedido['fotos'])->toBe([
+            'ruta' => ['2027-II', 'MATRÍCULA', 'FOTOS_2027-II'],
+            'fotos' => [['nombre' => '04500001.jpg', 'huella' => md5('contenido-de-la-foto')]],
+        ])
+        ->and(array_column($pedido['hojas'], 'archivo'))->toBe(['DATA CEPRE-UNU 2027-II', 'PAGOS 2027-II'])
+        ->and($pedido['hojas'][0]['nombre'])->toBe(['PRIMER_APELLIDO', 'SEGUNDO_APELLIDO', 'NOMBRES'])
+        ->and($pedido['hojas'][0]['filas'])->toHaveCount(1)
+        ->and(Parametro::valor(SincronizadorDrive::PARAMETRO_ULTIMA))->toBeNull();
 });

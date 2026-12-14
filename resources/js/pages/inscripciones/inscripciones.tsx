@@ -385,7 +385,7 @@ export default function Inscripciones({ inscripciones, filtros, resumen, totalEn
                                         </Button>
                                     </TooltipTrigger>
                                     <TooltipContent>
-                                        {drive.ultima ? `Actualiza las hojas DATA y PAGOS del Drive. Última vez: ${drive.ultima}` : 'Actualiza las hojas DATA y PAGOS del Drive. Aún no se ha sincronizado.'}
+                                        {drive.ultima ? `Actualiza las hojas DATA y PAGOS y las fotos del Drive. Última vez: ${drive.ultima}` : 'Actualiza las hojas DATA y PAGOS y las fotos del Drive. Aún no se ha sincronizado.'}
                                     </TooltipContent>
                                 </Tooltip>
                             )}

@@ -40,6 +40,7 @@ class InscripcionDetalleController extends Controller
             'inscripcion' => [
                 'id' => $inscripcion,
                 'codigo' => $registro->codigo_ins,
+                'numeroDrive' => $registro->numero_registro_drive_ins,
                 'estado' => $registro->estado_ins->value,
                 'enRevision' => $registro->enRevision(),
                 'conCarnet' => $registro->emiteCarnet(),

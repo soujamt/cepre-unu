@@ -138,6 +138,7 @@ test('detail page shows assigned aula information', function () {
 
     $inscripcion = Inscripcion::query()->create([
         'codigo_ins' => 'TEST-DET-AULA',
+        'numero_registro_drive_ins' => 7,
         'id_persona' => $persona->id_per,
         'id_proceso' => $procesoCarrera->id_proceso,
         'id_sede' => $procesoCarrera->id_sede,
@@ -154,5 +155,6 @@ test('detail page shows assigned aula information', function () {
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->component('inscripciones/detalle')
+            ->where('inscripcion.numeroDrive', 7)
             ->where('postulacion.aula', fn (string $aula): bool => str_contains($aula, 'AULA DETALLE 2') && str_contains($aula, 'PISO 2')));
 });

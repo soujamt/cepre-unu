@@ -334,6 +334,10 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('permiso:pago_crear')
         ->name('pagos.importaciones.confirmar');
 
+    Route::put('/inscripciones/pagos/importaciones/ubicacion', [ImportacionPagoController::class, 'actualizarUbicacion'])
+        ->middleware('permiso:pago_editar')
+        ->name('pagos.importaciones.ubicacion');
+
     Route::delete('/inscripciones/pagos/importaciones/previsualizacion', [ImportacionPagoController::class, 'cancelar'])
         ->middleware('permiso:pago_crear')
         ->name('pagos.importaciones.cancelar');
