@@ -780,6 +780,15 @@ En la 1.8.2, el alumno `NO APTO` no tenía carnet, así que quien pagaba solo la
 4. Leer con el celular el QR de ese carnet: debe decir `NO APTO · PAGO INCOMPLETO`, en amarillo, con lo que falta pagar. El QR de un alumno `APTO` debe decir `CARNET VÁLIDO`, en verde.
 5. Imprimir un carnet con la escala `Tamaño real` o 100 % (no `Ajustar a la página`) y medirlo por el borde exterior verde: 18,62 × 6,2 cm. Debe entrar en la mica.
 
+### 6.16.18. Actualizar a la versión 1.8.4: año de egreso al editar y aula en el QR (diciembre 2026)
+
+La 1.8.4 permite corregir el año de egreso en `Editar postulación`: el sistema propone la modalidad que corresponde y la carrera pasa a ser la de esa modalidad, sin cobrar la corrección. Además, la página del QR del carnet muestra la foto del estudiante y, al final, su aula con el turno. No trae migraciones ni cambia los scripts de Windows.
+
+1. Actualizar como en 6.16.14, pasos 1 a 4: `git stash`, `git pull origin main`, `git stash pop`, `actualizar-sistema.bat` e `iniciar-red-local.bat`. `actualizar-sistema.bat` debe decir que no hay migraciones pendientes (`Nothing to migrate`).
+2. El menú lateral debe decir `v1.8.4`.
+3. En `Inscripciones`, abrir `Editar postulación` de una inscripción: arriba deben aparecer `Año de egreso` y `Modalidad`. Al cambiar el año, la modalidad propuesta debe cambiar sola (no hace falta guardar para probarlo; seleccionar `Cancelar`).
+4. Leer con el celular el QR de un carnet: arriba debe salir la foto del estudiante y, al final, `Aula y turno` con su aula y el turno.
+
 ## 7. Verificación de la instalación local
 
 Realizar las siguientes validaciones:

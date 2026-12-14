@@ -11,6 +11,8 @@
 
 > **Cambios en la versión 1.3:** se renovó la interfaz. Las pantallas cambian sin recargar la página, los formularios se abren en un panel lateral a la derecha, las acciones delicadas (eliminar, anular, cambiar de estado) piden confirmación en un diálogo y los mensajes aparecen abajo a la derecha. El menú lateral agrupa los módulos en secciones que se pueden plegar, y el tema claro u oscuro se elige con el botón de la barra superior. Los módulos, permisos y procedimientos no cambian.
 
+> **Cambios en la versión 1.8.4:** `Editar postulación` corrige también el año de egreso y la modalidad: al escribir el año, el sistema propone la modalidad que corresponde, sin cobrar el cambio (ver 16.11). La página del QR del carnet muestra la foto del estudiante y, al final, su aula con el turno (ver 18.3).
+
 > **Cambios en la versión 1.8.3:** el alumno `NO APTO` que ya pagó la primera cuota vuelve a tener carnet: en el detalle, en el menú de la fila, en la segunda hoja de la ficha, en `Carnets` y en el portal. Al leer su QR, la verificación dice `NO APTO · PAGO INCOMPLETO` y cuánto le falta pagar; cuando completa el pago, el mismo carnet sale `VÁLIDO`, sin reimprimirlo. El enlace del aula virtual sigue siendo solo para los `APTO`. Además, el carnet mide 18,62 × 6,2 cm (antes 19,7 × 5,45 cm), para que entre en la mica.
 
 > **Cambios en la versión 1.8.2:** la inscripción queda `APTO` solo con el pago completo: con la primera cuota el alumno se inscribe, pero queda `NO APTO` hasta completar el pago, y al registrar el pago que completa el total pasa sola a `APTO` (las que estaban `APTO` con la segunda cuota pendiente pasaron a `NO APTO`). Mientras sea `NO APTO`, el alumno no tiene carnet, su QR figura `NO VÁLIDO` y el portal no le muestra el enlace del aula virtual; `Anular` aparece también en las `NO APTO`; en el carnet, la carrera, la modalidad, los apellidos y los nombres largos pasan a la línea siguiente en lugar de llegar hasta la foto; la foto del carnet lleva un marco verde y la de la ficha de matrícula uno negro, y ambas se imprimen con la proporción con que se guardaron.
@@ -1166,16 +1168,17 @@ Se anulan inscripciones `APTO`, `NO APTO` (por ejemplo, si el alumno se retira s
 2. elegir un aula habilitada del mismo proceso y turno; el sistema muestra cuántos inscritos tiene cada una y marca en rojo las llenas;
 3. seleccionar `Asignar aula`.
 
-### 16.11. Editar la postulación (sede, carrera o turno)
+### 16.11. Editar la postulación (año de egreso, modalidad, sede, carrera o turno)
 
-Sirve para cambios puntuales que pide el postulante después de inscribirse, por ejemplo pasar al turno tarde o cambiar de carrera. Requiere el permiso de editar inscripciones.
+Sirve para cambios puntuales que pide el postulante después de inscribirse, por ejemplo pasar al turno tarde o cambiar de carrera, y para corregir el año de egreso si se registró mal. Requiere el permiso de editar inscripciones.
 
 1. en el menú de la fila o en el detalle, seleccionar `Editar postulación`;
-2. elegir la nueva sede, carrera o turno. Solo se ofrecen las carreras habilitadas en esa sede del proceso y los turnos donde la sede tiene aulas, cada uno con sus cupos libres (los turnos sin cupo no se pueden elegir). Un alumno de un convenio solo cambia de carrera o de turno dentro de su municipalidad, y una inscripción normal no puede pasar a una municipalidad con convenio;
-3. si cambia la carrera o el turno, elegir el pago de cada cambio en `Pago del cambio de carrera` y `Pago del cambio de turno`. La ayuda del campo muestra el monto de la regla y hasta cuándo se permite; solo se ofrecen los pagos libres del DNI del postulante que alcanzan el monto;
-4. seleccionar `Revisar y confirmar`;
-5. revisar el cambio (antes → después) y los pagos, escribir el `Motivo del cambio` (mínimo 10 caracteres) y seleccionar `Confirmar cambio`;
-6. volver a imprimir la ficha y el carnet.
+2. si el año de egreso está mal, corregirlo en `Año de egreso`. El sistema propone la `Modalidad` que corresponde, como en el alta (ver 13.1): `ORDINARIO` para quien ya terminó la secundaria y `EXTRAORDINARIO O RESERVA` para quien aún está en el colegio. Si el caso lo amerita, se puede elegir otra modalidad habilitada en el proceso; la pantalla avisa `Modalidad elegida manualmente`. Un alumno de un convenio solo puede tener la modalidad de egresados. Corregir el año o la modalidad no se cobra;
+3. elegir la nueva sede, carrera o turno. Las carreras son las de la modalidad elegida: si la nueva modalidad no ofrece la carrera actual en la sede, hay que elegir otra (y ese cambio de carrera sí se cobra). Solo se ofrecen las carreras habilitadas en esa sede del proceso y los turnos donde la sede tiene aulas, cada uno con sus cupos libres (los turnos sin cupo no se pueden elegir). Un alumno de un convenio solo cambia de carrera o de turno dentro de su municipalidad, y una inscripción normal no puede pasar a una municipalidad con convenio;
+4. si cambia la carrera o el turno, elegir el pago de cada cambio en `Pago del cambio de carrera` y `Pago del cambio de turno`. La ayuda del campo muestra el monto de la regla y hasta cuándo se permite; solo se ofrecen los pagos libres del DNI del postulante que alcanzan el monto;
+5. seleccionar `Revisar y confirmar`;
+6. revisar el cambio (antes → después) y los pagos, escribir el `Motivo del cambio` (mínimo 10 caracteres) y seleccionar `Confirmar cambio`;
+7. volver a imprimir la ficha y el carnet.
 
 **Cobro de los cambios.** El cambio de carrera y el de turno se cobran por separado, cada uno con su regla de pago (ver 13.4):
 
@@ -1184,9 +1187,9 @@ Sirve para cambios puntuales que pide el postulante después de inscribirse, por
 - si cambian la carrera y el turno a la vez, se necesitan dos pagos distintos;
 - el pago queda `REGISTRADO` en una obligación aparte (`CAMBIO DE CARRERA` o `CAMBIO DE TURNO`), visible en el bloque `Pago` del detalle, y no cambia el estado de la inscripción;
 - con una regla de S/ 0, el cambio se permite en sus fechas sin pago;
-- el cambio de solo la sede no se cobra.
+- el cambio de solo la sede no se cobra, ni la corrección del año de egreso o de la modalidad.
 
-Si cambia el turno, se libera el aula y se asigna una con cupo del nuevo turno; si ninguna tiene cupo, no se guarda nada (tampoco se usa el pago). La modalidad no se cambia aquí, porque depende del año de egreso, y los pagos registrados se mantienen. Cada cambio queda en el `Historial de cambios` del detalle, con la fecha, el usuario, el motivo y el pago usado. Las inscripciones anuladas no se pueden editar.
+Si cambia el turno, se libera el aula y se asigna una con cupo del nuevo turno; si ninguna tiene cupo, no se guarda nada (tampoco se usa el pago). Si cambia la modalidad, los pagos registrados se mantienen. Cada cambio queda en el `Historial de cambios` del detalle, con la fecha, el usuario, el motivo y el pago usado. Las inscripciones anuladas no se pueden editar.
 
 ## 17. Módulo Fotos
 
@@ -1249,11 +1252,13 @@ Se genera para las inscripciones `APTO` y para las `NO APTO` que ya pagaron la p
 
 ### 18.3. Verificación del carnet
 
-El QR del carnet abre una página pública que muestra el nombre, el DNI parcialmente oculto, el proceso, la sede (o filial o convenio), la carrera, el turno, la `Modalidad de pago` (por ejemplo `CUOTA ÚNICA`, `PARENTESCO UNU` o `CONVENIO N° …`) y el `Monto pagado` (la suma de los pagos de la inscripción; en un convenio, `A cargo de la municipalidad`). Arriba, en un recuadro de color, dice:
+El QR del carnet abre una página pública que muestra la foto del estudiante, el nombre, el DNI parcialmente oculto, el proceso, la sede (o filial o convenio), la carrera, la `Modalidad de pago` (por ejemplo `CUOTA ÚNICA`, `PARENTESCO UNU` o `CONVENIO N° …`) y el `Monto pagado` (la suma de los pagos de la inscripción; en un convenio, `A cargo de la municipalidad`). Arriba, en un recuadro de color, dice:
 
 - `CARNET VÁLIDO` (verde): la inscripción es `APTO`;
 - `NO APTO · PAGO INCOMPLETO` (amarillo): el alumno pagó la primera cuota pero le falta completar el pago, y la página dice cuánto le falta. Al completarlo, el mismo carnet sale `CARNET VÁLIDO`;
 - `CARNET NO VÁLIDO` (rojo): la inscripción está anulada o no tiene carnet, por ejemplo porque está en revisión.
+
+Al final, en `Aula y turno`, muestra el aula del estudiante con su piso y local, y el turno con su horario, para que sepa a qué aula ir; si aún no tiene aula, dice `Aula por asignar`. La foto y el aula solo aparecen si la inscripción tiene carnet; en una inscripción sin carnet la página muestra el turno junto a los demás datos.
 
 Referencias de imagen:
 `[Figura GI-13: Ficha de matrícula]`
