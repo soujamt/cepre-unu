@@ -3,6 +3,7 @@
 use App\Enums\EstadoInscripcion;
 use App\Http\Controllers\DocumentoInscripcionController;
 use App\Models\Accion;
+use App\Models\Aula;
 use App\Models\ConceptoPago;
 use App\Models\FotoPostulante;
 use App\Models\Inscripcion;
@@ -13,6 +14,7 @@ use App\Models\Pais;
 use App\Models\Permiso;
 use App\Models\PermisoAccion;
 use App\Models\Persona;
+use App\Models\ProcesoAula;
 use App\Models\ProcesoCarrera;
 use App\Models\ProcesoConvenio;
 use App\Models\ReglaPago;
@@ -286,6 +288,19 @@ test('the public verification page shows a valid carnet with a masked dni', func
         ->assertDontSee('47940211');
 });
 
+test('the public verification page shows the photo and the classroom with its turno of a student with a carnet', function () {
+    $inscripcion = crearInscripcionDocumento(EstadoInscripcion::Activo);
+    app(ProcesadorFotoPostulante::class)->guardar(UploadedFile::fake()->image('foto.jpg', 300, 400), '47940211');
+    $aula = Aula::query()->create(['id_sede' => $inscripcion->id_sede, 'nombre_aul' => 'AULA 101', 'piso_aul' => 'PISO 1', 'lugar_aul' => 'UNU', 'orden_aul' => 1, 'estado_aul' => 'HABILITADO']);
+    $procesoAula = ProcesoAula::query()->create(['id_proceso' => $inscripcion->id_proceso, 'id_turno' => $inscripcion->id_turno, 'id_aula' => $aula->id_aul, 'capacidad_pau' => 40, 'estado_pau' => 'HABILITADO']);
+    $inscripcion->update(['id_proceso_aula' => $procesoAula->id_pau]);
+
+    $this->get(route('carnet.verificar', $inscripcion->token_verificacion_ins))
+        ->assertOk()
+        ->assertSee('data:image/jpeg;base64,', false)
+        ->assertSeeInOrder(['MARIA RUIZ LOPEZ', 'Monto pagado', 'Aula y turno', 'AULA 101', $aula->ubicacion(), 'Turno '.$inscripcion->turno->descripcionConHorario()]);
+});
+
 test('the public verification page shows the payment modality and the amount paid', function () {
     $inscripcion = crearInscripcionDocumento(EstadoInscripcion::Activo);
     $regla = ReglaPago::query()->create([
@@ -330,14 +345,17 @@ test('the documents of a convenio student say that the municipality pays', funct
         ->assertSeeInOrder(['Convenio', 'MUNICIPALIDAD DE NESHUYA', 'Modalidad de pago', 'CONVENIO N° 015-2026-UNU', 'Monto pagado', 'A cargo de la municipalidad']);
 });
 
-test('the public verification page marks a cancelled inscripcion as not valid, even with an installment paid', function () {
+test('the public verification page marks a cancelled inscripcion as not valid, even with an installment paid, without its photo or classroom', function () {
     $inscripcion = crearInscripcionDocumento(EstadoInscripcion::Anulado);
     pagarInscripcionDocumento($inscripcion, 275);
+    app(ProcesadorFotoPostulante::class)->guardar(UploadedFile::fake()->image('foto.jpg', 300, 400), '47940211');
 
     $this->get(route('carnet.verificar', $inscripcion->token_verificacion_ins))
         ->assertOk()
         ->assertSee('CARNET NO VÁLIDO')
-        ->assertDontSee('PAGO INCOMPLETO');
+        ->assertDontSee('PAGO INCOMPLETO')
+        ->assertDontSee('data:image/jpeg;base64,', false)
+        ->assertDontSee('Aula y turno');
 });
 
 test('an unknown verification token returns not found', function () {
