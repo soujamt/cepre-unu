@@ -189,9 +189,15 @@ export default function Editar({
     const cambiaTurno = data.turno !== '' && data.turno !== inscripcion.turno;
     /** El aula es de la sede y del turno: cambiar cualquiera de los dos reasigna el aula. */
     const cambiaAula = cambiaTurno || (data.sede !== '' && data.sede !== inscripcion.sede);
+    const cambiaCarrera = data.carrera !== '' && data.carrera !== inscripcion.carrera;
+    /** Si la nueva modalidad no ofrece la carrera actual en la sede actual, el cambio de carrera es forzado y no se cobra. */
+    const carreraForzada =
+        cambiaCarrera &&
+        cambiaModalidad &&
+        !carrerasDeSede(data.modalidad, inscripcion.sede).some((carrera) => carrera.valor === inscripcion.carrera);
     /** El cambio de carrera y el de turno se cobran por separado, cada uno con su regla de pago. */
     const cobrados = (['carrera', 'turno'] as const).filter((cambio) =>
-        cambio === 'carrera' ? data.carrera !== '' && data.carrera !== inscripcion.carrera : cambiaTurno,
+        cambio === 'carrera' ? cambiaCarrera && !carreraForzada : cambiaTurno,
     );
     const campoPago = (cambio: CambioCobrado): 'pago_carrera' | 'pago_turno' =>
         cambio === 'carrera' ? 'pago_carrera' : 'pago_turno';
@@ -406,6 +412,14 @@ export default function Editar({
                             ))}
                         </CampoSelect>
 
+                        {carreraForzada && (
+                            <Aviso tono="info" titulo="El cambio de carrera es sin costo">
+                                {nombreModalidad(data.modalidad)} no ofrece {nombreCarrera(inscripcion.carrera)} en{' '}
+                                {nombreSede(inscripcion.sede)}: la nueva carrera la impone la corrección de la
+                                modalidad, así que no se cobra.
+                            </Aviso>
+                        )}
+
                         {cobrados.map((cambio) => {
                             const requisito = requisitos[cambio];
 
@@ -541,6 +555,16 @@ export default function Editar({
                                 </span>
                             </li>
                         ))}
+                        {carreraForzada && (
+                            <li className="grid gap-1.5 px-3.5 py-3 text-sm">
+                                <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                                    Pago del cambio de carrera
+                                </span>
+                                <span className="font-medium text-zinc-900 dark:text-white">
+                                    Sin costo: la nueva modalidad no ofrece la carrera anterior
+                                </span>
+                            </li>
+                        )}
                         {cobrados.map((cambio) => (
                             <li key={`pago-${cambio}`} className="grid gap-1.5 px-3.5 py-3 text-sm">
                                 <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
