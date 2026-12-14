@@ -34,6 +34,16 @@
                 @endif
             </div>
 
+            @if ($conCarnet)
+                <div class="flex justify-center border-b border-zinc-100 px-5 pt-5 pb-4">
+                    @if ($foto)
+                        <img src="{{ $foto }}" alt="Foto del estudiante" class="h-36 w-27 rounded-lg border border-zinc-200 object-cover" />
+                    @else
+                        <div class="flex h-36 w-27 items-center justify-center rounded-lg border border-dashed border-zinc-300 text-xs text-zinc-400">Sin foto</div>
+                    @endif
+                </div>
+            @endif
+
             <dl class="divide-y divide-zinc-100 text-sm">
                 @foreach ([
                     'Estudiante' => $nombre,
@@ -41,7 +51,7 @@
                     'Proceso' => $proceso,
                     $tipoSede => $sede,
                     'Carrera' => $carrera,
-                    'Turno' => $turno,
+                    ...($conCarnet ? [] : ['Turno' => $turno]),
                     'Modalidad de pago' => $modalidadPago,
                     'Monto pagado' => $montoPagado,
                 ] as $etiqueta => $valor)
@@ -51,6 +61,17 @@
                     </div>
                 @endforeach
             </dl>
+
+            @if ($conCarnet)
+                <div class="border-t border-zinc-200 bg-zinc-50 px-5 py-4 text-center">
+                    <p class="text-xs font-medium tracking-wide text-zinc-500 uppercase">Aula y turno</p>
+                    <p class="mt-1 text-2xl font-semibold text-zinc-900">{{ $aula ?? 'Aula por asignar' }}</p>
+                    @if ($ubicacionAula)
+                        <p class="text-sm text-zinc-500">{{ $ubicacionAula }}</p>
+                    @endif
+                    <p class="mt-2 text-sm font-medium text-zinc-800">Turno {{ $turno ?: '-' }}</p>
+                </div>
+            @endif
         </div>
 
         @if ($faltaPagar !== null)

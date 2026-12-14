@@ -20,6 +20,7 @@ use App\Models\Persona;
 use App\Models\Proceso;
 use App\Models\ProcesoAula;
 use App\Models\ProcesoCarrera;
+use App\Models\ProcesoModalidad;
 use App\Models\ReglaPago;
 use App\Models\Rol;
 use App\Models\Sede;
@@ -56,11 +57,13 @@ function otorgarPermisosEdicion(Usuario $usuario, array $claves): void
 }
 
 /**
- * Proceso con dos sedes y dos turnos. La sede CENTRAL ofrece ENFERMERÍA y SISTEMAS;
- * la sede NORTE solo SISTEMAS. DERECHO está deshabilitada en CENTRAL. El turno TARDE
- * tiene un aula con un solo cupo.
+ * Proceso con dos sedes y dos turnos. En la modalidad de egresados la sede CENTRAL ofrece
+ * ENFERMERÍA y SISTEMAS y la sede NORTE solo SISTEMAS; DERECHO está deshabilitada en CENTRAL.
+ * En la modalidad de quienes están en el colegio, CENTRAL ofrece ENFERMERÍA y NORTE, MEDICINA.
+ * El turno TARDE tiene un aula con un solo cupo. El postulante egresó en 2024 y el proceso
+ * toma como egresados hasta 2025.
  *
- * @return array{inscripcion: Inscripcion, usuario: Usuario, central: Sede, norte: Sede, enfermeria: Carrera, sistemas: Carrera, derecho: Carrera, manana: Turno, tarde: Turno, aulaManana: ProcesoAula, aulaTarde: ProcesoAula, aulaNorte: ProcesoAula, proceso: Proceso, persona: Persona}
+ * @return array{inscripcion: Inscripcion, usuario: Usuario, modalidad: ModalidadAdmision, otraModalidad: ModalidadAdmision, central: Sede, norte: Sede, enfermeria: Carrera, sistemas: Carrera, derecho: Carrera, manana: Turno, tarde: Turno, aulaManana: ProcesoAula, aulaTarde: ProcesoAula, aulaNorte: ProcesoAula, proceso: Proceso, persona: Persona}
  */
 function contextoEdicion(string $estado = 'ACTIVO'): array
 {
@@ -68,12 +71,17 @@ function contextoEdicion(string $estado = 'ACTIVO'): array
         'nombre_departamento_ubi' => 'UCAYALI', 'nombre_provincia_ubi' => 'CORONEL PORTILLO', 'nombre_distrito_ubi' => 'CALLERIA', 'estado_ubi' => 'HABILITADO',
     ]);
     $proceso = Proceso::query()->create(['codigo_pro' => 'p_2027_1', 'nombre_pro' => '2027-I', 'fecha_inicio_pro' => '2026-10-01', 'fecha_fin_pro' => '2027-03-31', 'estado_pro' => 'HABILITADO']);
-    $modalidad = ModalidadAdmision::query()->create(['codigo_mad' => 'PRUEBA', 'nombre_mad' => 'MODALIDAD DE PRUEBA', 'estado_mad' => 'HABILITADO']);
+    $modalidad = ModalidadAdmision::query()->create(['codigo_mad' => 'PRUEBA', 'nombre_mad' => 'MODALIDAD DE PRUEBA', 'condicion_egreso_mad' => 'EGRESADO', 'estado_mad' => 'HABILITADO']);
 
     $sede = fn (string $nombre): Sede => Sede::query()->create(['codigo_sed' => $nombre, 'nombre_sed' => $nombre, 'id_ubigeo' => $ubigeo->id_ubi, 'estado_sed' => 'HABILITADO']);
     $carrera = fn (string $nombre): Carrera => Carrera::query()->create(['codigo_car' => Str::upper(Str::random(6)), 'nombre_car' => $nombre, 'estado_car' => 'HABILITADO']);
     $turno = fn (string $nombre): Turno => Turno::query()->create(['codigo_tur' => $nombre, 'nombre_tur' => $nombre, 'estado_tur' => 'HABILITADO']);
-    $otraModalidad = ModalidadAdmision::query()->create(['codigo_mad' => 'OTRA', 'nombre_mad' => 'OTRA MODALIDAD DE PRUEBA', 'estado_mad' => 'HABILITADO']);
+    $otraModalidad = ModalidadAdmision::query()->create(['codigo_mad' => 'OTRA', 'nombre_mad' => 'OTRA MODALIDAD DE PRUEBA', 'condicion_egreso_mad' => 'EN_COLEGIO', 'estado_mad' => 'HABILITADO']);
+
+    foreach ([$modalidad, $otraModalidad] as $habilitada) {
+        ProcesoModalidad::query()->create(['id_proceso' => $proceso->id_pro, 'id_modalidad_admision' => $habilitada->id_mad, 'estado_pmo' => 'HABILITADO']);
+    }
+
     $oferta = fn (Sede $sede, Carrera $carrera, string $estado = 'HABILITADO', ?ModalidadAdmision $enModalidad = null) => ProcesoCarrera::query()->create([
         'id_proceso' => $proceso->id_pro, 'id_sede' => $sede->id_sed, 'id_modalidad_admision' => ($enModalidad ?? $modalidad)->id_mad, 'id_carrera' => $carrera->id_car, 'estado_pca' => $estado,
     ]);
@@ -90,6 +98,7 @@ function contextoEdicion(string $estado = 'ACTIVO'): array
     $oferta($central, $sistemas);
     $oferta($norte, $sistemas);
     $oferta($norte, $carrera('MEDICINA'), 'HABILITADO', $otraModalidad);
+    $oferta($central, $enfermeria, 'HABILITADO', $otraModalidad);
     $oferta($central, $derecho, 'DESHABILITADO');
     [$aulaManana, $aulaTarde, $aulaNorte] = [$aula($central, $manana, 'A-101', 40), $aula($central, $tarde, 'B-201', 1), $aula($norte, $manana, 'N-101', 40)];
 
@@ -105,13 +114,13 @@ function contextoEdicion(string $estado = 'ACTIVO'): array
     $inscripcion = Inscripcion::query()->create([
         'codigo_ins' => '2710001', 'id_persona' => $persona->id_per, 'id_proceso' => $proceso->id_pro, 'id_sede' => $central->id_sed,
         'id_modalidad_admision' => $modalidad->id_mad, 'id_carrera' => $enfermeria->id_car, 'id_turno' => $manana->id_tur,
-        'id_proceso_aula' => $aulaManana->id_pau, 'fecha_inscripcion_ins' => '2026-11-10 08:00:00', 'estado_ins' => $estado,
+        'id_proceso_aula' => $aulaManana->id_pau, 'fecha_inscripcion_ins' => '2026-11-10 08:00:00', 'estado_ins' => $estado, 'anio_graduacion_ins' => 2024,
     ]);
 
     $usuario = Usuario::factory()->create(['nombres_usu' => 'GESTOR CEPRE']);
     otorgarPermisosEdicion($usuario, ['inscripcion_indice', 'inscripcion_editar']);
 
-    return compact('inscripcion', 'usuario', 'central', 'norte', 'enfermeria', 'sistemas', 'derecho', 'manana', 'tarde', 'aulaManana', 'aulaTarde', 'aulaNorte', 'proceso', 'persona');
+    return compact('inscripcion', 'usuario', 'modalidad', 'otraModalidad', 'central', 'norte', 'enfermeria', 'sistemas', 'derecho', 'manana', 'tarde', 'aulaManana', 'aulaTarde', 'aulaNorte', 'proceso', 'persona');
 }
 
 /**
@@ -149,11 +158,13 @@ function pagoLibreEdicion(float $monto, string $operacion, string $dni = '745000
 
 /**
  * @param  array<string, mixed>  $contexto
- * @return array{sede: int, carrera: int, turno: int, motivo: string}
+ * @return array{anio_egreso: int, modalidad: int, sede: int, carrera: int, turno: int, motivo: string}
  */
 function cambioPostulacion(array $contexto, array $datos = []): array
 {
     return [
+        'anio_egreso' => 2024,
+        'modalidad' => $contexto['modalidad']->id_mad,
         'sede' => $contexto['central']->id_sed,
         'carrera' => $contexto['enfermeria']->id_car,
         'turno' => $contexto['manana']->id_tur,
@@ -174,7 +185,7 @@ test('users without inscripcion editar permiso cannot edit a postulacion', funct
     expect($contexto['inscripcion']->fresh()->id_turno)->toBe($contexto['manana']->id_tur);
 });
 
-test('the edit page offers the careers enabled for the sede and modalidad of the inscripcion and the turnos with their free seats', function () {
+test('the edit page offers the modalidades of the proceso with their careers per sede and the turnos with their free seats', function () {
     $contexto = contextoEdicion();
     $regla = reglaDeCambioPrueba($contexto, UsoConceptoPago::CambioTurno, 30);
     $pago = pagoLibreEdicion(30, '123456');
@@ -187,13 +198,29 @@ test('the edit page offers the careers enabled for the sede and modalidad of the
             ->component('inscripciones/editar')
             ->where('inscripcion.codigo', '2710001')
             ->where('inscripcion.turno', (string) $contexto['manana']->id_tur)
-            ->where('sedes', [
+            ->where('inscripcion.anioEgreso', '2024')
+            ->where('inscripcion.idModalidad', (string) $contexto['modalidad']->id_mad)
+            ->where('anioMaximoOrdinario', 2025)
+            ->has('modalidades', 2)
+            ->where('modalidades.0.valor', (string) $contexto['modalidad']->id_mad)
+            ->where('modalidades.0.condicion', 'EGRESADO')
+            ->where('modalidades.0.sugerida', true)
+            ->where('modalidades.0.sedes', [
                 ['valor' => (string) $contexto['central']->id_sed, 'nombre' => 'CENTRAL', 'carreras' => [
                     ['valor' => (string) $contexto['enfermeria']->id_car, 'nombre' => 'ENFERMERÍA'],
                     ['valor' => (string) $contexto['sistemas']->id_car, 'nombre' => 'SISTEMAS'],
                 ]],
                 ['valor' => (string) $contexto['norte']->id_sed, 'nombre' => 'NORTE', 'carreras' => [
                     ['valor' => (string) $contexto['sistemas']->id_car, 'nombre' => 'SISTEMAS'],
+                ]],
+            ])
+            ->where('modalidades.1.condicion', 'EN_COLEGIO')
+            ->where('modalidades.1.sedes', [
+                ['valor' => (string) $contexto['central']->id_sed, 'nombre' => 'CENTRAL', 'carreras' => [
+                    ['valor' => (string) $contexto['enfermeria']->id_car, 'nombre' => 'ENFERMERÍA'],
+                ]],
+                ['valor' => (string) $contexto['norte']->id_sed, 'nombre' => 'NORTE', 'carreras' => [
+                    ['valor' => (string) Carrera::query()->where('nombre_car', 'MEDICINA')->value('id_car'), 'nombre' => 'MEDICINA'],
                 ]],
             ])
             ->where('turnos', [
@@ -208,7 +235,7 @@ test('the edit page offers the careers enabled for the sede and modalidad of the
             ->where('pagosLibres.0.operacion', '123456'));
 });
 
-test('a regular inscripcion cannot move to a convenio and a convenio student only changes inside the municipality', function () {
+test('a regular inscripcion cannot move to a convenio and a convenio student only changes inside the municipality as an egresado', function () {
     $contexto = contextoEdicion();
     $contexto['norte']->update(['tipo_sed' => 'CONVENIO']);
     $sedes = fn (Inscripcion $inscripcion): array => array_column(app(CambioPostulacion::class)->sedes($inscripcion), 'valor');
@@ -217,7 +244,8 @@ test('a regular inscripcion cannot move to a convenio and a convenio student onl
 
     $contexto['inscripcion']->update(['id_sede' => $contexto['norte']->id_sed, 'id_carrera' => $contexto['sistemas']->id_car]);
 
-    expect($sedes($contexto['inscripcion']->fresh()))->toBe([(string) $contexto['norte']->id_sed]);
+    expect($sedes($contexto['inscripcion']->fresh()))->toBe([(string) $contexto['norte']->id_sed])
+        ->and(array_column(app(CambioPostulacion::class)->modalidades($contexto['inscripcion']->fresh()), 'valor'))->toBe([(string) $contexto['modalidad']->id_mad]);
 });
 
 test('an annulled inscripcion cannot be edited', function () {
@@ -252,25 +280,66 @@ test('the change requires a motivo of at least ten characters', function () {
         ->and($contexto['inscripcion']->cambios()->count())->toBe(0);
 });
 
-test('the career must be enabled in the chosen sede of the proceso', function (string $sede, string $carrera) {
+test('the career must be enabled in the chosen sede and modalidad of the proceso', function (string $sede, string $carrera, string $modalidad) {
     $contexto = contextoEdicion();
+    $datos = ['sede' => $contexto[$sede]->id_sed, 'carrera' => $contexto[$carrera]->id_car, 'modalidad' => $contexto[$modalidad]->id_mad];
 
     $this->actingAs($contexto['usuario'])
-        ->put(route('inscripciones.postulacion', encode($contexto['inscripcion']->id_ins)), cambioPostulacion($contexto, ['sede' => $contexto[$sede]->id_sed, 'carrera' => $contexto[$carrera]->id_car]))
-        ->assertSessionHasErrors(['carrera' => 'La carrera no está habilitada en esa sede para el proceso.']);
+        ->put(route('inscripciones.postulacion', encode($contexto['inscripcion']->id_ins)), cambioPostulacion($contexto, $datos))
+        ->assertSessionHasErrors(['carrera' => 'La carrera no está habilitada en esa sede y modalidad para el proceso.']);
 
     expect($contexto['inscripcion']->fresh()->id_carrera)->toBe($contexto['enfermeria']->id_car);
 })->with([
-    'carrera ofrecida solo en otra sede' => ['norte', 'enfermeria'],
-    'carrera deshabilitada en la sede' => ['central', 'derecho'],
+    'carrera ofrecida solo en otra sede' => ['norte', 'enfermeria', 'modalidad'],
+    'carrera deshabilitada en la sede' => ['central', 'derecho', 'modalidad'],
+    'carrera que la otra modalidad no ofrece' => ['central', 'sistemas', 'otraModalidad'],
 ]);
+
+test('correcting the año de egreso moves the inscripcion to the modalidad of that year without a payment', function () {
+    $contexto = contextoEdicion();
+    $id = encode($contexto['inscripcion']->id_ins);
+
+    $this->actingAs($contexto['usuario'])
+        ->put(route('inscripciones.postulacion', $id), cambioPostulacion($contexto, ['anio_egreso' => 2026, 'modalidad' => $contexto['otraModalidad']->id_mad]))
+        ->assertRedirect(route('inscripciones.detalle', $id));
+
+    $inscripcion = $contexto['inscripcion']->fresh();
+
+    expect($inscripcion->anio_graduacion_ins)->toBe(2026)
+        ->and($inscripcion->id_modalidad_admision)->toBe($contexto['otraModalidad']->id_mad)
+        ->and($inscripcion->id_carrera)->toBe($contexto['enfermeria']->id_car)
+        ->and($inscripcion->id_proceso_aula)->toBe($contexto['aulaManana']->id_pau)
+        ->and($inscripcion->obligacionesPago()->count())->toBe(0)
+        ->and($inscripcion->cambios()->sole()->cambios_ica)->toBe([
+            ['campo' => 'Año de egreso', 'antes' => '2024', 'despues' => '2026'],
+            ['campo' => 'Modalidad', 'antes' => 'MODALIDAD DE PRUEBA', 'despues' => 'OTRA MODALIDAD DE PRUEBA'],
+        ]);
+});
+
+test('the año de egreso and the modalidad must be valid for the proceso', function () {
+    $contexto = contextoEdicion();
+    $sinProceso = ModalidadAdmision::query()->create(['codigo_mad' => 'SINPRO', 'nombre_mad' => 'MODALIDAD FUERA DEL PROCESO', 'condicion_egreso_mad' => 'EN_COLEGIO', 'estado_mad' => 'HABILITADO']);
+    $id = encode($contexto['inscripcion']->id_ins);
+    $maximo = (int) now()->format('Y') + 2;
+
+    $this->actingAs($contexto['usuario'])
+        ->put(route('inscripciones.postulacion', $id), cambioPostulacion($contexto, ['anio_egreso' => $maximo + 1]))
+        ->assertSessionHasErrors(['anio_egreso' => "El año de egreso no puede ser mayor a {$maximo} (alumnos de 4.° de secundaria)."]);
+
+    $this->actingAs($contexto['usuario'])
+        ->put(route('inscripciones.postulacion', $id), cambioPostulacion($contexto, ['anio_egreso' => 2026, 'modalidad' => $sinProceso->id_mad]))
+        ->assertSessionHasErrors(['modalidad' => 'La modalidad no está habilitada en el proceso de la inscripción.']);
+
+    expect($contexto['inscripcion']->fresh()->anio_graduacion_ins)->toBe(2024)
+        ->and($contexto['inscripcion']->cambios()->count())->toBe(0);
+});
 
 test('saving without changes is rejected', function () {
     $contexto = contextoEdicion();
 
     $this->actingAs($contexto['usuario'])
         ->put(route('inscripciones.postulacion', encode($contexto['inscripcion']->id_ins)), cambioPostulacion($contexto))
-        ->assertSessionHasErrors(['cambios' => 'No hay cambios: la sede, la carrera y el turno son los mismos.']);
+        ->assertSessionHasErrors(['cambios' => 'No hay cambios: el año de egreso, la modalidad, la sede, la carrera y el turno son los mismos.']);
 
     expect($contexto['inscripcion']->cambios()->count())->toBe(0);
 });

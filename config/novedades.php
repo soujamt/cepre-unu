@@ -29,6 +29,47 @@
 return [
     'versiones' => [
         [
+            'version' => '1.8.4',
+            'fecha' => '2026-12-14',
+            'titulo' => 'Corregir el año de egreso y ver el aula en el QR',
+            'resumen' => 'Al editar la postulación ya se puede corregir el año de egreso: el sistema propone la modalidad que le corresponde, sin cobrar el cambio. Y la página del QR del carnet muestra la foto del estudiante y, al final, su aula con el turno.',
+            'cambios' => [
+                [
+                    'titulo' => 'Corregir el año de egreso y la modalidad',
+                    'modulo' => 'Inscripciones',
+                    'descripcion' => 'Si el postulante se equivocó en el año de egreso, Editar postulación ahora lo corrige junto con la sede, la carrera y el turno. Al escribir el año, el sistema propone la modalidad que corresponde, como en el alta: ORDINARIO para quien ya terminó la secundaria y EXTRAORDINARIO O RESERVA para quien aún está en el colegio; el personal puede elegir otra si el caso lo amerita. La carrera se mantiene si la nueva modalidad la ofrece en la sede; si no, hay que elegir otra. Corregir el año o la modalidad no se cobra y los pagos registrados se mantienen. El cambio queda en el historial con su motivo.',
+                    'pasos' => [
+                        'En Inscripciones, abra el menú de la inscripción y elija "Editar postulación".',
+                        'Corrija el "Año de egreso" y revise la modalidad que propone el sistema.',
+                        'Revise la sede y la carrera, pulse "Revisar y confirmar" y escriba el motivo.',
+                        'Vuelva a imprimir la ficha y el carnet.',
+                    ],
+                    'ruta' => 'inscripciones.index',
+                    'permiso' => 'inscripcion_editar',
+                    'captura' => [
+                        'imagen' => 'novedades/1.8.4/corregir-anio-egreso.webp',
+                        'descripcion' => 'Editar postulación con el año de egreso corregido a 2028: el sistema propone EXTRAORDINARIO O RESERVA y conserva la carrera.',
+                        'marcas' => [
+                            ['paso' => 2, 'x' => 3.6, 'y' => 26.2],
+                            ['paso' => 2, 'x' => 24.1, 'y' => 26.2],
+                            ['paso' => 3, 'x' => 3.6, 'y' => 61.6],
+                            ['paso' => 3, 'x' => 33.1, 'y' => 90.0],
+                        ],
+                    ],
+                ],
+                [
+                    'titulo' => 'El QR muestra la foto y el aula',
+                    'modulo' => 'Inscripciones',
+                    'descripcion' => 'Al leer el QR del carnet, la página muestra arriba la foto del estudiante, para compararla con quien porta el carnet, y al final su aula, con el piso y el local, y el turno con su horario: así el estudiante sabe a qué aula ir. La foto y el aula salen solo si la inscripción tiene carnet (APTO o con la primera cuota pagada); en una anulada no se muestran.',
+                    'permiso' => 'inscripcion_indice',
+                    'captura' => [
+                        'imagen' => 'novedades/1.8.4/qr-foto-aula.webp',
+                        'descripcion' => 'Página del QR de un carnet válido: la foto arriba y, al final, el aula con el turno.',
+                    ],
+                ],
+            ],
+        ],
+        [
             'version' => '1.8.3',
             'fecha' => '2026-12-11',
             'titulo' => 'Carnet con la primera cuota y a la medida de la mica',
