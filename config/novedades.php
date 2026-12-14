@@ -32,12 +32,12 @@ return [
             'version' => '1.8.4',
             'fecha' => '2026-12-14',
             'titulo' => 'Corregir el año de egreso y ver el aula en el QR',
-            'resumen' => 'Al editar la postulación ya se puede corregir el año de egreso: el sistema propone la modalidad que le corresponde, sin cobrar el cambio. Y la página del QR del carnet muestra la foto del estudiante y, al final, su aula con el turno.',
+            'resumen' => 'Al editar la postulación ya se puede corregir el año de egreso: el sistema propone la modalidad que le corresponde, sin cobrar el cambio, ni la carrera si la nueva modalidad no ofrece la que tenía. Y la página del QR del carnet muestra la foto del estudiante y, al final, su aula con el turno.',
             'cambios' => [
                 [
                     'titulo' => 'Corregir el año de egreso y la modalidad',
                     'modulo' => 'Inscripciones',
-                    'descripcion' => 'Si el postulante se equivocó en el año de egreso, Editar postulación ahora lo corrige junto con la sede, la carrera y el turno. Al escribir el año, el sistema propone la modalidad que corresponde, como en el alta: ORDINARIO para quien ya terminó la secundaria y EXTRAORDINARIO O RESERVA para quien aún está en el colegio; el personal puede elegir otra si el caso lo amerita. La carrera se mantiene si la nueva modalidad la ofrece en la sede; si no, hay que elegir otra. Corregir el año o la modalidad no se cobra y los pagos registrados se mantienen. El cambio queda en el historial con su motivo.',
+                    'descripcion' => 'Si el postulante se equivocó en el año de egreso, Editar postulación ahora lo corrige junto con la sede, la carrera y el turno. Al escribir el año, el sistema propone la modalidad que corresponde, como en el alta: ORDINARIO para quien ya terminó la secundaria y EXTRAORDINARIO O RESERVA para quien aún está en el colegio; el personal puede elegir otra si el caso lo amerita. La carrera se mantiene si la nueva modalidad la ofrece en la sede. Si no la ofrece, hay que elegir otra, y ese cambio tampoco se cobra porque lo impone la corrección: la pantalla avisa "El cambio de carrera es sin costo". Si la nueva modalidad sí ofrece la carrera y aun así se elige otra, es un cambio real y se cobra como siempre. Corregir el año o la modalidad no se cobra y los pagos registrados se mantienen. El cambio queda en el historial con su motivo.',
                     'pasos' => [
                         'En Inscripciones, abra el menú de la inscripción y elija "Editar postulación".',
                         'Corrija el "Año de egreso" y revise la modalidad que propone el sistema.',

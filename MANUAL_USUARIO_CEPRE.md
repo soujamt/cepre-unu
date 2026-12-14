@@ -11,7 +11,7 @@
 
 > **Cambios en la versión 1.3:** se renovó la interfaz. Las pantallas cambian sin recargar la página, los formularios se abren en un panel lateral a la derecha, las acciones delicadas (eliminar, anular, cambiar de estado) piden confirmación en un diálogo y los mensajes aparecen abajo a la derecha. El menú lateral agrupa los módulos en secciones que se pueden plegar, y el tema claro u oscuro se elige con el botón de la barra superior. Los módulos, permisos y procedimientos no cambian.
 
-> **Cambios en la versión 1.8.4:** `Editar postulación` corrige también el año de egreso y la modalidad: al escribir el año, el sistema propone la modalidad que corresponde, sin cobrar el cambio (ver 16.11). La página del QR del carnet muestra la foto del estudiante y, al final, su aula con el turno (ver 18.3).
+> **Cambios en la versión 1.8.4:** `Editar postulación` corrige también el año de egreso y la modalidad: al escribir el año, el sistema propone la modalidad que corresponde, sin cobrar el cambio; si la nueva modalidad no ofrece la carrera actual en su sede, la nueva carrera tampoco se cobra (ver 16.11). La página del QR del carnet muestra la foto del estudiante y, al final, su aula con el turno (ver 18.3).
 
 > **Cambios en la versión 1.8.3:** el alumno `NO APTO` que ya pagó la primera cuota vuelve a tener carnet: en el detalle, en el menú de la fila, en la segunda hoja de la ficha, en `Carnets` y en el portal. Al leer su QR, la verificación dice `NO APTO · PAGO INCOMPLETO` y cuánto le falta pagar; cuando completa el pago, el mismo carnet sale `VÁLIDO`, sin reimprimirlo. El enlace del aula virtual sigue siendo solo para los `APTO`. Además, el carnet mide 18,62 × 6,2 cm (antes 19,7 × 5,45 cm), para que entre en la mica.
 
@@ -1174,7 +1174,7 @@ Sirve para cambios puntuales que pide el postulante después de inscribirse, por
 
 1. en el menú de la fila o en el detalle, seleccionar `Editar postulación`;
 2. si el año de egreso está mal, corregirlo en `Año de egreso`. El sistema propone la `Modalidad` que corresponde, como en el alta (ver 13.1): `ORDINARIO` para quien ya terminó la secundaria y `EXTRAORDINARIO O RESERVA` para quien aún está en el colegio. Si el caso lo amerita, se puede elegir otra modalidad habilitada en el proceso; la pantalla avisa `Modalidad elegida manualmente`. Un alumno de un convenio solo puede tener la modalidad de egresados. Corregir el año o la modalidad no se cobra;
-3. elegir la nueva sede, carrera o turno. Las carreras son las de la modalidad elegida: si la nueva modalidad no ofrece la carrera actual en la sede, hay que elegir otra (y ese cambio de carrera sí se cobra). Solo se ofrecen las carreras habilitadas en esa sede del proceso y los turnos donde la sede tiene aulas, cada uno con sus cupos libres (los turnos sin cupo no se pueden elegir). Un alumno de un convenio solo cambia de carrera o de turno dentro de su municipalidad, y una inscripción normal no puede pasar a una municipalidad con convenio;
+3. elegir la nueva sede, carrera o turno. Las carreras son las de la modalidad elegida: si la nueva modalidad no ofrece la carrera actual en la sede actual, hay que elegir otra, y ese cambio no se cobra porque lo impone la corrección (la pantalla avisa `El cambio de carrera es sin costo`). Si la nueva modalidad sí ofrece la carrera actual y se elige otra, es un cambio de carrera real y se cobra. Solo se ofrecen las carreras habilitadas en esa sede del proceso y los turnos donde la sede tiene aulas, cada uno con sus cupos libres (los turnos sin cupo no se pueden elegir). Un alumno de un convenio solo cambia de carrera o de turno dentro de su municipalidad, y una inscripción normal no puede pasar a una municipalidad con convenio;
 4. si cambia la carrera o el turno, elegir el pago de cada cambio en `Pago del cambio de carrera` y `Pago del cambio de turno`. La ayuda del campo muestra el monto de la regla y hasta cuándo se permite; solo se ofrecen los pagos libres del DNI del postulante que alcanzan el monto;
 5. seleccionar `Revisar y confirmar`;
 6. revisar el cambio (antes → después) y los pagos, escribir el `Motivo del cambio` (mínimo 10 caracteres) y seleccionar `Confirmar cambio`;
@@ -1187,7 +1187,8 @@ Sirve para cambios puntuales que pide el postulante después de inscribirse, por
 - si cambian la carrera y el turno a la vez, se necesitan dos pagos distintos;
 - el pago queda `REGISTRADO` en una obligación aparte (`CAMBIO DE CARRERA` o `CAMBIO DE TURNO`), visible en el bloque `Pago` del detalle, y no cambia el estado de la inscripción;
 - con una regla de S/ 0, el cambio se permite en sus fechas sin pago;
-- el cambio de solo la sede no se cobra, ni la corrección del año de egreso o de la modalidad.
+- el cambio de solo la sede no se cobra, ni la corrección del año de egreso o de la modalidad;
+- tampoco se cobra la nueva carrera cuando la nueva modalidad no ofrece la carrera actual en la sede actual: el historial lo registra como `Sin costo`.
 
 Si cambia el turno, se libera el aula y se asigna una con cupo del nuevo turno; si ninguna tiene cupo, no se guarda nada (tampoco se usa el pago). Si cambia la modalidad, los pagos registrados se mantienen. Cada cambio queda en el `Historial de cambios` del detalle, con la fecha, el usuario, el motivo y el pago usado. Las inscripciones anuladas no se pueden editar.
 

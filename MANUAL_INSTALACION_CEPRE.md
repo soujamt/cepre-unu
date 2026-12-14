@@ -782,7 +782,7 @@ En la 1.8.2, el alumno `NO APTO` no tenía carnet, así que quien pagaba solo la
 
 ### 6.16.18. Actualizar a la versión 1.8.4: año de egreso al editar y aula en el QR (diciembre 2026)
 
-La 1.8.4 permite corregir el año de egreso en `Editar postulación`: el sistema propone la modalidad que corresponde y la carrera pasa a ser la de esa modalidad, sin cobrar la corrección. Además, la página del QR del carnet muestra la foto del estudiante y, al final, su aula con el turno. No trae migraciones ni cambia los scripts de Windows.
+La 1.8.4 permite corregir el año de egreso en `Editar postulación`: el sistema propone la modalidad que corresponde y la carrera pasa a ser la de esa modalidad, sin cobrar la corrección (ni la nueva carrera, si la nueva modalidad no ofrecía la anterior en su sede). Además, la página del QR del carnet muestra la foto del estudiante y, al final, su aula con el turno. No trae migraciones ni cambia los scripts de Windows.
 
 1. Actualizar como en 6.16.14, pasos 1 a 4: `git stash`, `git pull origin main`, `git stash pop`, `actualizar-sistema.bat` e `iniciar-red-local.bat`. `actualizar-sistema.bat` debe decir que no hay migraciones pendientes (`Nothing to migrate`).
 2. El menú lateral debe decir `v1.8.4`.
