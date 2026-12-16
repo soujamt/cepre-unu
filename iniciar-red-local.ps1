@@ -6,7 +6,10 @@
     Prepara el proyecto y lo sirve en http://<IP>:<PUERTO> con "php artisan serve".
     Pasos que realiza:
       1. verifica que php y npm esten disponibles (Laravel Herd los instala);
-      2. verifica que la IP pertenezca a este equipo y avisa si es dinamica (DHCP);
+      2. toma la IP y el puerto del .env de este equipo (RED_LOCAL_IP y
+         RED_LOCAL_PUERTO); la primera vez los toma de APP_URL o los pregunta,
+         y los guarda en el .env para las siguientes veces;
+         verifica que la IP pertenezca a este equipo y avisa si es dinamica (DHCP);
       3. escribe APP_URL en el .env;
       4. compila los assets si faltan o estan desactualizados y elimina public/hot;
       5. crea el enlace public/storage si falta;
@@ -20,6 +23,11 @@
     Requisitos previos: haber ejecutado instalar-entorno.ps1 (o tener .env,
     vendor y la base de datos listos).
 
+    IP Y PUERTO DE CADA EQUIPO: se guardan en su .env, que git no modifica, asi
+    que cada equipo conserva los suyos al hacer "git pull" y no hay que editar
+    este script ni el .bat. Para cambiarlos, edite RED_LOCAL_IP y
+    RED_LOCAL_PUERTO en el .env o use los parametros -Ip y -Puerto (se guardan).
+
     IP ESTATICA: este script no cambia la configuracion de red. Para fijar la IP:
       Configuracion > Red e Internet > Ethernet (o Wi-Fi) > Asignacion de IP >
       Editar > Manual > IPv4: direccion, mascara, puerta de enlace y DNS.
@@ -32,29 +40,30 @@
     Es adecuado para pocos usuarios simultaneos (por ejemplo, 3 a 5 gestores).
 
 .PARAMETER Ip
-    IP estatica de este equipo en la red local, por ejemplo 192.168.1.50.
+    IP estatica de este equipo en la red local, por ejemplo 192.168.1.50. Si se
+    omite, se usa RED_LOCAL_IP del .env. Si se indica, se guarda en el .env.
 
 .PARAMETER Puerto
-    Puerto HTTP. Por defecto 8000.
+    Puerto HTTP. Si se omite, se usa RED_LOCAL_PUERTO del .env (8000 si no esta).
+    Si se indica, se guarda en el .env.
 
 .PARAMETER Compilar
     Reinstala las dependencias JS (npm ci) y fuerza "npm run build" aunque los
     assets ya existan. actualizar-sistema.ps1 ya lo hace al actualizar.
 
 .EXAMPLE
-    .\iniciar-red-local.ps1 -Ip 192.168.1.50
+    .\iniciar-red-local.ps1
 
 .EXAMPLE
-    .\iniciar-red-local.ps1 -Ip 192.168.1.50 -Puerto 8080 -Compilar
+    .\iniciar-red-local.ps1 -Ip 192.168.1.60 -Puerto 8080 -Compilar
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
     [ValidatePattern('^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$')]
-    [string] $Ip,
+    [string] $Ip = '',
 
     [ValidateRange(1, 65535)]
-    [int] $Puerto = 8000,
+    [int] $Puerto = 0,
 
     [switch] $Compilar
 )
@@ -92,6 +101,25 @@ function Set-ValorEnv {
     }
     # UTF-8 sin BOM: un BOM al inicio rompe la lectura del .env.
     [System.IO.File]::WriteAllLines($ruta, $lineas, (New-Object System.Text.UTF8Encoding $false))
+}
+
+function Get-ValorEnv {
+    param([string] $Clave)
+    $ruta = Join-Path $PSScriptRoot '.env'
+    foreach ($linea in [System.IO.File]::ReadAllLines($ruta)) {
+        if ($linea -match "^\s*$Clave\s*=(.*)$") {
+            return $Matches[1].Trim().Trim('"').Trim("'")
+        }
+    }
+    return ''
+}
+
+function Test-Ip {
+    param([string] $Valor)
+    if ($Valor -notmatch '^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$') {
+        return $false
+    }
+    return -not ($Valor.Split('.') | Where-Object { [int]$_ -gt 255 })
 }
 
 function Assert-NodeCompatible {
@@ -144,22 +172,63 @@ if ($LASTEXITCODE -ne 0) {
     throw 'Se requiere PHP 8.4 o superior. En Herd, elija PHP 8.4 y vuelva a abrir la consola.'
 }
 
-# 2. IP -----------------------------------------------------------------------
-Write-Paso "Verificando la IP $Ip"
+# 2. IP y puerto -------------------------------------------------------------
+# Se guardan en el .env de este equipo, que git no modifica. La primera vez se
+# toman de APP_URL (que este script escribia antes con la IP del .bat).
+Write-Paso 'Verificando la IP y el puerto de este equipo'
+$appUrl = Get-ValorEnv 'APP_URL'
+$ipDeAppUrl = ''
+$puertoDeAppUrl = ''
+if ($appUrl -match '^https?://([0-9.]+)(:(\d+))?') {
+    $ipDeAppUrl = $Matches[1]
+    $puertoDeAppUrl = $Matches[3]
+}
+# Se usan variables propias: $Ip y $Puerto validan cada valor que se les asigna.
+$ipEquipo = if ($Ip) { $Ip } else { Get-ValorEnv 'RED_LOCAL_IP' }
+if (-not $ipEquipo -and (Test-Ip $ipDeAppUrl) -and $ipDeAppUrl -ne '127.0.0.1') {
+    $ipEquipo = $ipDeAppUrl
+}
+$puertoEquipo = $Puerto
+if (-not $puertoEquipo) {
+    $valorPuerto = Get-ValorEnv 'RED_LOCAL_PUERTO'
+    if (-not $valorPuerto -and $ipDeAppUrl -eq $ipEquipo) {
+        $valorPuerto = $puertoDeAppUrl
+    }
+    $puertoEquipo = if ($valorPuerto -match '^\d+$' -and [int]$valorPuerto -ge 1 -and [int]$valorPuerto -le 65535) { [int]$valorPuerto } else { 8000 }
+}
+
+$ipsDelEquipo = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+    Where-Object { $_.IPAddress -ne '127.0.0.1' -and $_.IPAddress -notlike '169.254.*' } |
+    Select-Object -ExpandProperty IPAddress)
+if (-not $ipEquipo -or $ipsDelEquipo -notcontains $ipEquipo) {
+    if ($ipEquipo) {
+        Write-Warning "La IP $ipEquipo no esta asignada a este equipo (puede haber cambiado)."
+        Write-Warning 'Fije la IP del equipo (ver la ayuda: Get-Help .\iniciar-red-local.ps1 -Full).'
+    }
+    else {
+        Write-Host 'Todavia no se registro la IP de este equipo.'
+    }
+    Write-Host "IPs de este equipo: $($ipsDelEquipo -join ', ')"
+    $sugerida = if (Test-Ip $ipEquipo) { $ipEquipo } elseif ($ipsDelEquipo.Count -eq 1) { $ipsDelEquipo[0] } else { '' }
+    $pregunta = if ($sugerida) { "Escriba la IP a usar (Enter para $sugerida)" } else { 'Escriba la IP a usar' }
+    $respuesta = ([string](Read-Host $pregunta)).Trim()
+    if (-not $respuesta) {
+        $respuesta = $sugerida
+    }
+    if (-not (Test-Ip $respuesta)) {
+        throw "La IP '$respuesta' no es valida. Vuelva a ejecutar el script."
+    }
+    $ipEquipo = $respuesta
+}
+$Ip = $ipEquipo
+$Puerto = $puertoEquipo
+Set-ValorEnv -Clave 'RED_LOCAL_IP' -Valor $Ip
+Set-ValorEnv -Clave 'RED_LOCAL_PUERTO' -Valor $Puerto
+Write-Host "IP: $Ip  Puerto: $Puerto  (guardados en el .env de este equipo)"
+
 $direccion = Get-NetIPAddress -AddressFamily IPv4 -IPAddress $Ip -ErrorAction SilentlyContinue |
     Select-Object -First 1
-if (-not $direccion) {
-    $ipsActuales = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
-        Where-Object { $_.IPAddress -ne '127.0.0.1' } |
-        Select-Object -ExpandProperty IPAddress) -join ', '
-    Write-Warning "La IP $Ip no esta asignada a este equipo. IPs actuales: $ipsActuales"
-    Write-Warning 'Configure la IP estatica (ver la ayuda: Get-Help .\iniciar-red-local.ps1 -Full).'
-    $respuesta = Read-Host 'Desea continuar de todos modos? (s/N)'
-    if ($respuesta -notin 's', 'S') {
-        exit 1
-    }
-}
-else {
+if ($direccion) {
     if ($direccion.PrefixOrigin -eq 'Dhcp') {
         Write-Warning "La IP $Ip fue asignada por DHCP y podria cambiar. Se recomienda fijarla."
     }

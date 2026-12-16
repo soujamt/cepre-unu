@@ -490,19 +490,20 @@ También se debe verificar que la red esté marcada como **Privada** (`Configura
 
 ### 6.16.5. Paso 4: configurar e iniciar el sistema en la red local
 
-1. Abrir `iniciar-red-local.bat` con el Bloc de notas y ajustar:
+1. **La primera vez**, hacer clic derecho sobre `iniciar-red-local.bat` y elegir `Ejecutar como administrador`, para que se cree la regla del firewall. Las siguientes veces basta con doble clic. El archivo no se edita.
+2. La primera vez, el script muestra las IP del equipo y pregunta cuál usar (con `Enter` acepta la que propone). La guarda en el `.env` de este equipo junto con el puerto (8000 si no se indica otro):
 
-   ```bat
-   set IP=192.168.1.50
-   set PUERTO=8000
+   ```env
+   RED_LOCAL_IP=192.168.1.50
+   RED_LOCAL_PUERTO=8000
    ```
 
-2. Guardar el archivo.
-3. **La primera vez**, hacer clic derecho sobre `iniciar-red-local.bat` y elegir `Ejecutar como administrador`, para que se cree la regla del firewall. Las siguientes veces basta con doble clic.
+   Las siguientes veces usa esos valores sin preguntar. Como el `.env` no es parte del repositorio, cada equipo conserva su IP y su puerto, y `git pull` no los cambia.
+3. Para cambiarlos, editar esas dos líneas del `.env`, o ejecutar en una consola, dentro de la carpeta del proyecto, `iniciar-red-local.bat -Ip 192.168.1.60 -Puerto 8080` (los valores nuevos quedan guardados). Si la IP guardada ya no es del equipo (por ejemplo, porque el router le dio otra), el script lo avisa y pregunta cuál usar.
 
 El script:
 
-- verifica que la IP pertenezca al equipo y avisa si es asignada por DHCP o si la red es Pública;
+- toma la IP y el puerto del `.env`, verifica que la IP pertenezca al equipo y avisa si es asignada por DHCP o si la red es Pública;
 - escribe `APP_URL=http://IP:PUERTO` en el `.env` (necesario para que funcionen el QR del carnet y los enlaces de la ficha y el carnet del portal del postulante);
 - compila los assets si faltan o si algún archivo del frontend, de las rutas o de los controladores es más nuevo que la última compilación (por ejemplo, después de un `git pull`), y elimina `public/hot`;
 - regenera las cachés de Laravel;
@@ -540,7 +541,7 @@ Para actualizar **sin perder datos** no se usa `instalar-entorno`, que borra la 
 
 **Registrar las novedades de una versión (desarrollo).** Antes de subir una actualización a `main`, agregar sus cambios **al inicio** de `config/novedades.php`: número de versión, fecha, título y, por cada cambio, el módulo, la descripción, los pasos de uso, la ruta de la pantalla y el permiso que la abre. La primera versión de la lista es la versión que muestra el sistema. Cada cambio puede llevar además una `captura`: una imagen en `public/assets/novedades/<versión>/`, tomada con datos de prueba (nunca con datos reales de postulantes), y las marcas numeradas que señalan dónde se hace cada paso (`paso`, y la posición `x`, `y` en % de la imagen). La prueba `tests/Feature/Novedades/NovedadesTest.php` comprueba que cada ruta del archivo exista, que cada captura exista y que sus marcas apunten a pasos reales.
 
-Si `git pull` avisa de cambios locales en `iniciar-red-local.bat` (por la IP y el puerto), guardarlos con `git stash`, hacer `git pull origin main` y recuperarlos con `git stash pop`.
+Desde la versión 1.8.6, la IP y el puerto de cada equipo están en su `.env` (ver 6.16.5), así que no hace falta `git stash` antes de `git pull`. En las versiones anteriores estaban en `iniciar-red-local.bat`; para pasar a la 1.8.6 ver 6.16.20.
 
 ### 6.16.8. Limitaciones y problemas frecuentes
 
@@ -804,12 +805,23 @@ La 1.8.5 registra la ubicación (la cuenta recaudadora) en los pagos que llegan 
 5. La migración `agregar_numero_de_registro_drive_a_inscripciones` numera las inscripciones de cada proceso (1, 2, 3… por orden de registro, sin las anuladas). Ese N° registro Drive se ve en el detalle de la inscripción.
 6. La 1.8.5 también adapta la sincronización con el Drive a las carpetas del CEPRE (`PROCESOS/{proceso}/MATRÍCULA/…`), sube las fotos y agrega la vista previa (`php artisan cepre:sincronizar-drive --vista-previa`). Para activarla, seguir `CONFIGURACION_DRIVE_CEPRE.md` desde el paso 1: el script de Google es nuevo y `CARPETA_ID` debe ser la carpeta `PROCESOS`.
 
-### 6.16.20. Actualizar a la versión 1.8.6: corregir los datos personales y el DNI (diciembre 2026)
+### 6.16.20. Actualizar a la versión 1.8.6: corregir los datos personales y el DNI, e IP en el .env (diciembre 2026)
 
-La 1.8.6 permite corregir los datos personales de una inscripción registrada (nombres, DNI, nacimiento, contacto y perfil) con `Corregir datos` en su detalle; la corrección y su motivo quedan en el historial. Si se corrige el DNI, la foto pasa al documento nuevo y la sincronización mueve la fila del alumno en la hoja `DATA`, con su asistencia, y renombra su foto en el Drive. Además, en la hoja `PAGOS` del Drive, `N° REG.` pasa a ser el N° registro Drive del alumno (el `NRO_REG` de `DATA`) en vez del código de inscripción. No trae migraciones ni cambia los scripts de Windows, pero **sí cambia el script de Google** (`resources/drive/SincronizarCepre.gs`).
+La 1.8.6 permite corregir los datos personales de una inscripción registrada (nombres, DNI, nacimiento, contacto y perfil) con `Corregir datos` en su detalle; la corrección y su motivo quedan en el historial. Si se corrige el DNI, la foto pasa al documento nuevo y la sincronización mueve la fila del alumno en la hoja `DATA`, con su asistencia, y renombra su foto en el Drive. Además, en la hoja `PAGOS` del Drive, `N° REG.` pasa a ser el N° registro Drive del alumno (el `NRO_REG` de `DATA`) en vez del código de inscripción. No trae migraciones. Cambia `iniciar-red-local`, que ahora guarda la IP y el puerto en el `.env` de cada equipo (así `git pull` ya no necesita `git stash`), y **cambia el script de Google** (`resources/drive/SincronizarCepre.gs`).
 
-1. Actualizar como en 6.16.14, pasos 1 a 4: `git stash`, `git pull origin main`, `git stash pop`, `actualizar-sistema.bat` e `iniciar-red-local.bat`. `actualizar-sistema.bat` debe decir que no hay migraciones pendientes (`Nothing to migrate`).
-2. El menú lateral debe decir `v1.8.6`.
+1. Cerrar la ventana de `iniciar-red-local`. En una consola, dentro de la carpeta del proyecto, ejecutar `git status`: debe listar como modificados solo `iniciar-red-local.bat` o `iniciar-red-local.ps1` (la IP y el puerto que se escribieron en ellos). Si aparece otro archivo, no seguir y revisarlo primero. Luego, **esta vez sin `git stash`**:
+
+   ```powershell
+   git checkout -- iniciar-red-local.bat iniciar-red-local.ps1
+   git pull origin main
+   ```
+
+   `git checkout` descarta la IP y el puerto escritos en esos archivos: desde la 1.8.6 no se editan y la IP se guarda en el `.env` (ver 6.16.5). No se pierden: el script los toma del `APP_URL` del `.env`, donde los dejó la última vez que se inició.
+2. Hacer doble clic en `actualizar-sistema.bat`: debe decir que no hay migraciones pendientes (`Nothing to migrate`). Luego iniciar con `iniciar-red-local.bat` y revisar que la línea `IP: … Puerto: …` muestre la IP y el puerto de siempre; quedan guardados en el `.env` como `RED_LOCAL_IP` y `RED_LOCAL_PUERTO`. El menú lateral debe decir `v1.8.6`.
+
+   Si por costumbre se hizo `git stash` y `git stash pop` y aparece un conflicto en `iniciar-red-local`, resolverlo con `git checkout HEAD -- iniciar-red-local.bat iniciar-red-local.ps1` y luego `git stash drop`.
+
+   En las próximas actualizaciones basta con `git pull origin main`, sin `git stash`.
 3. Actualizar el script de Google como en `CONFIGURACION_DRIVE_CEPRE.md`, 8.2: pegar el código nuevo conservando `TOKEN` y `CARPETA_ID`, y publicarlo como **Nueva versión** en la implementación que ya existe, para que la URL no cambie. Hacerlo antes de corregir el DNI de algún alumno: con el script anterior, la fila del DNI corregido se quitaría y se crearía otra sin su asistencia.
 4. Ejecutar `php artisan cepre:sincronizar-drive --vista-previa`: debe terminar sin errores; si falla, revisar en el paso 3 que se conservaron `TOKEN` y `CARPETA_ID`.
 5. En `Inscripciones`, abrir el detalle de una inscripción: debe aparecer el botón `Corregir datos`. Al abrirlo se ven los datos del postulante; no hace falta guardar, seleccionar `Cancelar`.
