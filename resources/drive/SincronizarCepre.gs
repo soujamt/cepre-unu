@@ -26,6 +26,10 @@
  *   - URL_QR: el QR de ese enlace.
  * Las filas de alumnos que ya no están en el sistema (por ejemplo, anulados) se quitan.
  *
+ * Documento corregido: si en el sistema se corrige el DNI de un alumno, el sistema envía el
+ * anterior y el nuevo ("renombrar"). Su fila pasa al DNI nuevo con su asistencia (el final de
+ * URL_ASIST y de URL_QR también cambia) y su foto {DNI}.jpg se renombra.
+ *
  * Vista previa (php artisan cepre:sincronizar-drive --vista-previa): lee las hojas y la
  * carpeta de fotos sin crear ni escribir nada y devuelve qué cambiaría.
  *
@@ -79,8 +83,12 @@ function doPost(e) {
     const raiz = CARPETA_ID ? DriveApp.getFolderById(CARPETA_ID) : DriveApp.getRootFolder();
 
     switch (datos.accion || 'hojas') {
-      case 'fotos-faltantes':
-        return responder({ ok: true, faltan: fotosFaltantes(carpetaRuta(raiz, datos.ruta), datos.fotos || []) });
+      case 'fotos-faltantes': {
+        const carpeta = carpetaRuta(raiz, datos.ruta);
+        renombrarFotos(carpeta, datos.renombrar || []);
+
+        return responder({ ok: true, faltan: fotosFaltantes(carpeta, datos.fotos || []) });
+      }
       case 'fotos':
         return responder({ ok: true, subidas: subirFotos(carpetaRuta(raiz, datos.ruta), datos.fotos || []) });
       case 'vista-previa':
@@ -115,7 +123,8 @@ function escribirHoja(hoja, raiz) {
   const pestana = libro.getSheetByName(hoja.pestana) || libro.insertSheet(hoja.pestana);
   const filasHoja = pestana.getLastRow();
   const columnasHoja = pestana.getLastColumn();
-  const actual = filasHoja > 0 && columnasHoja > 0 ? pestana.getRange(1, 1, filasHoja, columnasHoja).getValues() : [];
+  const leido = filasHoja > 0 && columnasHoja > 0 ? pestana.getRange(1, 1, filasHoja, columnasHoja).getValues() : [];
+  const actual = renombrarFilas(leido, hoja).actual;
   const fotos = hoja.foto ? mapaDeFotos(carpetaRuta(raiz, hoja.foto.ruta)) : {};
   const resultado = combinarHoja(actual, hoja, fotos);
   const ancho = resultado.encabezados.length;
@@ -254,9 +263,10 @@ function combinarHoja(actual, hoja, fotos) {
  */
 function vistaPrevia(raiz, datos) {
   const fotos = datos.fotos || {};
+  const renombrar = fotos.renombrar || [];
   const carpetaFotos = buscarRuta(raiz, fotos.ruta);
   const faltan = carpetaFotos
-    ? fotosFaltantes(carpetaFotos, fotos.fotos || [])
+    ? fotosFaltantes(carpetaFotos, fotos.fotos || [], renombrar)
     : (fotos.fotos || []).map(function (foto) {
         return foto.nombre;
       });
@@ -267,26 +277,31 @@ function vistaPrevia(raiz, datos) {
       const carpeta = buscarRuta(raiz, hoja.ruta);
       const libro = carpeta ? buscarLibro(hoja.archivo, carpeta) : null;
       const pestana = libro ? libro.getSheetByName(hoja.pestana) : null;
-      let actual = [];
+      let leido = [];
       let mostrado = [];
 
       if (pestana && pestana.getLastRow() > 0 && pestana.getLastColumn() > 0) {
         const rango = pestana.getRange(1, 1, pestana.getLastRow(), pestana.getLastColumn());
-        actual = rango.getValues();
+        leido = rango.getValues();
         mostrado = rango.getDisplayValues();
       }
 
+      const renombre = renombrarFilas(leido, hoja);
+      const actual = renombre.actual;
       const mapa = {};
 
       if (hoja.foto) {
         const carpetaFotosHoja = buscarRuta(raiz, hoja.foto.ruta);
-        Object.assign(mapa, carpetaFotosHoja ? mapaDeFotos(carpetaFotosHoja) : {});
+        Object.assign(mapa, carpetaFotosHoja ? mapaDeFotos(carpetaFotosHoja, renombrar) : {});
         faltan.forEach(function (nombre) {
           mapa[nombre] = '(foto por subir)';
         });
       }
 
-      return Object.assign({ archivo: hoja.archivo, existe: !!pestana }, compararHoja(actual, mostrado, combinarHoja(actual, hoja, mapa), hoja));
+      return Object.assign(
+        { archivo: hoja.archivo, existe: !!pestana, renombradas: renombre.renombradas },
+        compararHoja(actual, mostrado, combinarHoja(actual, hoja, mapa), hoja),
+      );
     }),
   };
 }
@@ -444,9 +459,12 @@ function plantillaDeEnlaces(filas, columnaClave, columnaAsistencia, columnaQr) {
   return { asistencia: asistencia, qr: qr || ENLACE_QR };
 }
 
-/** Nombres de las fotos que hay que subir: las que faltan y las del sistema que cambiaron. */
-function fotosFaltantes(carpeta, fotos) {
-  const existentes = archivosPorNombre(carpeta);
+/**
+ * Nombres de las fotos que hay que subir: las que faltan y las del sistema que cambiaron.
+ * Con renombrar (vista previa) cuenta las fotos de los documentos corregidos como ya renombradas.
+ */
+function fotosFaltantes(carpeta, fotos, renombrar) {
+  const existentes = conRenombres(archivosPorNombre(carpeta), renombrar || []);
 
   return fotos
     .filter(function (foto) {
@@ -500,8 +518,8 @@ function subirFotos(carpeta, fotos) {
 }
 
 /** Nombre de cada foto de la carpeta => identificador, para la columna FOTO. */
-function mapaDeFotos(carpeta) {
-  const existentes = archivosPorNombre(carpeta);
+function mapaDeFotos(carpeta, renombrar) {
+  const existentes = conRenombres(archivosPorNombre(carpeta), renombrar || []);
   const mapa = {};
 
   Object.keys(existentes).forEach(function (nombre) {
@@ -509,6 +527,146 @@ function mapaDeFotos(carpeta) {
   });
 
   return mapa;
+}
+
+/**
+ * Renombra {DNI anterior}.jpg a {DNI nuevo}.jpg en las fotos de los alumnos con el documento
+ * corregido (también las que subió el CEPRE a mano). Si ya hay una foto con el DNI nuevo,
+ * no se toca nada.
+ */
+function renombrarFotos(carpeta, renombrar) {
+  if (renombrar.length === 0) {
+    return 0;
+  }
+
+  const existentes = archivosPorNombre(carpeta);
+  let renombradas = 0;
+
+  renombrar.forEach(function (cambio) {
+    const antes = texto(cambio.antes) + '.jpg';
+    const despues = texto(cambio.despues) + '.jpg';
+
+    if (antes === despues || !existentes[antes] || existentes[despues]) {
+      return;
+    }
+
+    existentes[antes].setName(despues);
+    existentes[despues] = existentes[antes];
+    delete existentes[antes];
+    renombradas++;
+  });
+
+  return renombradas;
+}
+
+/** Copia del mapa nombre => archivo como quedaría después de renombrarFotos. No usa servicios de Google. */
+function conRenombres(existentes, renombrar) {
+  const copia = Object.assign({}, existentes);
+
+  renombrar.forEach(function (cambio) {
+    const antes = texto(cambio.antes) + '.jpg';
+    const despues = texto(cambio.despues) + '.jpg';
+
+    if (antes !== despues && copia[antes] && !copia[despues]) {
+      copia[despues] = copia[antes];
+      delete copia[antes];
+    }
+  });
+
+  return copia;
+}
+
+/**
+ * Pasa la fila de cada alumno con el documento corregido al DNI nuevo, para que conserve su
+ * asistencia; el final de URL_ASIST (el DNI) y el de URL_QR (esa URL) también cambian. No se
+ * toca si el DNI anterior no está en la hoja o si el nuevo ya tiene fila. Devuelve una copia
+ * de la hoja (actual[0] son los encabezados) y las filas que cambiaron. No usa servicios de Google.
+ *
+ * @return {{actual: Array[], renombradas: {antes: string, despues: string, nombre: string}[]}}
+ */
+function renombrarFilas(actual, hoja) {
+  const renombrar = hoja.renombrar || [];
+
+  if (actual.length < 2 || renombrar.length === 0 || !hoja.clave) {
+    return { actual: actual, renombradas: [] };
+  }
+
+  const encabezados = actual[0].map(normalizar);
+  const columna = function (nombre) {
+    return nombre ? encabezados.indexOf(normalizar(nombre)) : -1;
+  };
+  const columnaClave = columna(hoja.clave);
+
+  if (columnaClave < 0) {
+    return { actual: actual, renombradas: [] };
+  }
+
+  const columnaAsistencia = hoja.enlaces ? columna(hoja.enlaces.asistencia) : -1;
+  const columnaQr = hoja.enlaces ? columna(hoja.enlaces.qr) : -1;
+  const columnasNombre = (hoja.nombre || []).map(columna);
+  const filas = actual.map(function (fila) {
+    return fila.slice();
+  });
+  const presentes = {};
+  const renombradas = [];
+
+  filas.slice(1).forEach(function (fila) {
+    presentes[llaveDe(fila[columnaClave])] = true;
+  });
+
+  renombrar.forEach(function (cambio) {
+    const antes = llaveDe(cambio.antes);
+    const despues = llaveDe(cambio.despues);
+
+    if (antes === '' || despues === '' || antes === despues || !presentes[antes] || presentes[despues]) {
+      return;
+    }
+
+    const fila = filas.slice(1).find(function (candidata) {
+      return llaveDe(candidata[columnaClave]) === antes;
+    });
+    const documento = texto(cambio.despues);
+    fila[columnaClave] = documento;
+
+    if (columnaAsistencia >= 0) {
+      const enlace = texto(fila[columnaAsistencia]);
+      // El enlace termina en el DNI como estaba en la hoja (con o sin ceros a la izquierda).
+      const anterior = [texto(cambio.antes), antes].find(function (dni) {
+        return enlace.length > dni.length && enlace.slice(-dni.length) === dni;
+      });
+
+      if (anterior) {
+        const nuevo = enlace.slice(0, -anterior.length) + documento;
+        fila[columnaAsistencia] = nuevo;
+
+        if (columnaQr >= 0) {
+          const qr = texto(fila[columnaQr]);
+          const codificado = encodeURIComponent(enlace);
+
+          if (qr.length > codificado.length && qr.slice(-codificado.length) === codificado) {
+            fila[columnaQr] = qr.slice(0, -codificado.length) + encodeURIComponent(nuevo);
+          }
+        }
+      }
+    }
+
+    presentes[antes] = false;
+    presentes[despues] = true;
+    renombradas.push({
+      antes: texto(cambio.antes),
+      despues: documento,
+      nombre: columnasNombre
+        .map(function (posicion) {
+          return posicion >= 0 ? texto(fila[posicion]) : '';
+        })
+        .filter(function (parte) {
+          return parte !== '';
+        })
+        .join(' '),
+    });
+  });
+
+  return { actual: filas, renombradas: renombradas };
 }
 
 function archivosPorNombre(carpeta) {

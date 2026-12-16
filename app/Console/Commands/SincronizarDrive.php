@@ -89,6 +89,11 @@ class SincronizarDrive extends Command
             }
 
             $this->line("  Filas: {$hoja['filasAntes']} ahora, {$hoja['filasDespues']} después.");
+            $this->listarPersonas(
+                array_map(fn (array $fila): array => ['clave' => "{$fila['antes']} → {$fila['despues']}", 'nombre' => $fila['nombre']], $hoja['renombradas']),
+                'Pasarían al documento corregido %d filas (conservan su asistencia):',
+                false,
+            );
             $this->listarPersonas($hoja['nuevas'], 'Se agregarían %d alumnos que no están en la hoja:', false);
             $this->listarPersonas($hoja['quitadas'], 'Se quitarían %d filas (DNI que no está en el sistema, anulado, repetido o vacío):', true);
 

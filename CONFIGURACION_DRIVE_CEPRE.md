@@ -56,7 +56,7 @@ El sistema escribe sus columnas **buscándolas por el nombre del encabezado**, e
 
 | Columnas | Contenido |
 |---|---|
-| `NRO_REG` | El **N° registro Drive** de la inscripción: el correlativo 1, 2, 3… del proceso, que el sistema asigna al registrarla y se ve en el detalle de la inscripción. No cambia: si se anula una inscripción, los demás conservan su número y en la hoja queda un salto. El código de inscripción del sistema está en la columna `N° REG.` de la hoja PAGOS |
+| `NRO_REG` | El **N° registro Drive** de la inscripción: el correlativo 1, 2, 3… del proceso, que el sistema asigna al registrarla y se ve en el detalle de la inscripción. No cambia: si se anula una inscripción, los demás conservan su número y en la hoja queda un salto. Es el mismo número de la columna `N° REG.` de la hoja PAGOS |
 | `FECHA_Y_HORA` … `DIRECCION` | Datos del postulante con los códigos del formato CEPRE |
 | `CONTACTO_EMERGENCIA`, `CELULAR_EMERGENCIA` | El apoderado o contacto de emergencia |
 | `GRADUACION` … `LENGUA_EXTRANJERA` | Colegio, postulaciones anteriores y lenguas |
@@ -82,7 +82,7 @@ Además:
 | `NRO.`, `FECHA`, `DNI`, `REFERENCIA`, `IMPORTE`, `N° OPERACIÓN` | Datos del pago |
 | `UBICACIÓN` | Dónde se pagó: `RECAUDACIÓN BBVA N° 13248` para el TXT, o la que se eligió en el pago manual |
 | `ESTADO` | `0` libre, `1` registrado en una inscripción |
-| `N° REG.`, `SEDE` | Inscripción y sede donde se usó el pago; `-` si está libre |
+| `N° REG.`, `SEDE` | N° registro Drive de la inscripción donde se usó el pago (el mismo `NRO_REG` de la hoja DATA) y su sede; `-` si está libre |
 | `OBSERVACIÓN` | Observación del pago |
 
 Incluye los pagos usados en inscripciones del proceso y los pagos libres hechos después de que terminó el proceso anterior. La pestaña se reescribe completa.
@@ -106,6 +106,7 @@ La sincronización no borra la hoja ni empieza de cero: actualiza la fila de cad
 - **En las columnas del sistema manda el sistema.** Cada sincronización las reescribe con lo que tiene el sistema, aunque en el Drive digan otra cosa. Si un dato se escribió solo en el Drive (por ejemplo, un celular que no está en el sistema), esa celda queda vacía.
 - **Las demás columnas se conservan** en la fila de cada alumno: `EST_ASIST`, `URL_ASIST`, `URL_QR` y las que agregue el CEPRE. `FOTO` solo cambia si la foto `{DNI}.jpg` está en `FOTOS_{proceso}`.
 - **Se quitan las filas** cuyo DNI no está en el sistema o está anulado, las que repiten un DNI y las que no tienen DNI.
+- **DNI corregido en el sistema** (con `Corregir datos` en el detalle de la inscripción): la fila del alumno no se quita, sino que pasa al DNI nuevo con todas sus columnas, incluida la asistencia; el final de `URL_ASIST` y de `URL_QR` cambia al DNI nuevo, y su foto `{DNI}.jpg` de `FOTOS_{proceso}` se renombra. Si el DNI nuevo ya tenía otra fila en la hoja, no se mueve nada.
 - **Las filas quedan en el orden de inscripción del sistema**, y `NRO_REG` pasa a ser el N° registro Drive de cada alumno.
 - **La hoja PAGOS se reescribe completa.**
 
@@ -117,6 +118,7 @@ php artisan cepre:sincronizar-drive --vista-previa
 
 Muestra, para cada hoja:
 - cuántas filas tiene ahora y cuántas tendría;
+- las filas que pasarían a un DNI corregido en el sistema, con el DNI anterior, el nuevo y el nombre;
 - los alumnos que se agregarían y las filas que se quitarían, con su DNI y su nombre;
 - si cambiaría el orden de las filas y qué columnas se agregarían al final;
 - una tabla con las celdas que cambiarían en cada columna y cuántas **quedarían vacías**;
@@ -278,7 +280,7 @@ En cada **proceso nuevo** se crea una hoja nueva (`DATA CEPRE-UNU 2028-I`). Hay 
 
 ### 8.2. Actualizar el código del script
 
-Si llega una versión nueva de `resources/drive/SincronizarCepre.gs`:
+Si llega una versión nueva de `resources/drive/SincronizarCepre.gs` (por ejemplo, la de la versión 1.8.6, que mueve la fila y la foto de un alumno con el DNI corregido):
 
 1. pegar el código nuevo en el editor del script, conservando los valores de `TOKEN` y `CARPETA_ID`;
 2. **Implementar** → **Gestionar implementaciones** → lápiz (editar) → *Versión*: **Nueva versión** → **Implementar**.
