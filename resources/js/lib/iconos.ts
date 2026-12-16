@@ -25,6 +25,7 @@ import {
     School,
     ShieldKey,
     ShieldUser,
+    UserPen,
     UserPlus,
     Users,
     Wallet,
@@ -64,6 +65,7 @@ export const iconos = {
     reportes: ChartBar,
     detalle: FileText,
     editarInscripcion: Repeat,
+    datosPersonales: UserPen,
     novedades: Megaphone,
     componentes: LayoutDashboard,
 } satisfies Record<string, Icono>;

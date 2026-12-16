@@ -1255,7 +1255,7 @@ test('changing school type clears selected school in general information form', 
         ->assertDispatched('ui-select-search-filled', name: 'generalForm.id_colegio', value: '', label: '');
 });
 
-test('users can continue an existing inscripcion with the wizard preloaded', function () {
+test('users can continue an existing inscripcion with the wizard preloaded, but not change its document', function () {
     $usuario = Usuario::factory()->create();
     otorgarPermisosInscripcionCrear($usuario, ['inscripcion_crear']);
 
@@ -1357,7 +1357,13 @@ test('users can continue an existing inscripcion with the wizard preloaded', fun
         ->assertSet('postulacionForm.id_carrera', (string) $procesoOferta->id_carrera)
         ->assertSet('postulacionForm.id_turno', (string) $procesoOferta->id_turno)
         ->assertSet('pagoForm.numero_documento', '46027897')
-        ->assertSet('colegioLabel', $colegioLabel);
+        ->assertSet('colegioLabel', $colegioLabel)
+        ->set('personaForm.numero_documento', '46027898')
+        ->call('guardarPasoPersonal')
+        ->assertHasErrors(['personaForm.numero_documento']);
+
+    expect($inscripcion->fresh()->id_persona)->toBe($persona->id_per)
+        ->and(Persona::query()->where('numero_documento_per', '46027898')->exists())->toBeFalse();
 });
 
 test('new inscripcion page shows blocked state when there is no active process', function () {

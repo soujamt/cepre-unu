@@ -17,6 +17,7 @@ import {
     Plus,
     Repeat,
     ShieldCheck,
+    UserPen,
     Users,
 } from '@keyline-icons/react/fill';
 import { useCallback, useEffect, useState } from 'react';
@@ -41,7 +42,7 @@ import { usePermiso } from '@/hooks/use-permiso';
 import { etiquetasFiltroInscripcion, nombreEstadoInscripcion } from '@/lib/estado-inscripcion';
 import { cn } from '@/lib/utils';
 import { inicio } from '@/routes';
-import { anular, aprobar, aula, aulas as aulasDisponibles, carnet, carnets, crear, continuar, detalle, drive as sincronizarDrive, editar, exportar, ficha, index } from '@/routes/inscripciones';
+import { anular, aprobar, aula, aulas as aulasDisponibles, carnet, carnets, crear, continuar, datosPersonales, detalle, drive as sincronizarDrive, editar, exportar, ficha, index } from '@/routes/inscripciones';
 import { validar } from '@/routes/pagos';
 import type { Opcion, Paginado } from '@/types';
 
@@ -505,6 +506,12 @@ export default function Inscripciones({ inscripciones, filtros, resumen, totalEn
                                             icono: BadgeCheck,
                                             alSeleccionar: () => router.visit(validar.url({ query: { buscar: inscripcion.codigo } })),
                                             visible: conSaldo && vigente && puede('pago_crear'),
+                                        },
+                                        {
+                                            etiqueta: 'Corregir datos personales',
+                                            icono: UserPen,
+                                            alSeleccionar: () => router.visit(datosPersonales.url(inscripcion.id)),
+                                            visible: vigente && puede('inscripcion_editar'),
                                         },
                                         {
                                             etiqueta: 'Editar postulación',

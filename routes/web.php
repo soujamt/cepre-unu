@@ -17,6 +17,7 @@ use App\Http\Controllers\Inscripciones\AsistenteInscripcionController;
 use App\Http\Controllers\Inscripciones\DocumentoBeneficioController;
 use App\Http\Controllers\Inscripciones\FotoController;
 use App\Http\Controllers\Inscripciones\InscripcionController;
+use App\Http\Controllers\Inscripciones\InscripcionDatosPersonalesController;
 use App\Http\Controllers\Inscripciones\InscripcionDetalleController;
 use App\Http\Controllers\Inscripciones\InscripcionEdicionController;
 use App\Http\Controllers\Inscripciones\SincronizarDriveController;
@@ -246,6 +247,18 @@ Route::middleware('auth')->group(function (): void {
     Route::put('/inscripciones/{inscripcion}/postulacion', [InscripcionEdicionController::class, 'update'])
         ->middleware('permiso:inscripcion_editar')
         ->name('inscripciones.postulacion');
+
+    Route::get('/inscripciones/{inscripcion}/datos-personales', [InscripcionDatosPersonalesController::class, 'edit'])
+        ->middleware('permiso:inscripcion_editar')
+        ->name('inscripciones.datos-personales');
+
+    Route::put('/inscripciones/{inscripcion}/datos-personales', [InscripcionDatosPersonalesController::class, 'update'])
+        ->middleware('permiso:inscripcion_editar')
+        ->name('inscripciones.datos-personales.guardar');
+
+    Route::get('/inscripciones/{inscripcion}/datos-personales/documento', [InscripcionDatosPersonalesController::class, 'documento'])
+        ->middleware('permiso:inscripcion_editar')
+        ->name('inscripciones.datos-personales.documento');
 
     Route::get('/mantenedores/turnos/{turno}/estudiantes', [ListaAulaController::class, 'turno'])
         ->middleware('permiso:inscripcion_indice')

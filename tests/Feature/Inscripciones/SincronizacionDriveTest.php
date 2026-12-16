@@ -200,8 +200,9 @@ test('the sync sends the DATA and PAGOS sheets of the proceso with the drive str
         ->and($pagos['encabezados'])->toBe(['NRO.', 'FECHA', 'DNI', 'REFERENCIA', 'IMPORTE', 'N° OPERACIÓN', 'UBICACIÓN', 'ESTADO', 'N° REG.', 'SEDE', 'OBSERVACIÓN'])
         ->and($pagos['formatos'][0])->toBe('0')
         ->and($pagos['formatos'][4])->toBe('')
+        ->and($pagos['formatos'][8])->toBe('0')
         ->and(array_column($pagos['filas'], 5))->toBe(['40001', '40002'])
-        ->and($filaPago(0))->toMatchArray(['ESTADO' => 1, 'N° REG.' => '2720001', 'SEDE' => 'CENTRAL'])
+        ->and($filaPago(0))->toMatchArray(['ESTADO' => 1, 'N° REG.' => 1, 'SEDE' => 'CENTRAL'])
         ->and($filaPago(1))->toMatchArray(['ESTADO' => 0, 'N° REG.' => '-', 'SEDE' => '-'])
         ->and(Parametro::valor(SincronizadorDrive::PARAMETRO_ULTIMA))->not->toBeNull();
 });
@@ -358,6 +359,7 @@ test('the preview shows what the sync would change without writing on the drive'
         'hojas' => [
             [
                 'archivo' => 'DATA CEPRE-UNU 2027-II', 'existe' => true, 'filasAntes' => 2, 'filasDespues' => 1, 'comparaFilas' => true, 'ordenCambia' => false,
+                'renombradas' => [['antes' => '04500009', 'despues' => '04500001', 'nombre' => 'RIOS VELA ANA']],
                 'nuevas' => [], 'quitadas' => [['clave' => '09999999', 'nombre' => 'FILA DE PRUEBA']],
                 'columnas' => [['columna' => 'NRO_REG', 'cambian' => 1, 'seVacian' => 0], ['columna' => 'CELULAR', 'cambian' => 1, 'seVacian' => 1]],
                 'columnasNuevas' => ['FOTO'],
@@ -369,6 +371,8 @@ test('the preview shows what the sync would change without writing on the drive'
     $this->artisan('cepre:sincronizar-drive', ['--proceso' => $contexto['proceso']->id_pro, '--vista-previa' => true])
         ->expectsOutput('Vista previa del proceso 2027-II: no se escribió nada en el Drive.')
         ->expectsOutput('  Filas: 2 ahora, 1 después.')
+        ->expectsOutput('  Pasarían al documento corregido 1 filas (conservan su asistencia):')
+        ->expectsOutput('    04500009 → 04500001  RIOS VELA ANA')
         ->expectsOutput('  Se quitarían 1 filas (DNI que no está en el sistema, anulado, repetido o vacío):')
         ->expectsOutput('    09999999  FILA DE PRUEBA')
         ->expectsOutput('  Columnas que se agregarían al final: FOTO.')
@@ -383,9 +387,36 @@ test('the preview shows what the sync would change without writing on the drive'
         ->and($pedido['fotos'])->toBe([
             'ruta' => ['2027-II', 'MATRÍCULA', 'FOTOS_2027-II'],
             'fotos' => [['nombre' => '04500001.jpg', 'huella' => md5('contenido-de-la-foto')]],
+            'renombrar' => [],
         ])
         ->and(array_column($pedido['hojas'], 'archivo'))->toBe(['DATA CEPRE-UNU 2027-II', 'PAGOS 2027-II'])
         ->and($pedido['hojas'][0]['nombre'])->toBe(['PRIMER_APELLIDO', 'SEGUNDO_APELLIDO', 'NOMBRES'])
         ->and($pedido['hojas'][0]['filas'])->toHaveCount(1)
         ->and(Parametro::valor(SincronizadorDrive::PARAMETRO_ULTIMA))->toBeNull();
+});
+
+test('the sync tells the drive which documents were corrected, so the row and photo keep their attendance', function () {
+    $contexto = contextoDrive();
+    $otra = Inscripcion::query()->create([...$contexto['inscripcion']->only(['id_proceso', 'id_sede', 'id_modalidad_admision', 'id_carrera', 'id_turno']),
+        'id_persona' => Persona::query()->create([...$contexto['inscripcion']->persona->only(['id_tipo_documento', 'id_estado_civil', 'id_pais_nacimiento', 'id_nacionalidad', 'id_ubigeo_nacimiento', 'id_ubigeo_domicilio']),
+            'numero_documento_per' => '04500002', 'solo_un_apellido_per' => true, 'apellido_paterno_per' => 'SOL', 'nombres_per' => 'LIA', 'estado_per' => 'HABILITADO'])->id_per,
+        'codigo_ins' => '2720003', 'numero_registro_drive_ins' => 3, 'fecha_inscripcion_ins' => '2026-10-07 10:00:00', 'estado_ins' => 'ACTIVO',
+    ]);
+    $documento = fn (string $antes, string $despues): array => ['campo' => 'Número de documento', 'antes' => $antes, 'despues' => $despues];
+    $contexto['inscripcion']->cambios()->create(['cambios_ica' => [$documento('04500007', '04500008'), ['campo' => 'Nombres', 'antes' => 'ANNA', 'despues' => 'ANA']], 'motivo_ica' => 'Error al registrar el DNI.']);
+    $contexto['inscripcion']->cambios()->create(['cambios_ica' => [$documento('04500008', '04500001')], 'motivo_ica' => 'Otra vez mal registrado.']);
+    $otra->cambios()->create(['cambios_ica' => [$documento('04500001', '04500002')], 'motivo_ica' => 'El DNI era de su hermana.']);
+    Http::fake([URL_DRIVE => fn (Request $request) => Http::response(
+        $request['accion'] === 'fotos-faltantes' ? ['ok' => true, 'faltan' => []] : ['ok' => true, 'hojas' => []],
+    )]);
+
+    $this->artisan('cepre:sincronizar-drive', ['--proceso' => $contexto['proceso']->id_pro])->assertSuccessful();
+
+    $pedidos = collect(Http::recorded())->map(fn (array $par): array => $par[0]->data());
+    $esperado = [['antes' => '04500007', 'despues' => '04500001'], ['antes' => '04500008', 'despues' => '04500001']];
+
+    expect($pedidos->pluck('accion')->all())->toBe(['fotos-faltantes', 'hojas'])
+        ->and($pedidos[0]['fotos'])->toBe([])
+        ->and($pedidos[0]['renombrar'])->toBe($esperado)
+        ->and($pedidos[1]['hojas'][0]['renombrar'])->toBe($esperado);
 });

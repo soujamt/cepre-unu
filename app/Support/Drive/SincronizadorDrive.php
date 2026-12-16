@@ -9,9 +9,11 @@ use App\Exports\PagosExport;
 use App\Models\FotoPostulante;
 use App\Models\ImportacionBancoDetalle;
 use App\Models\Inscripcion;
+use App\Models\InscripcionCambio;
 use App\Models\Parametro;
 use App\Models\Proceso;
 use App\Models\ProcesoConvenio;
+use App\Support\Inscripcion\CorreccionDatosPersonales;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
@@ -112,7 +114,7 @@ class SincronizadorDrive
      * y, por hoja, las filas nuevas, las que se quitarían, las celdas que cambiarían en cada
      * columna (y cuántas quedarían vacías) y las columnas que se agregarían.
      *
-     * @return array{proceso: string, fotos: list<string>, hojas: list<array{archivo: string, existe: bool, filasAntes: int, filasDespues: int, nuevas: list<array{clave: string, nombre: string}>, quitadas: list<array{clave: string, nombre: string}>, columnas: list<array{columna: string, cambian: int, seVacian: int}>, columnasNuevas: list<string>, ordenCambia: bool, comparaFilas: bool}>}
+     * @return array{proceso: string, fotos: list<string>, hojas: list<array{archivo: string, existe: bool, filasAntes: int, filasDespues: int, renombradas: list<array{antes: string, despues: string, nombre: string}>, nuevas: list<array{clave: string, nombre: string}>, quitadas: list<array{clave: string, nombre: string}>, columnas: list<array{columna: string, cambian: int, seVacian: int}>, columnasNuevas: list<string>, ordenCambia: bool, comparaFilas: bool}>}
      *
      * @throws RuntimeException si falta configurar, no hay conexión o el Drive rechaza el pedido
      */
@@ -130,6 +132,7 @@ class SincronizadorDrive
                     ->map(fn (array $foto, string $nombre): array => ['nombre' => $nombre, 'huella' => $foto['huella']])
                     ->values()
                     ->all(),
+                'renombrar' => $this->documentosCorregidos($inscripciones),
             ],
             'hojas' => [$this->hojaInscritos($proceso, $inscripciones), $this->hojaPagos($proceso)],
         ]);
@@ -148,6 +151,14 @@ class SincronizadorDrive
                     'existe' => (bool) data_get($hoja, 'existe', false),
                     'filasAntes' => (int) data_get($hoja, 'filasAntes', 0),
                     'filasDespues' => (int) data_get($hoja, 'filasDespues', 0),
+                    'renombradas' => collect(data_get($hoja, 'renombradas', []))
+                        ->map(fn (mixed $fila): array => [
+                            'antes' => (string) data_get($fila, 'antes', ''),
+                            'despues' => (string) data_get($fila, 'despues', ''),
+                            'nombre' => (string) data_get($fila, 'nombre', ''),
+                        ])
+                        ->values()
+                        ->all(),
                     'nuevas' => $personas(data_get($hoja, 'nuevas')),
                     'quitadas' => $personas(data_get($hoja, 'quitadas')),
                     'columnas' => collect(data_get($hoja, 'columnas', []))
@@ -260,6 +271,7 @@ class SincronizadorDrive
     /**
      * Sube a FOTOS_{proceso} las fotos que el Drive no tiene o que cambiaron (se comparan
      * por su huella). Sube como máximo $maximo; las demás quedan para la siguiente vez.
+     * Antes, el script renombra las fotos de los alumnos con el documento corregido.
      *
      * @param  Collection<int, Inscripcion>  $inscripciones
      * @return array{subidas: int, pendientes: int}
@@ -268,8 +280,9 @@ class SincronizadorDrive
     {
         $disco = Storage::disk(FotoPostulante::DISCO);
         $fotos = $this->fotosDelProceso($inscripciones);
+        $renombrar = $this->documentosCorregidos($inscripciones);
 
-        if ($fotos->isEmpty()) {
+        if ($fotos->isEmpty() && $renombrar === []) {
             return ['subidas' => 0, 'pendientes' => 0];
         }
 
@@ -278,6 +291,7 @@ class SincronizadorDrive
             'accion' => 'fotos-faltantes',
             'ruta' => $ruta,
             'fotos' => $fotos->map(fn (array $foto, string $nombre): array => ['nombre' => $nombre, 'huella' => $foto['huella']])->values()->all(),
+            'renombrar' => $renombrar,
         ])['faltan'] ?? [])->filter(fn (mixed $nombre): bool => is_string($nombre) && $fotos->has($nombre))->values();
 
         $porSubir = $faltan->take(max(0, $maximo));
@@ -323,6 +337,7 @@ class SincronizadorDrive
      * Hoja DATA con las columnas del Drive. La fila de cada alumno se reconoce por su DNI:
      * así el script le conserva la asistencia y le pone el enlace de su foto. NRO_REG es su
      * N° de registro del Drive (1, 2, 3... en el proceso), que no cambia si se anulan otras.
+     * Con "renombrar", el script pasa la fila de un DNI corregido al documento nuevo.
      *
      * @param  Collection<int, Inscripcion>  $inscripciones
      * @return array<string, mixed>
@@ -348,6 +363,7 @@ class SincronizadorDrive
             'conservar' => [self::COLUMNA_FOTO, ...self::COLUMNAS_ASISTENCIA],
             'foto' => ['columna' => self::COLUMNA_FOTO, 'ruta' => $this->ruta($proceso, 'FOTOS')],
             'enlaces' => ['asistencia' => 'URL_ASIST', 'qr' => 'URL_QR'],
+            'renombrar' => $this->documentosCorregidos($inscripciones),
             'filas' => $exportacion->collection()
                 ->map(function (array $fila, int $indice) use ($inscripciones, $encabezadosExportacion, $convenios): array {
                     $inscripcion = $inscripciones[$indice];
@@ -395,7 +411,8 @@ class SincronizadorDrive
     /**
      * Pagos del periodo: los usados en inscripciones del proceso y los libres pagados
      * después de que terminó el proceso anterior. ESTADO va como en el Drive: 0 libre y
-     * 1 registrado; N° REG. y SEDE van con "-" cuando el pago está libre.
+     * 1 registrado. N° REG. es el N° registro Drive de la inscripción (el NRO_REG de la
+     * hoja DATA), no su código; N° REG. y SEDE van con "-" cuando el pago está libre.
      *
      * @return array<string, mixed>
      */
@@ -430,20 +447,70 @@ class SincronizadorDrive
             'clave' => null,
             'encabezados' => $encabezados,
             'formatos' => array_map(fn (string $encabezado): string => match ($encabezado) {
-                'NRO.', 'ESTADO' => '0',
+                'NRO.', 'ESTADO', 'N° REG.' => '0',
                 'IMPORTE' => '',
                 default => self::TEXTO,
             }, $encabezados),
             'filas' => $exportacion->collection()
                 ->map(function (array $fila, int $indice) use ($pagos, $estado, $registro, $sede): array {
                     $fila[$estado] = $pagos[$indice]->estaLibre() ? 0 : 1;
-                    $fila[$registro] = blank($fila[$registro]) ? '-' : $fila[$registro];
+                    $fila[$registro] = $pagos[$indice]->inscripcionPago?->obligacionPago?->inscripcion?->numero_registro_drive_ins ?? '-';
                     $fila[$sede] = blank($fila[$sede]) ? '-' : $fila[$sede];
 
                     return $this->limpiar($fila);
                 })
                 ->all(),
         ];
+    }
+
+    /**
+     * Documentos corregidos de los alumnos del proceso (historial de la corrección de datos
+     * personales), del anterior al actual: con ellos el script mueve la fila y la foto del
+     * alumno al documento nuevo. Las correcciones seguidas de una inscripción (A por B y luego
+     * B por C) quedan como A por C y B por C, y no se envía un documento anterior que hoy tenga
+     * otro alumno.
+     *
+     * @param  Collection<int, Inscripcion>  $inscripciones
+     * @return list<array{antes: string, despues: string}>
+     */
+    private function documentosCorregidos(Collection $inscripciones): array
+    {
+        $actuales = $inscripciones
+            ->map(fn (Inscripcion $inscripcion): string => (string) $inscripcion->persona?->numero_documento_per)
+            ->filter()
+            ->flip();
+        $finales = InscripcionCambio::query()
+            ->whereIn('id_inscripcion', $inscripciones->pluck('id_ins'))
+            ->orderBy('id_ica')
+            ->get()
+            ->groupBy('id_inscripcion')
+            ->flatMap(function (Collection $historial): array {
+                $cadena = [];
+
+                $historial
+                    ->flatMap(fn (InscripcionCambio $cambio): array => $cambio->cambios_ica ?? [])
+                    ->filter(fn (mixed $linea): bool => data_get($linea, 'campo') === CorreccionDatosPersonales::CAMPO_DOCUMENTO
+                        && filled(data_get($linea, 'antes')) && filled(data_get($linea, 'despues')))
+                    ->each(function (array $linea) use (&$cadena): void {
+                        $despues = (string) $linea['despues'];
+
+                        foreach ($cadena as $indice => $correccion) {
+                            $cadena[$indice]['despues'] = $despues;
+                        }
+
+                        $cadena[] = ['antes' => (string) $linea['antes'], 'despues' => $despues];
+                    });
+
+                return $cadena;
+            });
+
+        return $finales
+            ->filter(fn (array $correccion): bool => $correccion['antes'] !== $correccion['despues']
+                && $actuales->has($correccion['despues'])
+                && ! $actuales->has($correccion['antes']))
+            ->unique('antes')
+            ->values()
+            ->all();
     }
 
     /**

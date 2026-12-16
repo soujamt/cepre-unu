@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { ArrowLeft, ArrowRight, BadgeCheck, Eye, FileArrowUp, FileText, IdCard, Repeat, ShieldCheck } from '@keyline-icons/react/fill';
+import { ArrowLeft, ArrowRight, BadgeCheck, Eye, FileArrowUp, FileText, IdCard, Repeat, ShieldCheck, UserPen } from '@keyline-icons/react/fill';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Aviso } from '@/components/aviso';
@@ -14,7 +14,7 @@ import { usePermiso } from '@/hooks/use-permiso';
 import { etiquetaEscaneado, PESO_MAXIMO_DOCUMENTO_MB, TIPOS_DOCUMENTO_BENEFICIO } from '@/lib/documento-beneficio';
 import { nombreEstadoInscripcion } from '@/lib/estado-inscripcion';
 import { inicio } from '@/routes';
-import { aprobar, carnet, editar, ficha, index } from '@/routes/inscripciones';
+import { aprobar, carnet, datosPersonales, editar, ficha, index } from '@/routes/inscripciones';
 import { guardar as guardarDocumento } from '@/routes/inscripciones/beneficio';
 import { validar } from '@/routes/pagos';
 
@@ -184,12 +184,20 @@ export default function Detalle({ inscripcion, persona, postulacion, obligacione
                         </Button>
                     )}
                     {inscripcion.estado !== 'ANULADO' && puede('inscripcion_editar') && (
-                        <Button variant="outline" asChild>
-                            <Enlace href={editar.url(inscripcion.id)}>
-                                <Repeat className="size-4.5" />
-                                Editar postulación
-                            </Enlace>
-                        </Button>
+                        <>
+                            <Button variant="outline" asChild>
+                                <Enlace href={datosPersonales.url(inscripcion.id)}>
+                                    <UserPen className="size-4.5" />
+                                    Corregir datos
+                                </Enlace>
+                            </Button>
+                            <Button variant="outline" asChild>
+                                <Enlace href={editar.url(inscripcion.id)}>
+                                    <Repeat className="size-4.5" />
+                                    Editar postulación
+                                </Enlace>
+                            </Button>
+                        </>
                     )}
                     {inscripcion.enRevision && puede('inscripcion_estado') && (
                         <Button onClick={() => router.post(aprobar.url(inscripcion.id), {}, { preserveScroll: true })}>
@@ -266,7 +274,7 @@ export default function Detalle({ inscripcion, persona, postulacion, obligacione
                     </Panel>
 
                     {cambios.length > 0 && (
-                        <Panel titulo="Historial de cambios" descripcion="Cambios de sede, carrera o turno hechos después de registrar la inscripción.">
+                        <Panel titulo="Historial de cambios" descripcion="Correcciones de datos personales y cambios de la postulación hechos después de registrar la inscripción.">
                             <ol className="space-y-4">
                                 {cambios.map((registro) => (
                                     <li key={registro.id} className="border-index-200 dark:border-index-500/30 relative border-s-2 ps-4">
