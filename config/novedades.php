@@ -29,6 +29,58 @@
 return [
     'versiones' => [
         [
+            'version' => '1.8.6',
+            'fecha' => '2026-12-16',
+            'titulo' => 'Corregir los nombres y el DNI de una inscripción',
+            'resumen' => 'Los datos personales de una inscripción ya registrada (nombres, DNI, nacimiento, contacto y perfil) se corrigen desde su detalle, con el motivo en el historial. Si se corrige el DNI, la foto pasa al documento nuevo y el Drive mueve la fila del alumno con su asistencia. Y en la hoja PAGOS del Drive, N° REG. pasa a ser el N° registro Drive del alumno.',
+            'cambios' => [
+                [
+                    'titulo' => 'Corregir datos personales',
+                    'modulo' => 'Inscripciones',
+                    'descripcion' => 'Si al registrar se escribió mal el nombre, el DNI u otro dato del postulante, se corrige con "Corregir datos" en el detalle de la inscripción, o con "Corregir datos personales" en su menú del listado. La pantalla tiene los mismos campos del registro; con DNI, "Consultar RENIEC" trae los apellidos y nombres tal como figuran en el documento. Antes de guardar se muestran los datos que cambian y se pide el motivo, que queda en el historial de la inscripción. Si se corrige el DNI, la inscripción conserva sus pagos y la foto pasa al documento nuevo. Si ese DNI ya estaba registrado (por ejemplo, de un proceso anterior), la inscripción pasa a ese registro; si ya tiene una inscripción en el mismo proceso, la pantalla lo avisa y no deja guardar hasta anular la que sobra. Los nombres se guardan con un solo espacio entre palabras. Continuar registro ya no cambia el documento de una inscripción registrada: se corrige desde aquí. Se puede corregir una inscripción que no esté anulada; requiere el permiso para editar inscripciones.',
+                    'pasos' => [
+                        'En Inscripciones, abra el detalle de la inscripción y pulse "Corregir datos".',
+                        'Corrija los datos que estén mal. Para el DNI, escriba el correcto y pulse "Consultar RENIEC" para traer los nombres.',
+                        'Pulse "Revisar y confirmar", revise los cambios, escriba el motivo y pulse "Confirmar corrección".',
+                        'Vuelva a imprimir la ficha y el carnet.',
+                    ],
+                    'ruta' => 'inscripciones.index',
+                    'permiso' => 'inscripcion_editar',
+                    'captura' => [
+                        'imagen' => 'novedades/1.8.6/corregir-datos.webp',
+                        'descripcion' => 'Corregir datos personales de una inscripción: identificación con Consultar RENIEC y lo que pasa al corregir el documento.',
+                        'marcas' => [
+                            ['paso' => 2, 'x' => 22.3, 'y' => 70.4],
+                            ['paso' => 2, 'x' => 41.9, 'y' => 70.4],
+                        ],
+                    ],
+                ],
+                [
+                    'titulo' => 'El Drive sigue al alumno con el DNI corregido',
+                    'modulo' => 'Inscripciones',
+                    'descripcion' => 'Cuando se corrige el DNI de un alumno, la siguiente sincronización cambia el DNI de su fila en la hoja DATA, en vez de quitarla y crear otra: conserva su asistencia (EST_ASIST) y las columnas que el CEPRE llenó a mano, y su enlace de asistencia y su QR pasan al DNI nuevo. Su foto en la carpeta FOTOS se renombra con el DNI nuevo. La vista previa de la sincronización muestra las filas que pasarían al documento corregido. Para que funcione, el script del Drive se actualiza una vez en la PC (ver CONFIGURACION_DRIVE_CEPRE.md).',
+                    'pasos' => [
+                        'Corrija el DNI con "Corregir datos" en el detalle de la inscripción.',
+                        'En Inscripciones, pulse "Drive" o espere la sincronización automática.',
+                        'En la hoja DATA, la fila del alumno aparece con el DNI nuevo y su asistencia.',
+                    ],
+                    'ruta' => 'inscripciones.index',
+                    'permiso' => 'inscripcion_exportar_excel',
+                ],
+                [
+                    'titulo' => 'N° REG. de la hoja PAGOS',
+                    'modulo' => 'Inscripciones',
+                    'descripcion' => 'En la hoja PAGOS del Drive, la columna N° REG. mostraba el código de inscripción del sistema. Ahora muestra el N° registro Drive del alumno, el mismo de NRO_REG en la hoja DATA, para ubicar su pago con ese número. Los pagos libres siguen con "-". La hoja se actualiza en la siguiente sincronización.',
+                    'pasos' => [
+                        'En Inscripciones, pulse "Drive" o espere la sincronización automática.',
+                        'En la hoja PAGOS, el N° REG. de cada pago coincide con el NRO_REG del alumno en la hoja DATA.',
+                    ],
+                    'ruta' => 'inscripciones.index',
+                    'permiso' => 'inscripcion_exportar_excel',
+                ],
+            ],
+        ],
+        [
             'version' => '1.8.5',
             'fecha' => '2026-12-14',
             'titulo' => 'La ficha muestra dónde se pagó y el Drive se llena solo',

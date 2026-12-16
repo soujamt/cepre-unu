@@ -804,6 +804,16 @@ La 1.8.5 registra la ubicación (la cuenta recaudadora) en los pagos que llegan 
 5. La migración `agregar_numero_de_registro_drive_a_inscripciones` numera las inscripciones de cada proceso (1, 2, 3… por orden de registro, sin las anuladas). Ese N° registro Drive se ve en el detalle de la inscripción.
 6. La 1.8.5 también adapta la sincronización con el Drive a las carpetas del CEPRE (`PROCESOS/{proceso}/MATRÍCULA/…`), sube las fotos y agrega la vista previa (`php artisan cepre:sincronizar-drive --vista-previa`). Para activarla, seguir `CONFIGURACION_DRIVE_CEPRE.md` desde el paso 1: el script de Google es nuevo y `CARPETA_ID` debe ser la carpeta `PROCESOS`.
 
+### 6.16.20. Actualizar a la versión 1.8.6: corregir los datos personales y el DNI (diciembre 2026)
+
+La 1.8.6 permite corregir los datos personales de una inscripción registrada (nombres, DNI, nacimiento, contacto y perfil) con `Corregir datos` en su detalle; la corrección y su motivo quedan en el historial. Si se corrige el DNI, la foto pasa al documento nuevo y la sincronización mueve la fila del alumno en la hoja `DATA`, con su asistencia, y renombra su foto en el Drive. Además, en la hoja `PAGOS` del Drive, `N° REG.` pasa a ser el N° registro Drive del alumno (el `NRO_REG` de `DATA`) en vez del código de inscripción. No trae migraciones ni cambia los scripts de Windows, pero **sí cambia el script de Google** (`resources/drive/SincronizarCepre.gs`).
+
+1. Actualizar como en 6.16.14, pasos 1 a 4: `git stash`, `git pull origin main`, `git stash pop`, `actualizar-sistema.bat` e `iniciar-red-local.bat`. `actualizar-sistema.bat` debe decir que no hay migraciones pendientes (`Nothing to migrate`).
+2. El menú lateral debe decir `v1.8.6`.
+3. Actualizar el script de Google como en `CONFIGURACION_DRIVE_CEPRE.md`, 8.2: pegar el código nuevo conservando `TOKEN` y `CARPETA_ID`, y publicarlo como **Nueva versión** en la implementación que ya existe, para que la URL no cambie. Hacerlo antes de corregir el DNI de algún alumno: con el script anterior, la fila del DNI corregido se quitaría y se crearía otra sin su asistencia.
+4. Ejecutar `php artisan cepre:sincronizar-drive --vista-previa`: debe terminar sin errores; si falla, revisar en el paso 3 que se conservaron `TOKEN` y `CARPETA_ID`.
+5. En `Inscripciones`, abrir el detalle de una inscripción: debe aparecer el botón `Corregir datos`. Al abrirlo se ven los datos del postulante; no hace falta guardar, seleccionar `Cancelar`.
+
 ## 7. Verificación de la instalación local
 
 Realizar las siguientes validaciones:

@@ -11,6 +11,8 @@
 
 > **Cambios en la versión 1.3:** se renovó la interfaz. Las pantallas cambian sin recargar la página, los formularios se abren en un panel lateral a la derecha, las acciones delicadas (eliminar, anular, cambiar de estado) piden confirmación en un diálogo y los mensajes aparecen abajo a la derecha. El menú lateral agrupa los módulos en secciones que se pueden plegar, y el tema claro u oscuro se elige con el botón de la barra superior. Los módulos, permisos y procedimientos no cambian.
 
+> **Cambios en la versión 1.8.6:** los datos personales de una inscripción registrada (nombres, DNI, nacimiento, contacto y perfil) se corrigen con `Corregir datos` en el detalle, con el motivo en el historial; al corregir el DNI, la foto pasa al documento nuevo y el Drive mueve la fila del alumno con su asistencia (ver 16.12). `Continuar registro` ya no cambia el documento de una inscripción registrada. En la hoja `PAGOS` del Drive, `N° REG.` es ahora el N° registro Drive del alumno, el mismo `NRO_REG` de la hoja `DATA`.
+
 > **Cambios en la versión 1.8.5:** los pagos del TXT del banco se registran con su ubicación (`RECAUDACIÓN BBVA N° 13248`) y la ficha de matrícula la imprime; los que ya estaban importados se completaron. La ubicación se cambia con `Ubicación del TXT` en `Importaciones TXT` y solo afecta a los próximos TXT (ver 15.2). La sincronización con el Drive escribe en las carpetas del CEPRE (`PROCESOS/{proceso}/MATRÍCULA`), conserva las columnas de la asistencia y sube las fotos. Cada inscripción tiene su `N° registro Drive` (1, 2, 3… en el proceso), que se ve en el detalle (ver 16.7).
 
 > **Cambios en la versión 1.8.4:** `Editar postulación` corrige también el año de egreso y la modalidad: al escribir el año, el sistema propone la modalidad que corresponde, sin cobrar el cambio; si la nueva modalidad no ofrece la carrera actual en su sede, la nueva carrera tampoco se cobra (ver 16.11). La página del QR del carnet muestra la foto del estudiante y, al final, su aula con el turno (ver 18.3).
@@ -906,6 +908,7 @@ Consultar y gestionar las inscripciones registradas.
    - `Continuar registro`, en las que quedaron a medio registrar;
    - `Aprobar revisión`, en las que están en revisión;
    - `Validar pago`, cuando tiene saldo por pagar;
+   - `Corregir datos personales`, en las que no están anuladas (ver 16.12);
    - `Editar postulación`, en las que no están anuladas (ver 16.11);
    - `Asignar aula`;
    - `Ficha (PDF)` (no aparece en las anuladas);
@@ -1132,7 +1135,7 @@ Revisar en una sola pantalla toda la información del postulante.
 3. usar `Ficha` y `Carnet` para abrir los documentos;
 4. si la inscripción está en revisión, usar `Aprobar revisión`;
 5. si tiene saldo, `Validar un pago` lleva a la pantalla de validación con la inscripción ya buscada;
-6. `Editar postulación` cambia la sede, la carrera o el turno (ver 16.11). Los cambios hechos aparecen en `Historial de cambios`;
+6. `Corregir datos` corrige los nombres, el DNI y los demás datos del postulante (ver 16.12), y `Editar postulación` cambia la sede, la carrera o el turno (ver 16.11). Las correcciones y los cambios hechos aparecen en `Historial de cambios`;
 7. con permiso para editar inscripciones, `Subir` (o `Reemplazar`) en el bloque del documento abre un diálogo para subir la constancia o resolución escaneada y, si hace falta, corregir su N°.
 
 #### 16.7.3. Resultado esperado
@@ -1200,6 +1203,28 @@ Sirve para cambios puntuales que pide el postulante después de inscribirse, por
 - tampoco se cobra la nueva carrera cuando la nueva modalidad no ofrece la carrera actual en la sede actual: el historial lo registra como `Sin costo`.
 
 Si cambia el turno, se libera el aula y se asigna una con cupo del nuevo turno; si ninguna tiene cupo, no se guarda nada (tampoco se usa el pago). Si cambia la modalidad, los pagos registrados se mantienen. Cada cambio queda en el `Historial de cambios` del detalle, con la fecha, el usuario, el motivo y el pago usado. Las inscripciones anuladas no se pueden editar.
+
+### 16.12. Corregir los datos personales (nombres, DNI y otros)
+
+Sirve para corregir los datos del postulante que se registraron mal: apellidos, nombres, tipo y número de documento, nacimiento, contacto, apoderado y perfil complementario. Requiere el permiso de editar inscripciones. Las inscripciones anuladas no se pueden corregir.
+
+1. en el detalle, seleccionar `Corregir datos` (o, en el menú de la fila, `Corregir datos personales`);
+2. corregir los datos que estén mal. Con DNI, `Consultar RENIEC` trae los apellidos y nombres tal como figuran en el documento; revisarlos antes de guardar. Los nombres se guardan en mayúsculas y con un solo espacio entre palabras;
+3. seleccionar `Revisar y confirmar`;
+4. revisar los datos que cambian (antes → después), escribir el `Motivo de la corrección` (mínimo 10 caracteres) y seleccionar `Confirmar corrección`;
+5. volver a imprimir la ficha y el carnet.
+
+Los datos son de la persona: si el postulante tiene inscripciones en otros procesos, la corrección también se ve en ellas. Cada corrección queda en el `Historial de cambios` del detalle, con la fecha, el usuario, los datos cambiados y el motivo.
+
+**Corregir el DNI.** La inscripción conserva su código, su aula y sus pagos (el pago del banco sigue mostrando el DNI con el que se pagó). Además:
+
+- la foto pasa al documento nuevo, salvo que ese documento ya tenga una foto: en ese caso se mantiene la que tenía;
+- si el DNI correcto ya estaba registrado, por ejemplo de un proceso anterior, la inscripción pasa a ese registro y sus datos se actualizan con los del formulario; la pantalla lo avisa al escribir el DNI;
+- si el DNI correcto ya tiene una inscripción en el mismo proceso, la pantalla lo avisa en rojo y no deja guardar: primero hay que anular la inscripción que sobra (ver 16.9);
+- si el DNI equivocado tiene inscripciones en otros procesos, esas se quedan con él y solo esta inscripción pasa al DNI correcto;
+- en la siguiente sincronización con el Drive, la fila del alumno en la hoja `DATA` cambia al DNI nuevo con su asistencia, y su foto en `FOTOS` se renombra (ver `CONFIGURACION_DRIVE_CEPRE.md`).
+
+`Continuar registro` no cambia el documento de una inscripción ya registrada: el campo aparece bloqueado y se corrige desde esta pantalla.
 
 ## 17. Módulo Fotos
 
